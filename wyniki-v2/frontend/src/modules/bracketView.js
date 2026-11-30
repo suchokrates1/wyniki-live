@@ -20,6 +20,8 @@ export function createBracketView() {
     bracketCategory: null,
 
     categoryFormatText(category = {}) {
+      // Before the draw there are no groups to read the format from.
+      if (category?.entries?.length) return '';
       const facts = getCategoryFormatFacts(category);
       const b = this.tr().bracket || {};
       const body = facts.kind === 'round_robin'

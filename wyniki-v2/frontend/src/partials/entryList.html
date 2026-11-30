@@ -1,0 +1,18 @@
+<!-- Players of a category that waits for its draw; expects `v` (bracketPanelModel.js) in scope. -->
+<template x-if="v.entries.length">
+  <section class="btv-section" :aria-label="bracketText('entriesTitle')">
+    <div class="btv-section__head">
+      <h2 class="btv-h" x-text="bracketText('entriesTitle')"></h2>
+      <p class="btv-intro" x-text="bracketText('entriesIntro', { count: v.entries.length })"></p>
+    </div>
+    <ul class="btv-entries">
+      <template x-for="entry in v.entries" :key="entry.name">
+        <li>
+          <template x-if="entry.href"><a class="btv-who__name" :href="entry.href" x-text="resolveBracketName(entry.name)"></a></template>
+          <template x-if="!entry.href"><span class="btv-who__name" x-text="resolveBracketName(entry.name)"></span></template>
+          <span class="btv-cc" x-text="entry.country"></span>
+        </li>
+      </template>
+    </ul>
+  </section>
+</template>

@@ -288,14 +288,14 @@
                 </div>
 
                 <!-- No bracket configured -->
-                <div x-show="!bracketLoading && (!bracketData || !bracketData.groups || bracketData.groups.length === 0)" class="empty-state">
+                <div x-show="!bracketLoading && bracketCategories().length === 0" class="empty-state">
                     <div class="empty-state__icon" aria-hidden="true">🏆</div>
                     <h2 class="empty-state__title" x-text="tr().bracket?.emptyTitle || 'Brak drabinki'"></h2>
                     <p class="empty-state__text" x-text="tr().bracket?.emptyText || 'Drabinka turniejowa nie została jeszcze skonfigurowana'"></p>
                 </div>
 
                 <!-- Bracket with category tabs -->
-                <template x-if="bracketData && bracketData.groups && bracketData.groups.length > 0">
+                <template x-if="bracketCategories().length > 0">
                     <div class="bracket-content">
 
                         <!-- Category sub-tabs -->
@@ -753,12 +753,12 @@
 
                     <!-- Sub: Bracket + Podium -->
                     <section x-show="historySubTab === 'bracket'">
-                        <div x-show="!tournamentBracket || (!tournamentBracket.groups?.length && !tournamentBracket.knockout?.length)" class="bracket-empty">
+                        <div x-show="tournamentBracketCategories().length === 0" class="bracket-empty">
                             <h3 x-text="tr().bracket?.emptyTitle || 'Brak drabinki'"></h3>
                             <p x-text="tr().bracket?.emptyText || 'Drabinka nie została skonfigurowana'"></p>
                         </div>
 
-                        <template x-if="tournamentBracket && tournamentBracket.groups && tournamentBracket.groups.length > 0">
+                        <template x-if="tournamentBracketCategories().length > 0">
                             <div class="bracket-content">
 
                                 <!-- Category sub-tabs -->

@@ -96,6 +96,8 @@
 /* Group cards: two grid rows each (table, matches). Subgrid makes the tables of one row
    as tall as the tallest; the matches below open on their own without stretching the row. */
 .btv-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 14px; }
+.btv-entries { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.btv-entries li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; box-sizing: border-box; padding: 8px 14px; background: var(--bt-surface); border: 1px solid var(--bt-border); border-radius: 10px; }
 .btv-group { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; }
 .btv-group__table { background: var(--bt-surface); border: 1px solid var(--bt-border); border-bottom: 0; border-radius: 14px 14px 0 0; overflow: hidden; }
 .btv-group__title { margin: 0; padding: 14px 16px 6px; font-size: 1.1rem; font-weight: 800; }
