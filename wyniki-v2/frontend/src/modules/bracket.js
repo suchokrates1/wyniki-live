@@ -4,6 +4,7 @@ import {
   isMixedSectionLabel,
 } from '../shared/categories.js';
 import { isPendingCompetitorName } from '../shared/labelDisplay.js';
+import { addEntryLists } from './entryLists.js';
 import { PLAY_FORMAT_KNOCKOUT, PLAY_FORMAT_ROUND_ROBIN, normalizePlayFormat } from '../shared/playFormat.js';
 
 
@@ -351,6 +352,8 @@ export function buildBracketCategories(data, { compareCategoryNames = (left, rig
       }
     }
   }
+
+  addEntryLists(cats, data);
 
   return [...cats.values()]
     .map((category) => ({

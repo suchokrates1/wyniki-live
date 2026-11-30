@@ -1,5 +1,5 @@
 import { getCategoryPodiumEntries, groupShowsStandingsTable } from './bracket.js';
-import { groupView, isDecidedName, profileHref, seedMap, slotCard } from './bracketCards.js';
+import { countryOf, groupView, isDecidedName, profileHref, seedMap, slotCard } from './bracketCards.js';
 import { GEOMETRY, phaseGeometries, roundLabel, treeGeometry } from './bracketGeometry.js';
 import { championTitle } from './championTitle.js';
 import { competitorKey, layoutKnockoutTrees } from './knockoutLayout.js';
@@ -139,6 +139,7 @@ export function buildCategoryPanel(cat, data = {}, { pinKey = '', t = {} } = {})
     name: cat?.name || '',
     groups,
     hasGroups: groups.length > 0,
+    entries: (cat?.entries || []).map((name) => ({ name, href: profileHref(name, players), country: countryOf(name, players) })),
     main: treeViews.find((tree) => tree.kind === 'main') || null,
     side: treeViews.filter((tree) => tree.kind !== 'main'),
     extras: extras.map((extra) => ({ phase: extra.phase, card: slotCard(extra.slot, { ...ctx, tagMode: 'country', useShort: false }) })),

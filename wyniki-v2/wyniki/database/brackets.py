@@ -7,6 +7,7 @@ from typing import Any
 from ..config import logger
 
 from .bracket_players import bracket_player_directory
+from .entry_lists import categories_awaiting_draw
 from .tournament_titles import title_fields_with
 from .connection import db_conn, fetch_app_settings
 from .players import _normalize_player_name, _player_surname
@@ -2306,6 +2307,7 @@ def get_full_bracket(tournament_id: int) -> dict:
                 "groups": groups_data,
                 "knockout": knockout,
                 "players": bracket_player_directory(cursor, tournament_id),
+                "awaiting_draw": categories_awaiting_draw(cursor, tournament_id),
             }
     except Exception as e:
         logger.error("get_full_bracket_error", error=str(e))
