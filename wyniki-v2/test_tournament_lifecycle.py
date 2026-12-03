@@ -760,6 +760,30 @@ def test_mobile_suggested_match_uses_selected_court_and_nearest_time(umpire_app_
     assert "partner" not in (suggestion["player2"] or {})
 
 
+def test_a_match_still_waiting_for_a_semifinal_loser_is_not_suggested(umpire_app_with_temp_db):
+    """3.12 live test: the PWA offered "Daniel Reyes vs Przegrany: Półfinał 2"."""
+    from wyniki import database
+
+    tournament_id = database.insert_tournament("Placeholder Cup", "2026-05-29", "2026-05-29", active=True)
+    database.upsert_court(f"t{tournament_id}-1", pin="1111", tournament_id=tournament_id, name="Kort 1", display_order=1)
+    for name in ("Ready One", "Ready Two", "Waiting One"):
+        first, last = name.split()
+        database.insert_player(tournament_id, name, "B1", "PL", first_name=first, last_name=last)
+    database.upsert_tournament_schedule_entries(tournament_id, [
+        {"day_date": "2026-05-29", "scheduled_time": "10:00", "court_id": f"t{tournament_id}-1",
+         "player1_name": "Waiting One", "player2_name": "Przegrany: Półfinał 2", "status": "planned"},
+        {"day_date": "2026-05-29", "scheduled_time": "12:00", "court_id": f"t{tournament_id}-1",
+         "player1_name": "Ready One", "player2_name": "Ready Two", "status": "planned"},
+    ])
+
+    suggestion = umpire_app_with_temp_db.test_client().get(
+        f"/api/courts/t{tournament_id}-1/suggested-match",
+        query_string={"tournament_id": tournament_id, "at": "2026-05-29T10:00:00+00:00"},
+    ).get_json()["suggestion"]
+
+    assert suggestion["player1_name"] == "Ready One"
+
+
 def test_mobile_create_match_links_explicit_schedule_id(umpire_app_with_temp_db):
     from wyniki import database
 

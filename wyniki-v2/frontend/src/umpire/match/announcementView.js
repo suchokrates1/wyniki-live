@@ -6,10 +6,9 @@ function lastCompletedSet(state) {
 
 function setWinnerName(state, setScore) {
   const player1Won = setScore.player1Games > setScore.player2Games;
-  if (state.isDoubles) {
-    const team = player1Won ? state.team1Name : state.team2Name;
-    if (team) return team;
-  }
+  // A pair picked by hand has no team name; the set still goes to both of them.
+  const team = player1Won ? state.getTeam1DisplayName?.() : state.getTeam2DisplayName?.();
+  if (team) return team;
   const player = player1Won ? state.player1 : state.player2;
   return player?.getDisplayName?.() || '';
 }

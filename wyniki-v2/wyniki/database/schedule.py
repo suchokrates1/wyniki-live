@@ -375,9 +375,14 @@ def find_suggested_schedule_match(
                 """,
                 (tournament_id, court_id),
             )
+            from .brackets import _is_knockout_placeholder_name
+
             candidates = []
             for row in cursor.fetchall():
                 entry = _schedule_row_payload(row, public=False)
+                # "Przegrany: Półfinał 2" is no one the umpire can call to the court yet
+                if any(_is_knockout_placeholder_name(entry.get(side)) for side in ("player1_name", "player2_name")):
+                    continue
                 try:
                     scheduled_at = datetime.fromisoformat(f"{entry['day_date']}T{entry['scheduled_time']}:00")
                 except ValueError:

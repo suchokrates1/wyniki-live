@@ -373,7 +373,7 @@
 
       <div class="ump-panel ump-card ump-finish" data-tutorial="done" :class="panelClass('MATCH_FINISHED')">
         <h2 x-text="t('matchFinished')"></h2>
-        <p class="ump-finish__winner" x-text="t('winnerLabel', { name: winnerName() })"></p>
+        <p class="ump-finish__winner" x-show="winnerName()" x-text="t('winnerLabel', { name: winnerName() })"></p>
         <p class="ump-finish__sets" x-text="finalSets()"></p>
         <p class="ump-finish__setbyset" x-show="finalSetBySet()" x-text="finalSetBySet()"></p>
         <dl class="ump-stats">
@@ -534,6 +534,26 @@
         <div class="ump-toggle">
           <button class="ump-btn ump-btn--accent" type="button" @click="confirmPanic()" x-text="t('panicSend')"></button>
           <button class="ump-btn" type="button" @click="dialog = null" x-text="t('cancel')"></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ump-pin" x-show="dialog === 'panicThread'" x-cloak>
+      <div class="ump-card ump-pin__card">
+        <h2 x-text="t('panicThreadTitle')"></h2>
+        <ul class="ump-panic-thread" aria-live="polite">
+          <template x-for="(message, index) in panicMessages" :key="index">
+            <li :class="message.direction === 'desk' ? 'ump-panic-thread__desk' : 'ump-panic-thread__umpire'">
+              <strong x-text="panicAuthor(message) + ': '"></strong><span x-text="message.text"></span>
+            </li>
+          </template>
+        </ul>
+        <p x-show="panicAwaitingDesk()" x-text="t('panicWaiting')"></p>
+        <textarea class="ump-input" rows="2" x-model="panicReply" :placeholder="t('panicFollowUp')"></textarea>
+        <p class="ump-error" x-show="panicStatus" x-text="panicStatus"></p>
+        <div class="ump-toggle">
+          <button class="ump-btn ump-btn--accent" type="button" @click="sendPanicReply()" :disabled="!panicReply.trim()" x-text="t('panicSend')"></button>
+          <button class="ump-btn" type="button" @click="closePanicThread()" x-text="t('panicClose')"></button>
         </div>
       </div>
     </div>
