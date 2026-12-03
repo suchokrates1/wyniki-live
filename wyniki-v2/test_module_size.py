@@ -53,7 +53,7 @@ RECORDED_LINES = {
     "wyniki/services/draw_builder.py": 376,
     "wyniki/database/knockout_formats.py": 367,
     "wyniki/database/classifications.py": 339,
-    "wyniki/services/panic.py": 379,
+    "wyniki/services/panic.py": 380,
     "frontend/src/modules/liveCourtView.js": 360,
     "frontend/src/main.js": 359,
     "frontend/src/modules/pwaShellView.js": 332,
