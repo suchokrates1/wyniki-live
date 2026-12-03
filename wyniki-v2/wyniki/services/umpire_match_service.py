@@ -87,7 +87,8 @@ def create_umpire_match(data: dict) -> tuple[dict, int]:
         court_id=kort_id,
         player1_name=p1_name,
         player2_name=p2_name,
-        status=data.get("status", "in_progress"),
+        # never "finished" here: /finish closes the row (a PWA walkover creates it finished)
+        status="in_progress" if str(data.get("status") or "finished") == "finished" else data["status"],
         tournament_id=tournament_id,
         bracket_group_id=bracket_ctx.get("group_id"),
         phase=bracket_ctx.get("phase"),
