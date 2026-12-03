@@ -252,6 +252,37 @@ test('finalize offline: the queued finish carries the API field names, also for 
   assert.equal('finishReason' in finish.payload, false);
 });
 
+test('finalize: a retirement sends its statistics instead of failing after the finish', async () => {
+  // 3.12 live test: krecz in the PWA → finish 200, then "Błąd synchronizacji" and no statistics
+  const outbox = createOutbox({ table: createMemoryTable(), now: () => 1 });
+  const state = finishedState('uuid-ret');
+  state.finishReason = 'RETIREMENT';
+  state.finishWinnerName = state.getTeam2FullName();
+  const sent = [];
+  const result = await syncMatchLive({
+    api: apiStub({ sendStatistics: async (stats) => { sent.push(stats); return { ok: true, status: 200, data: {} }; } }),
+    outbox,
+    reason: 'finalize',
+    state,
+    online: () => true,
+  });
+  assert.equal(result.failed, undefined);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].match_id, 9);
+  assert.equal(sent[0].winner, state.player2.getFullName());
+});
+
+test('finalize offline: a retirement still queues its statistics', async () => {
+  const outbox = createOutbox({ table: createMemoryTable(), now: () => 1 });
+  const state = finishedState('uuid-ret-off');
+  state.finishReason = 'RETIREMENT';
+  state.finishWinnerName = state.getTeam1FullName();
+  await syncMatchLive({ api: apiStub({}), outbox, reason: 'finalize', state, online: () => false });
+  const stats = (await outbox.pending()).find((row) => row.type === MutationType.STATS);
+  assert.equal(stats.payload.match_id, 9);
+  assert.equal(stats.payload.winner, state.player1.getFullName());
+});
+
 test('finalize: a match the server has not seen yet is created, then finished', async () => {
   const outbox = createOutbox({ table: createMemoryTable(), now: () => 1 });
   const calls = [];

@@ -82,7 +82,7 @@ export async function syncMatchLive({
         });
       }
       finalizeFrom = FinalizeStep.STATS;
-      const stats = toStatisticsPayload({ ...state, matchId });
+      const stats = toStatisticsPayload(state, matchId);
       if (stats) {
         const sent = await api.sendStatistics(stats);
         if (!sent.ok) await enqueue(outbox, state, MutationType.STATS, stats, matchId);
@@ -129,7 +129,7 @@ async function enqueueFinalize({ outbox, state, extra, from, matchId = state.mat
   if (from === FinalizeStep.SCORE || from === FinalizeStep.FINISH) {
     await enqueue(outbox, state, MutationType.FINISH, finishPayloadFor(state, extra), matchId);
   }
-  const stats = toStatisticsPayload(matchId == null ? state : { ...state, matchId });
+  const stats = toStatisticsPayload(state, matchId);
   if (stats) await enqueue(outbox, state, MutationType.STATS, stats, matchId);
 }
 

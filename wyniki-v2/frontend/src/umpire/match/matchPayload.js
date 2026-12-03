@@ -108,20 +108,25 @@ export function toFinishPayload(request) {
   };
 }
 
-export function toStatisticsPayload(state) {
+// `state` must stay a MatchState: a `{ ...state }` copy loses getTeam1FullName and every
+// retirement or walkover then threw after the finish (3.12 live test). Pass matchId instead.
+export function toStatisticsPayload(state, matchId = state.matchId) {
   if (!state.isMatchFinished) return null;
   if (state.finishReason === MatchFinishReason.TEST) return null;
+  // In doubles the side is the pair, as on the match row; one player's name named only half of it.
+  const team1 = state.isDoubles ? state.getTeam1FullName() : state.player1.getFullName();
+  const team2 = state.isDoubles ? state.getTeam2FullName() : state.player2.getFullName();
   // The winner the umpire named (walkover, retirement) comes first; a walkover has no sets.
   const named = (state.finishWinnerName || '').trim();
   let winner = null;
-  if (named && named === state.getTeam1FullName()) winner = state.player1.getFullName();
-  else if (named && named === state.getTeam2FullName()) winner = state.player2.getFullName();
-  else if (state.player1Sets > state.player2Sets) winner = state.player1.getFullName();
-  else if (state.player2Sets > state.player1Sets) winner = state.player2.getFullName();
+  if (named && named === state.getTeam1FullName()) winner = team1;
+  else if (named && named === state.getTeam2FullName()) winner = team2;
+  else if (state.player1Sets > state.player2Sets) winner = team1;
+  else if (state.player2Sets > state.player1Sets) winner = team2;
   return {
-    match_id: state.matchId,
-    player1_name: state.player1.getFullName(),
-    player2_name: state.player2.getFullName(),
+    match_id: matchId,
+    player1_name: team1,
+    player2_name: team2,
     player1_stats: playerStatsPayload(state.player1Stats),
     player2_stats: playerStatsPayload(state.player2Stats),
     match_duration_ms: state.matchDuration,
