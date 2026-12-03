@@ -138,24 +138,25 @@ def compose_message(*, tournament: str, court_id: str, players: str, note: str, 
     court = str(court_id or "").strip()
     who = str(tablet or "").strip()
     number = str(sticker or "").strip()
-    if number and court and court != "?":
-        text = f"Sędzia na tablecie {number}, kort {court}, potrzebuje pomocy."
+    # The court is what the desk walks to; the tablet number only matters without one.
+    if court and court != "?":
+        text = f"Sędzia na korcie {court} potrzebuje pomocy"
     elif number:
-        text = f"Sędzia na tablecie {number} potrzebuje pomocy."
-    elif court and court != "?":
-        text = f"Sędzia na korcie {court} potrzebuje pomocy."
+        text = f"Sędzia na tablecie {number} potrzebuje pomocy"
     elif who and who not in {"Tablet", "PWA"}:
-        text = f"Sędzia na {who} potrzebuje pomocy."
+        text = f"Sędzia na {who} potrzebuje pomocy"
     else:
-        text = "Sędzia potrzebuje pomocy."
+        text = "Sędzia potrzebuje pomocy"
+    clean_note = " ".join((note or "").split())[:280].rstrip(" .")
+    text += f": {clean_note}." if clean_note else "."
+    context = []
     named = str(tournament or "").strip()
     if named:
-        text += f" Turniej: {named}."
+        context.append(f"Turniej: {named}.")
     if players:
-        text += f" {players}."
-    clean_note = " ".join((note or "").split())
-    if clean_note:
-        text += f" Notatka: {clean_note[:280]}"
+        context.append(f"{players}.")
+    if context:
+        text += "\n" + " ".join(context)
     return text
 
 

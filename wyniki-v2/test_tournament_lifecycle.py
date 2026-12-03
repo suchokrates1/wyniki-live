@@ -450,6 +450,45 @@ def test_mobile_finish_walkover_records_the_winner_without_a_score(umpire_app_wi
     assert any(entry["match_id"] == match_id and entry["status"] == "completed" for entry in database.fetch_tournament_schedule(tournament_id))
 
 
+def test_a_walkover_before_the_first_point_keeps_its_winner(umpire_app_with_temp_db):
+    """The PWA opens the row only at the first point, so a walkover arrives as a create
+    that already says "finished", then the finish. 3.12 live test: the row stayed
+    "normal" with no winner, the schedule never closed and the court stayed live."""
+    from wyniki import database
+
+    tournament_id = database.insert_tournament("Early Walkover Cup", "2026-05-25", "2026-05-26", active=True)
+    database.create_tournament_courts(tournament_id, 1)
+    player1_id = database.insert_player(tournament_id, "Early One", "B1", "PL", first_name="Early", last_name="One")
+    player2_id = database.insert_player(tournament_id, "Early Two", "B1", "PL", first_name="Early", last_name="Two")
+    database.save_bracket_groups(tournament_id, [{"name": "B1 — Grupa A", "players": [player1_id, player2_id]}])
+    database.ensure_group_schedule_entries(tournament_id)
+    client = umpire_app_with_temp_db.test_client()
+    created = client.post("/api/matches", json={
+        "court_id": f"t{tournament_id}-1",
+        "player1_name": "Early One",
+        "player2_name": "Early Two",
+        "status": "finished",
+        "client_match_uuid": "early-walkover",
+        "score": {"sets_history": []},
+    })
+    assert created.status_code == 201
+    assert created.get_json()["status"] == "in_progress"
+
+    finished = client.post(
+        f"/api/matches/{created.get_json()['id']}/finish",
+        json={"finish_reason": "walkover", "winner_name": "Early One"},
+    )
+
+    payload = finished.get_json()
+    assert payload["status"] == "finished"
+    assert payload["finish_reason"] == "walkover"
+    assert payload["winner_name"] == "Early One"
+    assert any(
+        entry["match_id"] == payload["id"] and entry["status"] == "completed"
+        for entry in database.fetch_tournament_schedule(tournament_id)
+    )
+
+
 def test_link_schedule_to_match_does_not_overwrite_different_match(umpire_app_with_temp_db):
     from wyniki import database
 
@@ -719,6 +758,30 @@ def test_mobile_suggested_match_uses_selected_court_and_nearest_time(umpire_app_
     assert suggestion["is_doubles"] is False
     assert "partner" not in (suggestion["player1"] or {})
     assert "partner" not in (suggestion["player2"] or {})
+
+
+def test_a_match_still_waiting_for_a_semifinal_loser_is_not_suggested(umpire_app_with_temp_db):
+    """3.12 live test: the PWA offered "Daniel Reyes vs Przegrany: Półfinał 2"."""
+    from wyniki import database
+
+    tournament_id = database.insert_tournament("Placeholder Cup", "2026-05-29", "2026-05-29", active=True)
+    database.upsert_court(f"t{tournament_id}-1", pin="1111", tournament_id=tournament_id, name="Kort 1", display_order=1)
+    for name in ("Ready One", "Ready Two", "Waiting One"):
+        first, last = name.split()
+        database.insert_player(tournament_id, name, "B1", "PL", first_name=first, last_name=last)
+    database.upsert_tournament_schedule_entries(tournament_id, [
+        {"day_date": "2026-05-29", "scheduled_time": "10:00", "court_id": f"t{tournament_id}-1",
+         "player1_name": "Waiting One", "player2_name": "Przegrany: Półfinał 2", "status": "planned"},
+        {"day_date": "2026-05-29", "scheduled_time": "12:00", "court_id": f"t{tournament_id}-1",
+         "player1_name": "Ready One", "player2_name": "Ready Two", "status": "planned"},
+    ])
+
+    suggestion = umpire_app_with_temp_db.test_client().get(
+        f"/api/courts/t{tournament_id}-1/suggested-match",
+        query_string={"tournament_id": tournament_id, "at": "2026-05-29T10:00:00+00:00"},
+    ).get_json()["suggestion"]
+
+    assert suggestion["player1_name"] == "Ready One"
 
 
 def test_mobile_create_match_links_explicit_schedule_id(umpire_app_with_temp_db):

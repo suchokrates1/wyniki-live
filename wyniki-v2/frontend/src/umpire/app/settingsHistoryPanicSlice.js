@@ -6,6 +6,8 @@ import {
   formatHistoryWhen,
 } from '../offline/history.js';
 
+const PANIC_POLL_MS = 5_000;
+
 export function createUmpireSettingsHistoryPanicSlice({ api, session }) {
   return {
     openPanic() {
@@ -29,8 +31,59 @@ export function createUmpireSettingsHistoryPanicSlice({ api, session }) {
         this.panicStatus = this.t('panicFailed');
         return;
       }
-      this.dialog = null;
       this.panicToast = this.t('panicSent');
+      const token = result.data?.thread_token;
+      if (!token) {
+        this.dialog = null;
+        return;
+      }
+      // As on the tablet: the help request stays open as a thread, the desk's WhatsApp reply shows up here.
+      this.panicToken = token;
+      this.panicMessages = [{ direction: 'umpire', text: this.panicNote.trim() || this.t('panic') }];
+      this.panicReply = '';
+      this.dialog = 'panicThread';
+      this.pollPanicThread();
+    },
+
+    pollPanicThread() {
+      clearTimeout(this._panicTimer);
+      if (this.dialog !== 'panicThread' || !this.panicToken) return;
+      this._panicTimer = setTimeout(async () => {
+        await this.refreshPanicThread();
+        this.pollPanicThread();
+      }, PANIC_POLL_MS);
+    },
+
+    async refreshPanicThread() {
+      if (!this.panicToken) return;
+      const result = await api.readPanicThread(this.panicToken);
+      if (result.ok && Array.isArray(result.data?.messages)) this.panicMessages = result.data.messages;
+    },
+
+    async sendPanicReply() {
+      const text = this.panicReply.trim();
+      if (!text || !this.panicToken) return;
+      this.panicStatus = '';
+      const result = await api.sendPanicFollowUp(this.panicToken, text);
+      if (!result.ok) {
+        this.panicStatus = this.t('panicFailed');
+        return;
+      }
+      this.panicReply = '';
+      if (Array.isArray(result.data?.messages)) this.panicMessages = result.data.messages;
+    },
+
+    closePanicThread() {
+      clearTimeout(this._panicTimer);
+      this.dialog = null;
+    },
+
+    panicAuthor(message) {
+      return message.direction === 'desk' ? this.t('panicDesk') : this.t('panicYou');
+    },
+
+    panicAwaitingDesk() {
+      return !this.panicMessages.some((message) => message.direction === 'desk');
     },
 
     openSettings() {

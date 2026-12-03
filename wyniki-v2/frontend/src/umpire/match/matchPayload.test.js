@@ -85,6 +85,26 @@ test('doubles API names use A / B team strings', () => {
   assert.match(payload.player1_name, / \/ /);
 });
 
+test('doubles statistics name both pairs and the winning pair, not one player', () => {
+  const state = matchState({
+    isDoubles: true,
+    team1Name: 'Ricci / Walsh',
+    team2Name: 'Novák / Ortega',
+  });
+  state.matchId = 8;
+  state.isMatchFinished = true;
+  state.player1Sets = 0;
+  state.player2Sets = 2;
+  const stats = toStatisticsPayload(state);
+  assert.equal(stats.player1_name, 'Ricci / Walsh');
+  assert.equal(stats.player2_name, 'Novák / Ortega');
+  assert.equal(stats.winner, 'Novák / Ortega');
+  state.finishReason = MatchFinishReason.RETIREMENT;
+  state.finishWinnerName = 'Ricci / Walsh';
+  assert.equal(toStatisticsPayload(state, 12).winner, 'Ricci / Walsh');
+  assert.equal(toStatisticsPayload(state, 12).match_id, 12);
+});
+
 test('statistics name the winner the umpire picked when a walkover leaves no sets', () => {
   const state = matchState({ matchId: 7 });
   state.matchId = 7;

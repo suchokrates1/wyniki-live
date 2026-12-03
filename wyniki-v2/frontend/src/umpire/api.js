@@ -144,6 +144,17 @@ export function createUmpireApi({
       });
     },
 
+    readPanicThread(token) {
+      return request(`/api/umpire/panic/${encodeURIComponent(token)}`);
+    },
+
+    sendPanicFollowUp(token, note) {
+      return request(`/api/umpire/panic/${encodeURIComponent(token)}`, {
+        method: 'POST',
+        body: JSON.stringify({ note: note || '' }),
+      });
+    },
+
     ackDirectorCommand(commandId, courtId) {
       return request(`/api/umpire/commands/${encodeURIComponent(commandId)}/ack`, {
         method: 'POST',

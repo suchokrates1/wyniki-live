@@ -9,6 +9,14 @@ function t(key, vars = {}) {
   return `${key}:${JSON.stringify(vars)}`;
 }
 
+test('in doubles picked by hand the set goes to the pair, not one player', () => {
+  const state = matchState({ isDoubles: true });
+  state.setsHistory.push({ setNumber: 1, player1Games: 4, player2Games: 2 });
+  const set = announcementContent(MatchProgressReducer.ANNOUNCEMENT_SET, state, t);
+  assert.match(set.message, new RegExp(JSON.stringify(state.getTeam1DisplayName()).slice(1, -1).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')));
+  assert.match(set.message, / \/ /);
+});
+
 test('side change is the only announcement with skip', () => {
   const state = matchState();
   const side = announcementContent(MatchProgressReducer.ANNOUNCEMENT_SIDE_CHANGE, state, t);

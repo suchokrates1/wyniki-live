@@ -13,9 +13,7 @@ def test_compose_message_includes_court_players_and_note():
         note="brak piłek",
         when=datetime(2026, 10, 1, 12, 0, tzinfo=UTC),
     )
-    assert text.startswith("Sędzia na korcie 3 potrzebuje pomocy. Turniej: RAKIETY. Kowalski – Nowak.")
-    assert "RAKIETY" in text
-    assert text.endswith("Notatka: brak piłek")
+    assert text == "Sędzia na korcie 3 potrzebuje pomocy: brak piłek.\nTurniej: RAKIETY. Kowalski – Nowak."
 
 
 def test_a_missing_court_names_the_tablet():
@@ -36,7 +34,7 @@ def test_a_missing_court_names_the_tablet():
 
 def test_a_missing_court_without_a_known_tablet_stays_plain():
     text = panic.compose_message(tournament="", court_id="", players="", note="odvkrk", tablet="")
-    assert text == "Sędzia potrzebuje pomocy. Notatka: odvkrk"
+    assert text == "Sędzia potrzebuje pomocy: odvkrk."
 
 
 def test_a_model_that_already_starts_with_the_brand_is_not_repeated():
@@ -51,7 +49,7 @@ def test_a_model_that_already_starts_with_the_brand_is_not_repeated():
             "device_model": "OnePlus8Pro",
         }),
     )
-    assert text == "Sędzia na OnePlus8Pro potrzebuje pomocy. Notatka: dzmyta"
+    assert text == "Sędzia na OnePlus8Pro potrzebuje pomocy: dzmyta."
 
 
 def test_a_help_request_names_the_tournament_and_hides_the_android_id(tmp_path, monkeypatch):
@@ -82,7 +80,7 @@ def test_a_help_request_names_the_tournament_and_hides_the_android_id(tmp_path, 
     )
     assert status == 200
     assert body["sent"] == 1
-    assert sent[0].startswith("Sędzia na Teclast P50Ai_ROW potrzebuje pomocy. Turniej: RAKIETY.")
+    assert sent[0] == "Sędzia na Teclast P50Ai_ROW potrzebuje pomocy.\nTurniej: RAKIETY."
     assert "9774d56d682e549c" not in sent[0]
     assert "Id:" not in sent[0]
     from wyniki.database.connection import db_conn
@@ -173,8 +171,7 @@ def test_dispatch_sends_once_then_cools_down(tmp_path, monkeypatch):
     body, status = panic.dispatch_panic(court_id="2", note="medyczny", remote_addr="10.0.0.1")
     assert status == 200
     assert body["sent"] == 1
-    assert "Sędzia na korcie 2 potrzebuje pomocy." in sent[0][1]
-    assert "medyczny" in sent[0][1]
+    assert sent[0][1] == "Sędzia na korcie 2 potrzebuje pomocy: medyczny."
 
     again, again_status = panic.dispatch_panic(court_id="2", note="", remote_addr="10.0.0.1")
     assert again_status == 429
@@ -222,8 +219,19 @@ def test_a_known_sticker_names_the_tablet_instead_of_the_model():
         android_id="deace65c4fba06cd",
         sticker="3",
     )
-    assert text.startswith("Sędzia na tablecie 3 potrzebuje pomocy.")
+    assert text == "Sędzia na tablecie 3 potrzebuje pomocy."
     assert "Teclast" not in text
+
+
+def test_with_a_court_the_message_names_the_court_not_the_tablet():
+    text = panic.compose_message(
+        tournament="Blind Tennis Open 2026",
+        court_id="4",
+        players="",
+        note="Brak piłek.",
+        sticker="4",
+    )
+    assert text == "Sędzia na korcie 4 potrzebuje pomocy: Brak piłek.\nTurniej: Blind Tennis Open 2026."
 
 
 def test_a_desk_reply_to_the_whatsapp_shows_up_in_the_thread(tmp_path, monkeypatch):
