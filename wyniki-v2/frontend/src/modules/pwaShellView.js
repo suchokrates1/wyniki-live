@@ -87,8 +87,8 @@ export function createPwaPushData() {
         navigatorLike: navigator,
         matchMedia: window.matchMedia?.bind(window),
       });
-      // A normal iOS Safari tab has no PushManager. The bell still opens, and
-      // tells the reader to add the site to the Home Screen, where push exists.
+      // An iOS tab has no PushManager. The bell still opens, and tells the
+      // reader to add the site to the Home Screen, where push exists.
       if (!iosHome && !isPushSupported(window)) return;
       const key = await fetchPushKey();
       if (!key.enabled || !key.public_key) return;

@@ -5,7 +5,10 @@ import { installOffer, isIosSafari, needsIosHomeScreenForPush, shouldShowIosInst
 import { applyUpdate, createUpdateSession, reloadOnControllerChange, SKIP_WAITING, watchForUpdate } from './swUpdate.js';
 
 const IPHONE_SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
+const IPHONE_SAFARI_OLD = 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.3 Mobile/15E148 Safari/604.1';
 const IPHONE_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/123.0 Mobile/15E148 Safari/604.1';
+const IPHONE_CHROME_OLD = 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/110.0 Mobile/15E148 Safari/604.1';
+const IPAD_SAFARI_OLD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.3 Safari/605.1.15';
 const ANDROID_CHROME = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0 Mobile Safari/537.36';
 const IPADOS_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15';
 
@@ -22,7 +25,7 @@ test('the install hint is for iOS Safari only', () => {
   // iPadOS reports a Mac user agent, so touch points are the only tell.
   assert.equal(isIosSafari(IPADOS_SAFARI, 5), true);
   assert.equal(isIosSafari(IPADOS_SAFARI, 0), false);
-  // Chrome on iOS cannot install at all, so a Share-sheet hint would be wrong.
+  // The install banner is Safari's. Chrome on iOS is handled by the bell.
   assert.equal(isIosSafari(IPHONE_CHROME), false);
   // Android gets a real install prompt from the browser.
   assert.equal(isIosSafari(ANDROID_CHROME), false);
@@ -44,12 +47,19 @@ test('the hint stays away once installed or waved away', () => {
 const MAC_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15';
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:124.0) Gecko/20100101 Firefox/124.0';
 
-test('iOS Safari is told to add the site before match notifications can start', () => {
+test('iOS browsers on 16.4 or newer are told to add the site before notifications', () => {
   const iphone = { userAgent: IPHONE_SAFARI };
   assert.equal(needsIosHomeScreenForPush(iphone), true);
   assert.equal(needsIosHomeScreenForPush({ ...iphone, navigatorLike: { standalone: true } }), false);
   assert.equal(needsIosHomeScreenForPush({ userAgent: IPADOS_SAFARI, maxTouchPoints: 5 }), true);
-  assert.equal(needsIosHomeScreenForPush({ userAgent: IPHONE_CHROME }), false);
+  assert.equal(needsIosHomeScreenForPush({ userAgent: IPHONE_CHROME }), true);
+  assert.equal(needsIosHomeScreenForPush({ ...iphone, userAgent: IPHONE_CHROME, navigatorLike: { standalone: true } }), false);
+  assert.equal(needsIosHomeScreenForPush({
+    userAgent: IPHONE_SAFARI.replace('OS 17_4', 'OS 16_4').replace('Version/17.4', 'Version/16.4'),
+  }), true);
+  assert.equal(needsIosHomeScreenForPush({ userAgent: IPHONE_SAFARI_OLD }), false);
+  assert.equal(needsIosHomeScreenForPush({ userAgent: IPHONE_CHROME_OLD }), false);
+  assert.equal(needsIosHomeScreenForPush({ userAgent: IPAD_SAFARI_OLD, maxTouchPoints: 5 }), false);
   assert.equal(needsIosHomeScreenForPush({ userAgent: ANDROID_CHROME }), false);
   assert.equal(needsIosHomeScreenForPush({ userAgent: MAC_SAFARI, maxTouchPoints: 0 }), false);
 });
