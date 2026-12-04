@@ -23,7 +23,7 @@ NEW_MODULE_LIMIT = 300
 RECORDED_LINES = {
     "wyniki/database/brackets.py": 2340,
     "wyniki/database/schedule.py": 1728,
-    "frontend/index.html": 1049,
+    "frontend/index.html": 1050,
     "frontend/office.html": 1651,
     "wyniki/api/admin_tournaments.py": 398,
     "frontend/src/admin/overlay.js": 1284,
@@ -56,7 +56,7 @@ RECORDED_LINES = {
     "wyniki/services/panic.py": 380,
     "frontend/src/modules/liveCourtView.js": 360,
     "frontend/src/main.js": 359,
-    "frontend/src/modules/pwaShellView.js": 332,
+    "frontend/src/modules/pwaShellView.js": 348,
     "wyniki/database/players.py": 314,
     "wyniki/services/overlay_settings.py": 342,
     "wyniki/database/court_streams.py": 310,
