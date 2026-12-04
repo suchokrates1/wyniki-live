@@ -7,7 +7,7 @@ import { readAnalyticsConsent } from '../consent/analytics.js';
 import { DEFAULT_LANGUAGE, isSupportedLanguage } from '../i18n/locale.js';
 import { lookupTranslation } from '../i18n/runtime.js';
 import { TRANSLATIONS } from '../i18n/translations.js';
-import { installOffer, rememberDismissed } from './iosInstallHint.js';
+import { installOffer, needsIosHomeScreenForPush, rememberDismissed } from './iosInstallHint.js';
 import { fetchPushKey, isPushSupported, subscribe, unsubscribe } from './pushClient.js';
 import { applyUpdate, createUpdateSession, reloadOnControllerChange, watchForUpdate } from './swUpdate.js';
 
@@ -59,6 +59,7 @@ export function createPwaPushData() {
     enabled: false,
     busy: false,
     denied: false,
+    needsHomeScreen: false,
     open: false,
     lang: DEFAULT_LANGUAGE,
     players: [],          // names this device follows
@@ -79,9 +80,23 @@ export function createPwaPushData() {
       this.langObserver = new MutationObserver(() => { this.lang = resolveLang(); });
       this.langObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 
-      if (!isPushSupported(window)) return;
+      const iosHome = needsIosHomeScreenForPush({
+        userAgent: navigator.userAgent,
+        maxTouchPoints: navigator.maxTouchPoints,
+        platform: navigator.platform,
+        navigatorLike: navigator,
+        matchMedia: window.matchMedia?.bind(window),
+      });
+      // An iOS tab has no PushManager. The bell still opens, and tells the
+      // reader to add the site to the Home Screen, where push exists.
+      if (!iosHome && !isPushSupported(window)) return;
       const key = await fetchPushKey();
       if (!key.enabled || !key.public_key) return;
+      if (iosHome) {
+        this.needsHomeScreen = true;
+        this.available = true;
+        return;
+      }
 
       this.pushKey = key.public_key;
       try {
@@ -104,6 +119,7 @@ export function createPwaPushData() {
 
     label() {
       const t = this.pwaText();
+      if (this.needsHomeScreen) return t.pushTitle;
       if (this.denied) return t.pushBlocked;
       return this.enabled ? t.pushDisable : t.pushEnable;
     },
