@@ -29,13 +29,16 @@ export function isIosDevice(userAgent, maxTouchPoints = 0, platform = '') {
 
 /**
  * iOS version when the user agent still carries it. iPadOS Safari hides the OS
- * and reports a Mac, so the Safari Version token stands in. Null means the
- * string does not say, not that the phone is old.
+ * and reports a Mac, so the Safari Version token stands in. Chrome and the
+ * other iOS browsers freeze that token (often 11.1.1) when the desktop site
+ * is on, so it is not the OS. Null means the string does not say, not that
+ * the phone is old.
  */
 export function iosOsVersion(userAgent) {
   const ua = String(userAgent || '');
   const os = ua.match(/iPhone OS (\d+)[_.](\d+)/) || ua.match(/CPU OS (\d+)[_.](\d+)/);
   if (os) return { major: Number(os[1]), minor: Number(os[2]) };
+  if (/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua)) return null;
   const safari = ua.match(/Version\/(\d+)\.(\d+)/);
   if (safari && /Macintosh|iPad/.test(ua)) {
     return { major: Number(safari[1]), minor: Number(safari[2]) };

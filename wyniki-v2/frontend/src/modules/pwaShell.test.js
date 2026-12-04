@@ -8,6 +8,7 @@ const IPHONE_SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) Ap
 const IPHONE_SAFARI_OLD = 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.3 Mobile/15E148 Safari/604.1';
 const IPHONE_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/123.0 Mobile/15E148 Safari/604.1';
 const IPHONE_CHROME_OLD = 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/110.0 Mobile/15E148 Safari/604.1';
+const IPHONE_CHROME_DESKTOP = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_13_5) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.0.0 Version/11.1.1 Safari/605.1.15';
 const IPAD_SAFARI_OLD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.3 Safari/605.1.15';
 const ANDROID_CHROME = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0 Mobile Safari/537.36';
 const IPADOS_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15';
@@ -53,6 +54,7 @@ test('iOS browsers on 16.4 or newer are told to add the site before notification
   assert.equal(needsIosHomeScreenForPush({ ...iphone, navigatorLike: { standalone: true } }), false);
   assert.equal(needsIosHomeScreenForPush({ userAgent: IPADOS_SAFARI, maxTouchPoints: 5 }), true);
   assert.equal(needsIosHomeScreenForPush({ userAgent: IPHONE_CHROME }), true);
+  assert.equal(needsIosHomeScreenForPush({ userAgent: IPHONE_CHROME_DESKTOP, maxTouchPoints: 5 }), true);
   assert.equal(needsIosHomeScreenForPush({ ...iphone, userAgent: IPHONE_CHROME, navigatorLike: { standalone: true } }), false);
   assert.equal(needsIosHomeScreenForPush({
     userAgent: IPHONE_SAFARI.replace('OS 17_4', 'OS 16_4').replace('Version/17.4', 'Version/16.4'),
