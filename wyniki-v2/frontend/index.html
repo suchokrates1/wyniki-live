@@ -77,8 +77,9 @@
                             <h2 class="push-panel__title" x-text="pwaText().pushTitle">Powiadomienia</h2>
 
                             <p class="push-panel__blocked" x-show="denied" x-text="pwaText().pushBlocked">Powiadomienia zablokowane w przeglądarce</p>
+                            <p class="push-panel__ios" x-show="needsHomeScreen" x-text="pwaText().pushIosHome"></p>
 
-                            <template x-if="!denied">
+                            <template x-if="!denied && !needsHomeScreen">
                             <div>
                             <label class="push-panel__row">
                                 <input type="checkbox" x-model="prefs.notify_match_start">
