@@ -139,11 +139,12 @@ export function groupView(group, ctx, { qualified = () => false, reachOf = () =>
   return {
     name: group?.name || '',
     letter: groupLetter(group?.name),
+    tiebreak: Boolean(group?.tiebreak),
     rows: standings.map((entry, index) => {
       const key = competitorKey(entry.name);
       return {
         key,
-        pos: index + 1,
+        pos: entry.place || index + 1,
         name: entry.name,
         href: profileHref(entry.name, ctx.players),
         country: countryOf(entry.name, ctx.players),

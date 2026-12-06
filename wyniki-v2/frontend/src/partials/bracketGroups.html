@@ -22,8 +22,8 @@
                 <th scope="col" class="btv-table__name" x-text="bracketCompetitorColumnLabel(group)"></th>
                 <th scope="col"><span class="sr-only" x-text="bracketText('pinHeader')"></span></th>
                 <th scope="col"><span aria-hidden="true" x-text="bracketText('record')"></span><span class="sr-only" x-text="bracketText('legendRecord')"></span></th>
-                <th scope="col"><span aria-hidden="true" x-text="tr().bracket?.setsHeader || 'Sety'"></span><span class="sr-only" x-text="tr().bracket?.legendSets"></span></th>
-                <th scope="col"><span aria-hidden="true" x-text="tr().bracket?.gamesHeader || 'Gemy'"></span><span class="sr-only" x-text="tr().bracket?.legendGames"></span></th>
+                <th scope="col" x-show="!group.tiebreak"><span aria-hidden="true" x-text="tr().bracket?.setsHeader || 'Sety'"></span><span class="sr-only" x-text="tr().bracket?.legendSets"></span></th>
+                <th scope="col"><span aria-hidden="true" x-text="group.tiebreak ? 'TB' : (tr().bracket?.gamesHeader || 'Gemy')"></span><span class="sr-only" x-text="group.tiebreak ? 'TB' : tr().bracket?.legendGames"></span></th>
               </tr>
             </thead>
             <tbody>
@@ -50,7 +50,7 @@
                   </td>
                   <!-- a number alone ("0:0") says nothing: TalkBack does not name the column, so each cell does -->
                   <td class="btv-table__wl"><span aria-hidden="true" x-text="row.wl"></span><span class="sr-only" x-text="bracketScoreText(bracketText('record'), row.wl)"></span></td>
-                  <td><span aria-hidden="true" x-text="row.sets"></span><span class="sr-only" x-text="bracketScoreText(tr().bracket?.setsHeader || 'Sety', row.sets)"></span></td>
+                  <td x-show="!group.tiebreak"><span aria-hidden="true" x-text="row.sets"></span><span class="sr-only" x-text="bracketScoreText(tr().bracket?.setsHeader || 'Sety', row.sets)"></span></td>
                   <td><span aria-hidden="true" x-text="row.games"></span><span class="sr-only" x-text="bracketScoreText(tr().bracket?.gamesHeader || 'Gemy', row.games)"></span></td>
                 </tr>
               </template>
