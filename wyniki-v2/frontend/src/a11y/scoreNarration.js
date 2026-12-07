@@ -22,10 +22,15 @@ export function describeSpeechSet(accessibilityText = {}, set, index = 0) {
     spoken += `, ${accessibilityText.tieBreak || 'tie-break'} ${spokenScore(accessibilityText, storedLeft, storedRight)}`;
   } else if (set.tb !== null && set.tb !== undefined) {
     const tieBreakLoser = Number(set.tb ?? 0);
-    const tieBreakWinner = Math.max(7, tieBreakLoser + 2);
-    const tbLeft = left > right ? tieBreakWinner : tieBreakLoser;
-    const tbRight = right > left ? tieBreakWinner : tieBreakLoser;
-    spoken += `, ${accessibilityText.tieBreak || 'tie-break'} ${spokenScore(accessibilityText, tbLeft, tbRight)}`;
+    const label = accessibilityText.tieBreak || 'tie-break';
+    if (tieBreakLoser + 2 >= 10) {
+      const tieBreakWinner = tieBreakLoser + 2;
+      const tbLeft = left > right ? tieBreakWinner : tieBreakLoser;
+      const tbRight = right > left ? tieBreakWinner : tieBreakLoser;
+      spoken += `, ${label} ${spokenScore(accessibilityText, tbLeft, tbRight)}`;
+    } else {
+      spoken += `, ${label} ${tieBreakLoser}`;
+    }
   }
 
   return spoken;

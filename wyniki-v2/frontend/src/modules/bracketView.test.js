@@ -36,7 +36,7 @@ test('seeds are the group letter and place', () => {
   assert.equal(seeds.get(competitorKey('Lars Stetten')), 'G4');
 });
 
-test('a card bolds the winner and shows both players of a tie-break', () => {
+test('a card bolds the winner and keeps a short tie-break on the loser until the target is known', () => {
   const card = matchCard({
     a: 'Naqi Rizvi',
     b: 'Rafał Sudoł',
@@ -44,7 +44,7 @@ test('a card bolds the winner and shows both players of a tie-break', () => {
     winner: 'Naqi Rizvi',
   }, { players, pinKey: competitorKey('Rafał Sudoł') });
   assert.deepEqual(card.rows.map((row) => row.won), [true, false]);
-  assert.deepEqual(card.rows[0].games.map((game) => `${game.v}${game.tb ? `(${game.tb})` : ''}`), ['5(7)', '5(7)']);
+  assert.deepEqual(card.rows[0].games.map((game) => game.tb), ['', '']);
   assert.deepEqual(card.rows[1].games.map((game) => `${game.v}${game.tb ? `(${game.tb})` : ''}`), ['4(3)', '4(1)']);
   assert.equal(card.pinned, true);
   assert.equal(card.rows[1].pinned, true);

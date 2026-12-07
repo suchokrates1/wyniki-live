@@ -7,7 +7,7 @@ from typing import Any
 
 from flask import jsonify
 
-from .tiebreak_score import annotate_sets, format_set_score
+from .tiebreak_score import annotate_sets, format_set_score, tiebreak_target_from_config
 
 from ..database import (
     GROUP_PHASE,
@@ -95,17 +95,22 @@ def _bracket_category_from_group(group_name: str | None) -> str:
     return label
 
 
-def _shown_score(finish_reason: str | None, result_note: str | None, sets_history: list[dict[str, Any]]) -> str:
+def _shown_score(
+    finish_reason: str | None,
+    result_note: str | None,
+    sets_history: list[dict[str, Any]],
+    tiebreak_to: int | None = None,
+) -> str:
     """A walkover has no games to print. The note says who was given the match."""
     if (finish_reason or "") == "walkover" and not sets_history:
         return (result_note or "").strip() or "Walkower"
-    return _score_text(sets_history)
+    return _score_text(sets_history, tiebreak_to=tiebreak_to)
 
 
-def _score_text(sets_history: list[dict[str, Any]]) -> str:
+def _score_text(sets_history: list[dict[str, Any]], tiebreak_to: int | None = None) -> str:
     parts = []
     for set_score in sets_history:
-        text = format_set_score(set_score)
+        text = format_set_score(set_score, tiebreak_to=tiebreak_to)
         if text:
             parts.append(text)
     return '  '.join(parts)
@@ -372,7 +377,10 @@ def _office_match_payload(
         "player1_sets": match.player1_sets,
         "player2_sets": match.player2_sets,
         "sets_history": sets_history,
-        "score_text": _shown_score(match.finish_reason, match.result_note, sets_history),
+        "score_text": _shown_score(
+            match.finish_reason, match.result_note, sets_history,
+            tiebreak_to=tiebreak_target_from_config(match.match_config),
+        ),
         "created_at": match.created_at,
         "updated_at": match.updated_at,
     }
@@ -425,7 +433,10 @@ def _office_knockout_item(
         "ready": ready,
         "finish_reason": (match.finish_reason if match else slot.get('finish_reason')) or 'normal',
         "result_note": (match.result_note if match else slot.get('result_note')),
-        "score_text": _shown_score(match.finish_reason, match.result_note, sets_history) if match else (slot.get('score_summary') or ''),
+        "score_text": _shown_score(
+            match.finish_reason, match.result_note, sets_history,
+            tiebreak_to=tiebreak_target_from_config(match.match_config),
+        ) if match else (slot.get('score_summary') or ''),
         "sets_history": sets_history,
         "day_date": (schedule_entry or {}).get('day_date') or '',
         "scheduled_time": (schedule_entry or {}).get('scheduled_time') or '',

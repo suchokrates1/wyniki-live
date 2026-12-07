@@ -68,8 +68,10 @@ function tiebreakMark(value, other) {
   const theirs = Number(other.g);
   if (mine === theirs) return '';
   const loser = Number(loserPoints);
-  const winner = Math.max(7, loser + 2);
-  return String(mine > theirs ? winner : loser);
+  // 7 and 10 are both legal targets. Only a tie-break past both is the same
+  // pair of numbers; a shorter one waits for the match's own target.
+  if (loser + 2 >= 10) return String(mine > theirs ? loser + 2 : loser);
+  return mine < theirs ? String(loser) : '';
 }
 
 function games(mine, theirs) {
