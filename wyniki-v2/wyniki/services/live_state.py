@@ -60,7 +60,36 @@ def store_live_state(match: Any, score: dict | None, serve: Any = None) -> None:
         }
     except (TypeError, ValueError):
         return
+    _carry_game_times(match, state, score.get("sets_history"))
     match.live_state = json.dumps(state)
+
+
+# A match has at most a few dozen games; the cap only guards against a runaway list.
+_MAX_GAME_TIMES = 80
+
+
+def _carry_game_times(match: Any, state: dict, sets_history: Any) -> None:
+    """Keep when each game ended ("ge"), so the schedule forecast's pace within a
+    match can be checked against reality after a tournament. Appended when the
+    number of games played goes up; a correction that lowers it trims the list."""
+    from .duration_model import games_in
+
+    games = games_in(sets_history) + state["g1"] + state["g2"]
+    previous: dict = {}
+    raw = getattr(match, "live_state", None)
+    if raw:
+        try:
+            loaded = json.loads(raw)
+            previous = loaded if isinstance(loaded, dict) else {}
+        except (TypeError, ValueError):
+            previous = {}
+    times = [t for t in previous.get("ge") or [] if isinstance(t, str)]
+    before = previous.get("n")
+    if isinstance(before, int) and games > before:
+        times.extend([state["at"]] * (games - before))
+    del times[games:]
+    state["n"] = games
+    state["ge"] = times[-_MAX_GAME_TIMES:]
 
 
 def read_live_state(match: Any) -> dict | None:

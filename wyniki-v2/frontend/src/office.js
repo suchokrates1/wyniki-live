@@ -10,6 +10,7 @@ import { createOfficeQuickInfoView } from './modules/office/quickInfoView.js';
 import { createOfficeStreamsView } from './modules/office/streamsView.js';
 import { createOfficeScheduleView } from './modules/office/scheduleView.js';
 import { createOfficeAutoScheduleView } from './modules/office/autoScheduleView.js';
+import { createOfficeForecastView } from './modules/office/forecastView.js';
 import { createOfficeSseView } from './modules/office/sseView.js';
 import { createOfficePathView } from './modules/office/officePathView.js';
 import { createOfficeDrawsView } from './modules/office/drawsView.js';
@@ -39,6 +40,7 @@ Alpine.data('officeApp', () => mergeAdminModules(
   createOfficeStreamsView(),
   createOfficeMatchesView(),
   createOfficeAutoScheduleView(),
+  createOfficeForecastView(),
   createOfficeScheduleView(),
   createOfficePlayersView(),
   createOfficePathView(),

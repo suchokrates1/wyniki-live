@@ -38,6 +38,7 @@ export function createScheduleView() {
       this.scheduleLoading = true;
       try {
         this.scheduleData = await publicApi.getActiveSchedule();
+        this._scheduleFetchedAt = Date.now();
         if (!this.scheduleData) {
           this.scheduleData = null;
           return;
@@ -275,7 +276,7 @@ export function createScheduleView() {
 
     scheduleMatchAria(match) {
       const labels = this.scheduleText();
-      const timeLabel = this.formatScheduleTime(match?.scheduled_time);
+      const timeLabel = this.scheduleTimeSpeech(match);
       return [
         `${labels.match}: ${this.scheduleMatchupLabel(match)}`,
         this.scheduleCourtLabel(match),

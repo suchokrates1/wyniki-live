@@ -98,8 +98,11 @@ def test_a_running_timer_cannot_poison_the_pace(push_app, monkeypatch):
 # --------------------------------------------------------------------------
 
 def _fixture_row(database, tournament_id, when: datetime, court="t1-1"):
+    from wyniki.services.schedule_forecast import VENUE_TZ
+
+    local = when.astimezone(VENUE_TZ)  # the plan is written in the venue's wall clock
     database.upsert_tournament_schedule_entries(tournament_id, [{
-        "day_date": when.strftime("%Y-%m-%d"), "scheduled_time": when.strftime("%H:%M"),
+        "day_date": local.strftime("%Y-%m-%d"), "scheduled_time": local.strftime("%H:%M"),
         "court_id": court, "court_label": "1",
         "player1_name": "Jan Kowalski", "player2_name": "Adam Nowak",
         "phase": "Grupowa", "status": "planned",
@@ -168,21 +171,57 @@ def test_a_free_court_produces_no_delay_warning(push_app, monkeypatch):
     assert match_reminders.run_pass(now=now)["delays"] == 0
 
 
+def _shift(minutes):
+    return lambda fixture, now, cache=None: minutes
+
+
 def test_a_small_hold_up_is_not_worth_a_notification(push_app, monkeypatch):
     from wyniki.services import match_reminders
 
-    # The court needs 25 more minutes and the match is 20 minutes away: five
-    # minutes late is inside the estimate's own noise.
-    monkeypatch.setattr(match_reminders, "court_busy_for", lambda court: 25)
+    # Five minutes late is inside the estimate's own noise - and the page does not show it either.
+    monkeypatch.setattr(match_reminders, "fixture_shift", _shift(5))
     assert _run_delay_case(push_app, monkeypatch, minutes_away=20)["delays"] == 0
 
 
 def test_a_real_hold_up_warns_the_players(push_app, monkeypatch):
     from wyniki.services import match_reminders
 
-    # 50 minutes of match left against a start 20 minutes away is half an hour late.
-    monkeypatch.setattr(match_reminders, "court_busy_for", lambda court: 50)
+    monkeypatch.setattr(match_reminders, "fixture_shift", _shift(30))
     assert _run_delay_case(push_app, monkeypatch, minutes_away=20)["delays"] == 1
+
+
+def test_an_earlier_start_is_announced_too(push_app, monkeypatch):
+    from wyniki.services import match_reminders
+
+    # Tournaments allow starting early: the court before finished half an hour ahead of plan.
+    monkeypatch.setattr(match_reminders, "fixture_shift", _shift(-30))
+    result = _run_delay_case(push_app, monkeypatch, minutes_away=60)
+    assert result["earlier"] == 1
+    assert result["delays"] == 0
+
+
+def test_a_change_of_time_hours_ahead_waits_until_it_is_close(push_app, monkeypatch):
+    from wyniki.services import match_reminders
+
+    # Two and a half hours out, whole matches still have to be played before it: the
+    # forecast will move again, so nobody is told yet.
+    monkeypatch.setattr(match_reminders, "fixture_shift", _shift(30))
+    assert _run_delay_case(push_app, monkeypatch, minutes_away=150)["delays"] == 0
+
+
+def test_the_reminder_counts_to_the_forecast_start(push_app, monkeypatch):
+    from wyniki import database
+    from wyniki.services import match_reminders, web_push
+
+    tournament_id = database.insert_tournament("Shift Cup", "2026-10-03", "2026-10-04", active=True)
+    now = datetime(2026, 10, 3, 9, 0, tzinfo=UTC)
+    _fixture_row(database, tournament_id, now + timedelta(minutes=20))
+    _subscribe(push_app, "https://fcm.googleapis.com/fcm/send/s", {"notify_reminder": True}, lead=30)
+
+    monkeypatch.setattr(match_reminders, "fixture_shift", _shift(40))
+    monkeypatch.setattr(web_push, "_send_one", lambda sub, body: 201)
+    # Planned in 20 minutes, but the court runs 40 late: it is 60 away, not yet worth a 30-minute reminder.
+    assert match_reminders.run_pass(now=now)["reminders"] == 0
 
 
 def _run_delay_case(client, monkeypatch, minutes_away: int):
@@ -221,7 +260,7 @@ def test_the_pass_does_nothing_at_all_while_push_is_unconfigured(push_app, monke
     from wyniki.services import match_reminders
 
     settings.vapid_private_key = ""
-    assert match_reminders.run_pass() == {"reminders": 0, "delays": 0}
+    assert match_reminders.run_pass() == {"reminders": 0, "delays": 0, "earlier": 0}
 
 
 def test_the_loop_never_starts_under_pytest():
@@ -245,13 +284,14 @@ def test_an_overdue_match_still_gets_its_delay_warning(push_app, monkeypatch):
     _fixture_row(database, tournament_id, now - timedelta(minutes=25))
     _subscribe(push_app, "https://fcm.googleapis.com/fcm/send/late", {"notify_delay": True, "notify_reminder": True})
 
-    monkeypatch.setattr(match_reminders, "court_busy_for", lambda court: 20)
+    monkeypatch.setattr(match_reminders, "fixture_shift", _shift(45))
     monkeypatch.setattr(web_push, "_send_one", lambda sub, body: 201)
     result = match_reminders.run_pass(now=now)
 
-    # 20 minutes of match left against a start 25 minutes ago is 45 minutes late.
     assert result["delays"] == 1
-    assert result["reminders"] == 0, "'before the match' has been and gone"
+    # Planned 25 minutes ago, but 45 late: it now starts in 20, so the 30-minute
+    # reminder is still ahead of the real start and goes out.
+    assert result["reminders"] == 1
 
 
 def test_a_fixture_abandoned_long_ago_is_left_alone(push_app, monkeypatch):
@@ -265,33 +305,45 @@ def test_a_fixture_abandoned_long_ago_is_left_alone(push_app, monkeypatch):
     _fixture_row(database, tournament_id, now - timedelta(hours=5))
     _subscribe(push_app, "https://fcm.googleapis.com/fcm/send/stale", {"notify_delay": True})
 
-    monkeypatch.setattr(match_reminders, "court_busy_for", lambda court: 40)
+    monkeypatch.setattr(match_reminders, "fixture_shift", _shift(40))
     monkeypatch.setattr(web_push, "_send_one", lambda sub, body: 201)
-    assert match_reminders.run_pass(now=now) == {"reminders": 0, "delays": 0}
+    assert match_reminders.run_pass(now=now) == {"reminders": 0, "delays": 0, "earlier": 0}
 
 
-def test_the_delay_message_says_how_long_the_court_is_still_needed(push_app, monkeypatch):
-    """The threshold is the lateness; the wording is the remaining match time.
-
-    Mixing the two would tell a player "the match before yours needs 45 more
-    minutes" when it needs 20 - a number they would plan around and get wrong.
-    """
+def test_the_delay_message_gives_the_new_time_and_how_much_later(push_app, monkeypatch):
+    """The same numbers the schedule page shows: the new time and the shift."""
     import json
 
     from wyniki import database
     from wyniki.services import match_reminders, web_push
 
     tournament_id = database.insert_tournament("Wording Cup", "2026-10-03", "2026-10-04", active=True)
-    now = datetime(2026, 10, 3, 10, 0, tzinfo=UTC)
-    _fixture_row(database, tournament_id, now - timedelta(minutes=25))
+    now = datetime(2026, 10, 3, 8, 0, tzinfo=UTC)  # 10:00 in Warsaw (summer time)
+    _fixture_row(database, tournament_id, now - timedelta(minutes=25))  # planned 09:35 local
     _subscribe(push_app, "https://fcm.googleapis.com/fcm/send/w", {"notify_delay": True, "notify_reminder": False})
 
     bodies = []
-    monkeypatch.setattr(match_reminders, "court_busy_for", lambda court: 20)
+    monkeypatch.setattr(match_reminders, "fixture_shift", _shift(45))
     monkeypatch.setattr(web_push, "_send_one",
                         lambda sub, body: bodies.append(json.loads(body)["body"]) or 201)
 
     assert match_reminders.run_pass(now=now)["delays"] == 1
-    # 20 minutes of match left, 45 minutes late: the reader is told the 20.
-    assert "20" in bodies[0], bodies[0]
-    assert "45" not in bodies[0], bodies[0]
+    assert "10:20" in bodies[0], bodies[0]
+    assert "45" in bodies[0], bodies[0]
+
+
+def test_fixture_times_are_read_as_the_venue_clock_not_utc(push_app, monkeypatch):
+    """A 10:00 fixture in December is 09:00 UTC. Read as UTC, every reminder went out an hour late."""
+    from wyniki import database
+    from wyniki.services import match_reminders, web_push
+
+    tournament_id = database.insert_tournament("Winter Cup", "2026-12-05", "2026-12-06", active=True)
+    database.upsert_tournament_schedule_entries(tournament_id, [{
+        "day_date": "2026-12-05", "scheduled_time": "10:00", "court_id": "t1-1", "court_label": "1",
+        "player1_name": "Jan Kowalski", "player2_name": "Adam Nowak", "phase": "Grupowa", "status": "planned",
+    }])
+    _subscribe(push_app, "https://fcm.googleapis.com/fcm/send/winter", {"notify_reminder": True}, lead=30)
+    monkeypatch.setattr(web_push, "_send_one", lambda sub, body: 201)
+
+    # 08:40 UTC is 09:40 in Warsaw: twenty minutes before the match.
+    assert match_reminders.run_pass(now=datetime(2026, 12, 5, 8, 40, tzinfo=UTC))["reminders"] == 1

@@ -233,3 +233,31 @@ export function getScheduleStatusLabel(status, labels = {}) {
   };
   return map[status] || status || labels.statusPlanned;
 }
+/**
+ * The live forecast says this fixture will start noticeably earlier or later.
+ * Only today's not-yet-started fixtures ever carry it (from the server's court forecast).
+ */
+export function scheduleHasShift(match) {
+  return !!match?.estimated_time && Number.isFinite(Number(match?.time_shift_minutes))
+    && Number(match.time_shift_minutes) !== 0 && !!match?.scheduled_time;
+}
+
+/** "+30 min" / "−15 min" (a real minus sign, which screen readers say as "minus"). */
+export function formatScheduleShift(minutes) {
+  const value = Math.round(Number(minutes) || 0);
+  if (!value) return '';
+  return `${value > 0 ? '+' : '−'}${Math.abs(value)} min`;
+}
+
+/** A sentence for screen readers: "14:30, planned 14:00, 30 min later". */
+export function scheduleTimeSpeech(match, labels = {}) {
+  if (!match?.scheduled_time) return labels.timeTbd || '';
+  if (!scheduleHasShift(match)) return match.scheduled_time;
+  const minutes = Math.abs(Math.round(Number(match.time_shift_minutes)));
+  const shift = Number(match.time_shift_minutes) > 0 ? labels.shiftLater : labels.shiftEarlier;
+  return [
+    match.estimated_time,
+    formatTemplate(labels.plannedTime || '{time}', { time: match.scheduled_time }),
+    formatTemplate(shift || '{minutes} min', { minutes }),
+  ].join(', ');
+}

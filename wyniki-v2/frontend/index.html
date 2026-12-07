@@ -267,7 +267,7 @@
                                 <span class="sr-only" x-text="courtNextSpoken(courtNext(courtId))"></span>
                                 <span class="court-next__row" aria-hidden="true">
                                     <span class="court-next__label" x-text="tr().courtNext?.label"></span>
-                                    <span class="court-next__time" x-show="!courtNext(courtId).last && courtNext(courtId).scheduled_time" x-text="courtNext(courtId).scheduled_time"></span>
+                                    <span class="court-next__time" x-show="!courtNext(courtId).last && courtNext(courtId).scheduled_time"><span :class="{ 'court-next__planned--shifted': scheduleHasShift(courtNext(courtId)) }" x-text="courtNext(courtId).scheduled_time"></span><template x-if="scheduleHasShift(courtNext(courtId))"><span class="court-next__estimate" :data-shift="scheduleShiftKind(courtNext(courtId))" x-text="' ' + courtNext(courtId).estimated_time + ' (' + scheduleShiftLabel(courtNext(courtId)) + ')'"></span></template></span>
                                     <span class="court-next__names" x-text="courtNext(courtId).last ? tr().courtNext?.last : courtNextNames(courtNext(courtId))"></span>
                                     <span class="court-next__meta" x-show="!courtNext(courtId).last" x-text="scheduleCategoryLabel(courtNext(courtId))"></span>
                                 </span>
@@ -436,7 +436,7 @@
                                                         <div class="schedule-card__topline" aria-hidden="true">
                                                             <div class="schedule-card__time">
                                                                 <template x-if="match.scheduled_time">
-                                                                    <time :datetime="match.day_date + 'T' + match.scheduled_time" x-text="match.scheduled_time"></time>
+                                                                    <span class="schedule-time" :class="{ 'is-shifted': scheduleHasShift(match) }"><span class="sr-only" x-text="scheduleTimeSpeech(match)"></span><span aria-hidden="true"><time class="schedule-time__planned" :datetime="match.day_date + 'T' + match.scheduled_time" x-text="match.scheduled_time"></time><template x-if="scheduleHasShift(match)"><span class="schedule-time__estimate" :data-shift="scheduleShiftKind(match)"><time :datetime="match.day_date + 'T' + match.estimated_time" x-text="match.estimated_time"></time> <span class="schedule-time__delta" x-text="'(' + scheduleShiftLabel(match) + ')'"></span></span></template></span></span>
                                                                 </template>
                                                                 <template x-if="!match.scheduled_time">
                                                                     <span x-text="scheduleText().timeTbd"></span>
@@ -485,7 +485,7 @@
                                                             <tr :aria-label="scheduleMatchAria(match)">
                                                                 <td>
                                                                     <template x-if="match.scheduled_time">
-                                                                        <time :datetime="match.day_date + 'T' + match.scheduled_time" x-text="match.scheduled_time"></time>
+                                                                        <span class="schedule-time" :class="{ 'is-shifted': scheduleHasShift(match) }"><span class="sr-only" x-text="scheduleTimeSpeech(match)"></span><span aria-hidden="true"><time class="schedule-time__planned" :datetime="match.day_date + 'T' + match.scheduled_time" x-text="match.scheduled_time"></time><template x-if="scheduleHasShift(match)"><span class="schedule-time__estimate" :data-shift="scheduleShiftKind(match)"><time :datetime="match.day_date + 'T' + match.estimated_time" x-text="match.estimated_time"></time> <span class="schedule-time__delta" x-text="'(' + scheduleShiftLabel(match) + ')'"></span></span></template></span></span>
                                                                     </template>
                                                                     <template x-if="!match.scheduled_time">
                                                                         <span x-text="scheduleText().timeTbd"></span>
@@ -566,7 +566,7 @@
                                                                 <div class="schedule-card__topline" aria-hidden="true">
                                                                     <div class="schedule-card__time">
                                                                         <template x-if="match.scheduled_time">
-                                                                            <time :datetime="match.day_date + 'T' + match.scheduled_time" x-text="match.scheduled_time"></time>
+                                                                            <span class="schedule-time" :class="{ 'is-shifted': scheduleHasShift(match) }"><span class="sr-only" x-text="scheduleTimeSpeech(match)"></span><span aria-hidden="true"><time class="schedule-time__planned" :datetime="match.day_date + 'T' + match.scheduled_time" x-text="match.scheduled_time"></time><template x-if="scheduleHasShift(match)"><span class="schedule-time__estimate" :data-shift="scheduleShiftKind(match)"><time :datetime="match.day_date + 'T' + match.estimated_time" x-text="match.estimated_time"></time> <span class="schedule-time__delta" x-text="'(' + scheduleShiftLabel(match) + ')'"></span></span></template></span></span>
                                                                         </template>
                                                                         <template x-if="!match.scheduled_time">
                                                                             <span x-text="scheduleText().timeTbd"></span>
@@ -615,7 +615,7 @@
                                                                     <tr :aria-label="scheduleMatchAria(match)">
                                                                         <td>
                                                                             <template x-if="match.scheduled_time">
-                                                                                <time :datetime="match.day_date + 'T' + match.scheduled_time" x-text="match.scheduled_time"></time>
+                                                                                <span class="schedule-time" :class="{ 'is-shifted': scheduleHasShift(match) }"><span class="sr-only" x-text="scheduleTimeSpeech(match)"></span><span aria-hidden="true"><time class="schedule-time__planned" :datetime="match.day_date + 'T' + match.scheduled_time" x-text="match.scheduled_time"></time><template x-if="scheduleHasShift(match)"><span class="schedule-time__estimate" :data-shift="scheduleShiftKind(match)"><time :datetime="match.day_date + 'T' + match.estimated_time" x-text="match.estimated_time"></time> <span class="schedule-time__delta" x-text="'(' + scheduleShiftLabel(match) + ')'"></span></span></template></span></span>
                                                                             </template>
                                                                             <template x-if="!match.scheduled_time">
                                                                                 <span x-text="scheduleText().timeTbd"></span>
@@ -811,7 +811,7 @@
                                                     <span class="sr-only" x-text="scheduleMatchAria(match)"></span>
                                                     <div class="schedule-card__topline" aria-hidden="true">
                                                         <div class="schedule-card__time">
-                                                            <template x-if="match.scheduled_time"><time :datetime="match.day_date + 'T' + match.scheduled_time" x-text="match.scheduled_time"></time></template>
+                                                            <template x-if="match.scheduled_time"><span class="schedule-time" :class="{ 'is-shifted': scheduleHasShift(match) }"><span class="sr-only" x-text="scheduleTimeSpeech(match)"></span><span aria-hidden="true"><time class="schedule-time__planned" :datetime="match.day_date + 'T' + match.scheduled_time" x-text="match.scheduled_time"></time><template x-if="scheduleHasShift(match)"><span class="schedule-time__estimate" :data-shift="scheduleShiftKind(match)"><time :datetime="match.day_date + 'T' + match.estimated_time" x-text="match.estimated_time"></time> <span class="schedule-time__delta" x-text="'(' + scheduleShiftLabel(match) + ')'"></span></span></template></span></span></template>
                                                             <template x-if="!match.scheduled_time"><span x-text="scheduleText().timeTbd"></span></template>
                                                         </div>
                                                         <span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span>
@@ -845,7 +845,7 @@
                                                     <template x-for="match in category.matches" :key="forKey('tm', match.id)">
                                                         <tr :aria-label="scheduleMatchAria(match)">
                                                             <td>
-                                                                <template x-if="match.scheduled_time"><time :datetime="match.day_date + 'T' + match.scheduled_time" x-text="match.scheduled_time"></time></template>
+                                                                <template x-if="match.scheduled_time"><span class="schedule-time" :class="{ 'is-shifted': scheduleHasShift(match) }"><span class="sr-only" x-text="scheduleTimeSpeech(match)"></span><span aria-hidden="true"><time class="schedule-time__planned" :datetime="match.day_date + 'T' + match.scheduled_time" x-text="match.scheduled_time"></time><template x-if="scheduleHasShift(match)"><span class="schedule-time__estimate" :data-shift="scheduleShiftKind(match)"><time :datetime="match.day_date + 'T' + match.estimated_time" x-text="match.estimated_time"></time> <span class="schedule-time__delta" x-text="'(' + scheduleShiftLabel(match) + ')'"></span></span></template></span></span></template>
                                                                 <template x-if="!match.scheduled_time"><span x-text="scheduleText().timeTbd"></span></template>
                                                             </td>
                                                             <td x-text="scheduleCourtLabel(match)"></td>

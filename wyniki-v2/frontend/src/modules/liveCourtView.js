@@ -327,7 +327,7 @@ export function createLiveCourtView() {
       const text = this.tr().courtNext || {};
       if (!next) return '';
       if (next.last) return text.last || '';
-      const time = next.scheduled_time ? `${next.scheduled_time}, ` : '';
+      const time = next.scheduled_time ? `${this.scheduleTimeSpeech(next)}, ` : '';
       return `${text.spoken || text.label || ''}: ${time}${this.scheduleMatchupLabel(next)}. ${this.scheduleCategoryLabel(next)}`;
     },
 

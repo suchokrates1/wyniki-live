@@ -525,6 +525,49 @@ main { padding: 16px 0; }
   font-variant-numeric: tabular-nums;
 }
 
+.court-next__planned--shifted {
+  text-decoration: line-through;
+  color: var(--text-dim);
+}
+
+.court-next__estimate {
+  font-weight: 800;
+}
+
+/* Live forecast: the planned time struck through, the estimate under it with the shift.
+   The sign carries the meaning; colour only repeats it (contrast-safe theme tokens). */
+.schedule-time {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.schedule-time.is-shifted .schedule-time__planned {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.schedule-time__estimate {
+  display: block;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.schedule-time__estimate[data-shift="later"] .schedule-time__delta {
+  color: var(--loss);
+}
+
+.schedule-time__estimate[data-shift="earlier"] .schedule-time__delta {
+  color: var(--accent-strong);
+}
+
+.schedule-time__delta {
+  font-size: 0.875em;
+  font-weight: 700;
+}
+
 .schedule-card__match {
   display: grid;
   gap: 2px;

@@ -17,6 +17,17 @@ def _extend_court_auth_grace():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _fresh_schedule_forecast():
+    """The forecast keeps a short cache and the shown/hidden state in memory; each
+    test gets its own database, so neither may leak from one test into the next."""
+    from wyniki.services import duration_model, schedule_forecast_views
+
+    schedule_forecast_views.reset_display_state()
+    duration_model.reset_cache()
+    yield
+
+
 @pytest.fixture()
 def full_app_with_temp_db(tmp_path, monkeypatch):
     """The whole app against a throwaway database.
