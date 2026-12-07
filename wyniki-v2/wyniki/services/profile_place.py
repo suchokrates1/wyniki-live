@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import re
 
-from .place_group_draw import ordered_place_group, place_group_rank
+from ..database.table_order import table_order
+from .place_group_draw import earlier_place_count, ordered_place_group, place_group_rank
 from .teams import PLAY_FORMAT_ROUND_ROBIN, normalize_play_format
 
 _PLACE = re.compile(r"o\s+(\d+)\.\s*miejsce", re.IGNORECASE)
@@ -109,12 +110,14 @@ def _from_place_groups(bracket: dict, subject) -> tuple[int, str] | None:
             continue
         if not any(subject.named_in(slot.get("player1") or "") or subject.named_in(slot.get("player2") or "") for slot in slots):
             continue
-        ordered = ordered_place_group(slots)
+        ordered = ordered_place_group(slots, table_order((bracket.get("tournament") or {}).get("table_order")))
         if not ordered:
             continue
+        earlier = earlier_place_count(bracket.get("knockout") or {}, phase)
+        base = earlier if earlier is not None else (rank - 1) * len(ordered)
         for index, name in enumerate(ordered):
             if subject.named_in(name):
-                return (rank - 1) * len(ordered) + index + 1, phase
+                return base + index + 1, phase
     return None
 
 

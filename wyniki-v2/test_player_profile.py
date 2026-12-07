@@ -270,6 +270,32 @@ def test_english_place_labels_still_award_the_medal():
     assert finish_of(place_group, subject) == (None, "B1 — Grupa 3. miejsc", 5)
 
 
+def test_a_smaller_later_place_group_continues_after_the_earlier_players():
+    from wyniki.services.profile_place import finish_of
+    def pair(a, b, winner):
+        return {"player1": a, "player2": b, "winner": winner, "sets": [{"g1": 4, "g2": 1}, {"g1": 4, "g2": 2}]}
+    bracket = {"knockout": {
+        "B1 — Grupa 1. miejsc": [pair("A1", "B1", "A1"), pair("A1", "C1", "A1"), pair("B1", "C1", "B1")],
+        "B1 — Grupa 2. miejsc": [pair("A2", "B2", "A2"), pair("A2", "C2", "A2"), pair("B2", "C2", "B2")],
+        "B1 — Grupa 3. miejsc": [pair("Michał Lipski", "Anna A", "Michał Lipski")],
+    }, "groups": []}
+    assert finish_of(bracket, _lipski()) == (None, "B1 — Grupa 3. miejsc", 7)
+
+
+def test_place_group_order_follows_the_tournament_table_rule():
+    from wyniki.services.place_group_draw import ordered_place_group
+    slots = [
+        {"player1": "A", "player2": "B", "winner": "A", "sets": [{"g1": 4, "g2": 2}, {"g1": 2, "g2": 4}, {"g1": 4, "g2": 1}]},
+        {"player1": "A", "player2": "D", "winner": "A", "sets": [{"g1": 4, "g2": 1}, {"g1": 1, "g2": 4}, {"g1": 4, "g2": 0}]},
+        {"player1": "C", "player2": "A", "winner": "C", "sets": [{"g1": 4, "g2": 2}, {"g1": 4, "g2": 2}]},
+        {"player1": "B", "player2": "C", "winner": "B", "sets": [{"g1": 4, "g2": 0}, {"g1": 4, "g2": 0}]},
+        {"player1": "B", "player2": "D", "winner": "B", "sets": [{"g1": 4, "g2": 0}, {"g1": 4, "g2": 0}]},
+        {"player1": "D", "player2": "C", "winner": "D", "sets": [{"g1": 4, "g2": 3}, {"g1": 4, "g2": 3}]},
+    ]
+    assert ordered_place_group(slots)[:2] == ["B", "A"]
+    assert ordered_place_group(slots, "wins_h2h_sets_games")[:2] == ["A", "B"]
+
+
 def test_the_first_place_group_gives_gold_to_its_winner():
     from wyniki.services.profile_place import finish_of
     slots = [

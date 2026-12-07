@@ -95,6 +95,42 @@ test('the bracket shows the place groups as tables and keeps a real final in the
   assert.equal(panel.podium.length, 0);
 });
 
+test('the default table rule ranks set difference ahead of the head-to-head', () => {
+  const table = placeGroupTable({
+    phase: 'B1 — Grupa 1. miejsc',
+    slots: [
+      { player1: 'A', player2: 'B', winner: 'A', sets: [{ g1: 4, g2: 2 }, { g1: 2, g2: 4 }, { g1: 4, g2: 1 }] },
+      { player1: 'A', player2: 'D', winner: 'A', sets: [{ g1: 4, g2: 1 }, { g1: 1, g2: 4 }, { g1: 4, g2: 0 }] },
+      { player1: 'C', player2: 'A', winner: 'C', sets: [{ g1: 4, g2: 2 }, { g1: 4, g2: 2 }] },
+      { player1: 'B', player2: 'C', winner: 'B', sets: [{ g1: 4, g2: 0 }, { g1: 4, g2: 0 }] },
+      { player1: 'B', player2: 'D', winner: 'B', sets: [{ g1: 4, g2: 0 }, { g1: 4, g2: 0 }] },
+      { player1: 'D', player2: 'C', winner: 'D', sets: [{ g1: 4, g2: 3 }, { g1: 4, g2: 3 }] },
+    ],
+  });
+  assert.deepEqual(table.standings.slice(0, 2).map((row) => row.name), ['B', 'A']);
+  const headToHead = placeGroupTable({
+    phase: 'B1 — Grupa 1. miejsc',
+    slots: table.matches.map((match) => ({
+      player1: match.player_a, player2: match.player_b, winner: match.winner, sets: match.sets,
+    })),
+  }, { tableOrder: 'wins_h2h_sets_games' });
+  assert.deepEqual(headToHead.standings.slice(0, 2).map((row) => row.name), ['A', 'B']);
+});
+
+test('a smaller later group continues after the players in the earlier groups', () => {
+  const pair = (a, b, winner) => ({ player1: a, player2: b, winner, sets: [{ g1: 4, g2: 1 }, { g1: 4, g2: 2 }] });
+  const panel = buildCategoryPanel({
+    name: 'B1',
+    groups: [],
+    knockout: [
+      { phase: 'B1 — Grupa 1. miejsc', slots: [pair('A1', 'B1', 'A1'), pair('A1', 'C1', 'A1'), pair('B1', 'C1', 'B1')] },
+      { phase: 'B1 — Grupa 2. miejsc', slots: [pair('A2', 'B2', 'A2')] },
+    ],
+  });
+  const second = panel.groups[1];
+  assert.deepEqual(second.rows.map((row) => [row.pos, row.name]), [[4, 'A2'], [5, 'B2']]);
+});
+
 test('place rounds leave the knockout list', () => {
   const split = splitPlaceGroupRounds([
     { phase: 'B1 — Grupa 2. miejsc', slots: [] },

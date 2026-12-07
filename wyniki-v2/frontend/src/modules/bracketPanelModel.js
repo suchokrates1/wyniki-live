@@ -81,7 +81,13 @@ export function buildCategoryPanel(cat, data = {}, { pinKey = '', t = {} } = {})
   const players = data?.players || {};
   const ctx = { players, seeds: seedMap(cat?.groups || []), pinKey, useShort: true, tagMode: 'seed' };
   const placeSplit = splitPlaceGroupRounds(cat?.knockout || []);
-  const placeTables = placeSplit.rounds.map(placeGroupTable);
+  const tableOrder = data?.tournament?.table_order || 'wins_sets_games';
+  let placeBefore = 0;
+  const placeTables = placeSplit.rounds.map((round) => {
+    const table = placeGroupTable(round, { before: placeBefore, tableOrder });
+    placeBefore += table.standings.length;
+    return table;
+  });
   const { trees, extras } = layoutKnockoutTrees(placeSplit.knockout);
   const main = trees.find((tree) => tree.kind === 'main') || null;
   const mainKeys = main ? keysInTree(main) : new Set();

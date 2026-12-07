@@ -42,6 +42,16 @@ function setScore(slot) {
   }, { setsLeft: 0, setsRight: 0, gamesLeft: 0, gamesRight: 0 });
 }
 
+const TIE_BREAKS = {
+  wins_sets_games: ['set_diff', 'game_diff'],
+  wins_h2h_sets_games: ['h2h', 'set_diff', 'game_diff'],
+  itf: ['h2h_pair', 'set_pct', 'game_pct'],
+};
+
+function share(won, lost) {
+  return won + lost ? won / (won + lost) : 0;
+}
+
 function blocksBy(rows, valueOf) {
   const sorted = [...rows].sort((left, right) => valueOf(right) - valueOf(left) || left.name.localeCompare(right.name, 'pl'));
   const groups = [];
@@ -54,28 +64,35 @@ function blocksBy(rows, valueOf) {
   return groups;
 }
 
-function orderBlock(rows, results) {
+function tieValue(criterion, row, level, results) {
+  if (criterion === 'h2h' || criterion === 'h2h_pair') {
+    return results.filter((result) => result.winner === row.name && level.has(result.a) && level.has(result.b)).length;
+  }
+  if (criterion === 'set_pct') return share(row.setsWon, row.setsLost);
+  if (criterion === 'game_pct') return share(row.pointsFor, row.pointsAgainst);
+  if (criterion === 'set_diff') return row.setsWon - row.setsLost;
+  return row.pointsFor - row.pointsAgainst;
+}
+
+function orderBlock(rows, results, criteria) {
   if (rows.length < 2) return rows;
   const level = new Set(rows.map((row) => row.name));
-  const criteria = [
-    (row) => results.filter((result) => result.winner === row.name && level.has(result.a) && level.has(result.b)).length,
-    (row) => row.pointsFor - row.pointsAgainst,
-    (row) => row.pointsFor,
-  ];
-  for (const valueOf of criteria) {
-    const parts = blocksBy(rows, valueOf);
+  for (const criterion of criteria) {
+    if (criterion === 'h2h_pair' && rows.length !== 2) continue;
+    const parts = blocksBy(rows, (row) => tieValue(criterion, row, level, results));
     if (parts.length === 1) continue;
-    return parts.flatMap((part) => orderBlock(part.rows, results));
+    return parts.flatMap((part) => orderBlock(part.rows, results, criteria));
   }
   return [...rows].sort((left, right) => left.name.localeCompare(right.name, 'pl'));
 }
 
-function orderTable(rows, results) {
-  return blocksBy(rows, (row) => row.wins).flatMap((part) => orderBlock(part.rows, results));
+function orderTable(rows, results, tableOrder) {
+  const criteria = TIE_BREAKS[tableOrder] || TIE_BREAKS.wins_sets_games;
+  return blocksBy(rows, (row) => row.wins).flatMap((part) => orderBlock(part.rows, results, criteria));
 }
 
-/** One final-place round robin, ordered, with tournament places (1–3, then 4–6, …). */
-export function placeGroupTable(round) {
+/** One final-place round robin, ordered by the tournament's table rule. */
+export function placeGroupTable(round, { before = null, tableOrder = 'wins_sets_games' } = {}) {
   const rank = placeGroupRank(round?.phase);
   const players = [];
   const seen = new Set();
@@ -128,8 +145,8 @@ export function placeGroupTable(round) {
   }
 
   const expected = players.length >= 2 ? (players.length * (players.length - 1)) / 2 : 0;
-  const ordered = orderTable([...stats.values()], results);
-  const base = rank && players.length ? (rank - 1) * players.length : 0;
+  const ordered = orderTable([...stats.values()], results, tableOrder);
+  const base = Number.isInteger(before) ? before : (rank && players.length ? (rank - 1) * players.length : 0);
   const standings = ordered.map((row, index) => ({
     name: row.name,
     wins: row.wins,

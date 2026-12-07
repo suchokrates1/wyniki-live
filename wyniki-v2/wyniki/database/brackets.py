@@ -2308,6 +2308,7 @@ def get_full_bracket(tournament_id: int) -> dict:
                     "id": tournament_id,
                     "name": t["name"],
                     "country": (t["country"] or "").strip().upper(),
+                    "table_order": t["table_order"],
                     **title_fields_with(cursor, tournament_id, t["name"]),
                 },
                 "groups": groups_data,
