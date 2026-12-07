@@ -78,3 +78,10 @@ def test_a_round_of_sixteen_is_not_the_final():
     won = {"knockout": {"B1 Men — 1/16 finału": [_slot("Michał Lipski", "Anna A", "Michał Lipski")]}}
     assert finish_of(lost, _Subject("Michał Lipski")) == (None, None, None)
     assert finish_of(won, _Subject("Michał Lipski")) == (None, None, None)
+
+
+def test_a_slash_in_the_category_name_still_leaves_the_final():
+    final = {"knockout": {"B3/4 Mixed — Finał": [_slot("Anna A", "Michał Lipski", "Michał Lipski")]}}
+    assert finish_of(final, _Subject("Michał Lipski")) == ("gold", "B3/4 Mixed — Finał", 1)
+    early = {"knockout": {"B3/4 Mixed — 1/8 finału": [_slot("Michał Lipski", "Anna A", "Anna A")]}}
+    assert finish_of(early, _Subject("Michał Lipski")) == (None, None, None)

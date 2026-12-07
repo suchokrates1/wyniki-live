@@ -36,12 +36,20 @@ def _is_semifinal(phase: str) -> bool:
     return "półfinał" in phase_lc or "semifinal" in phase_lc
 
 
+def _round_name(phase: str) -> str:
+    text = str(phase or "").strip().lower()
+    if " — " in text:
+        return text.split(" — ")[-1].strip()
+    return text
+
+
 def _is_final(phase: str) -> bool:
-    # The final is the word itself. "Ćwierćfinał" and "1/8 finału" only contain it.
-    phase_lc = str(phase or "").lower()
-    if _is_semifinal(phase) or re.search(r"\d+\s*/\s*\d+", phase_lc):
+    # The final is the round name itself. "Ćwierćfinał" and "1/8 finału" only contain the word.
+    # A slash in the category, as in "B3/4 Mixed — Finał", is not a round of 16.
+    name = _round_name(phase)
+    if _is_semifinal(name) or re.search(r"\d+\s*/\s*\d+", name):
         return False
-    return bool(re.search(r"(?<![a-ząćęłńóśźż])fina[lł](?![a-ząćęłńóśźż])", phase_lc))
+    return bool(re.search(r"(?<![a-ząćęłńóśźż])fina[lł](?![a-ząćęłńóśźż])", name))
 
 
 def _is_side_draw(phase: str) -> bool:
