@@ -67,7 +67,7 @@ def measured_matches_for_model() -> list[dict[str, Any]]:
             SELECT m.id, m.tournament_id, m.player1_name, m.player2_name, m.sets_history,
                    m.match_config, m.finish_reason, m.started_at, m.created_at,
                    s.match_duration_ms,
-                   COALESCE(ts.category_name, ts.group_name, p1.category, p1.group_category) AS category,
+                   COALESCE(ts.category_name, ts.group_name, p1.category) AS category,
                    p1.global_player_id AS gid1, p2.global_player_id AS gid2
             FROM matches m
             JOIN match_statistics s ON s.match_id = m.id

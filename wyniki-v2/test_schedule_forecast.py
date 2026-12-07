@@ -248,3 +248,14 @@ def test_the_public_schedule_shows_the_shift_and_the_office_also_sees_the_predic
     entry = office["schedule"][0]
     assert entry["predicted_minutes"] > 0
     assert entry["forecast_shift"] >= 35
+
+
+def test_the_forecast_queries_run_on_a_freshly_created_database(full_app_with_temp_db):
+    # The model swallows query errors and falls back to a default, so a column that
+    # only old databases have would go unnoticed: call the queries themselves.
+    from wyniki.database import schedule_forecast as queries
+
+    assert queries.measured_matches_for_model() == []
+    assert queries.fixtures_for_day(1, "2026-01-01") == []
+    assert queries.live_matches_on_courts(["fc-1"]) == {}
+    assert queries.global_player_ids(1, ["Anna Nowak"]) == {}
