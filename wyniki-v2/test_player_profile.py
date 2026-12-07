@@ -282,6 +282,60 @@ def test_a_smaller_later_place_group_continues_after_the_earlier_players():
     assert finish_of(bracket, _lipski()) == (None, "B1 — Grupa 3. miejsc", 7)
 
 
+def _person(full_name, last_name):
+    from wyniki.services.profile_subject import ProfileSubject
+    return ProfileSubject(
+        id=1, full_name=full_name, first_name=full_name.split()[0], last_name=last_name,
+        gender="", category="B3", country="PL", global_id=1,
+    )
+
+
+def test_semifinal_losers_take_third_from_the_group_table_when_nobody_plays_for_it():
+    from wyniki.services.profile_place import finish_of
+    def row(name, wins, set_diff):
+        return {"name": name, "wins": wins, "set_diff": set_diff, "game_diff": 0, "sets_won": 0, "sets_lost": 0, "games_won": 0, "games_lost": 0}
+    bracket = {
+        "tournament": {"table_order": "wins_sets_games"},
+        "groups": [
+            {"name": "B3 — Grupa A", "standings": [row("Tomasz Błoński", 3, 6), row("Zbigniew Haftka", 2, 2)], "matches": []},
+            {"name": "B3 — Grupa B", "standings": [row("Dajana Zgrzebska", 3, 6), row("Andrzej Rybitwa", 1, 0)], "matches": [
+                {"player_a": "Dajana Zgrzebska", "player_b": "Andrzej Rybitwa", "winner": "Dajana Zgrzebska"},
+            ]},
+        ],
+        "knockout": {
+            "B3 — Półfinał": [
+                {"player1": "Tomasz Błoński", "player2": "Andrzej Rybitwa", "winner": "Tomasz Błoński"},
+                {"player1": "Dajana Zgrzebska", "player2": "Zbigniew Haftka", "winner": "Zbigniew Haftka"},
+            ],
+            "B3 — Finał": [{"player1": "Tomasz Błoński", "player2": "Zbigniew Haftka", "winner": "Tomasz Błoński"}],
+        },
+    }
+    assert finish_of(bracket, _person("Dajana Zgrzebska", "Zgrzebska")) == ("bronze", None, 3)
+    assert finish_of(bracket, _person("Andrzej Rybitwa", "Rybitwa")) == (None, None, 4)
+    assert finish_of(bracket, _person("Tomasz Błoński", "Błoński")) == ("gold", "B3 — Finał", 1)
+    # the same wins: the head-to-head rule follows the group match, the default rule follows sets
+    level = {
+        "tournament": {"table_order": "wins_sets_games"},
+        "groups": [{"name": "B3 — Grupa A", "standings": [
+            row("Anna A", 1, 0), row("Beata B", 1, 4),
+        ], "matches": [{"player_a": "Anna A", "player_b": "Beata B", "winner": "Anna A"}]}],
+        "knockout": {"B3 — Półfinał": [
+            {"player1": "Cezary C", "player2": "Anna A", "winner": "Cezary C"},
+            {"player1": "Beata B", "player2": "Dawid D", "winner": "Dawid D"},
+        ]},
+    }
+    assert finish_of(level, _person("Beata B", "Beata")) == ("bronze", None, 3)
+    level["tournament"]["table_order"] = "wins_h2h_sets_games"
+    assert finish_of(level, _person("Anna A", "Anna")) == ("bronze", None, 3)
+    assert finish_of(level, _person("Beata B", "Beata")) == (None, None, 4)
+    # a bronze match that was actually played keeps its result
+    bracket["knockout"]["B3 — o 3. miejsce"] = [
+        {"player1": "Dajana Zgrzebska", "player2": "Andrzej Rybitwa", "winner": "Andrzej Rybitwa"},
+    ]
+    assert finish_of(bracket, _person("Andrzej Rybitwa", "Rybitwa")) == ("bronze", "B3 — o 3. miejsce", 3)
+    assert finish_of(bracket, _person("Dajana Zgrzebska", "Zgrzebska")) == (None, "B3 — o 3. miejsce", 4)
+
+
 def test_place_group_order_follows_the_tournament_table_rule():
     from wyniki.services.place_group_draw import ordered_place_group
     slots = [

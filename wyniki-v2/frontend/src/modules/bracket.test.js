@@ -94,6 +94,29 @@ test('round-robin podium waits until every group match is finished', () => {
   assert.equal(getGroupPodiumEntries([{ play_format: 'knockout', standings: [{ name: 'A' }, { name: 'B' }, { name: 'C' }] }]).length, 0);
 });
 
+test('a finished final without a bronze match takes third from the semifinal losers', () => {
+  const row = (name, wins, setDiff) => ({
+    name, wins, set_diff: setDiff, game_diff: 0, sets_won: 0, sets_lost: 0, games_won: 0, games_lost: 0,
+  });
+  const podium = getCategoryPodiumEntries({
+    name: 'B3',
+    knockout: [
+      { phase: 'B3 — Półfinał', slots: [
+        { player1: 'Błoński', player2: 'Rybitwa', winner: 'Błoński' },
+        { player1: 'Zgrzebska', player2: 'Haftka', winner: 'Haftka' },
+      ] },
+      { phase: 'B3 — Finał', slots: [{ player1: 'Błoński', player2: 'Haftka', winner: 'Błoński' }] },
+    ],
+    groups: [{
+      name: 'B3 — Grupa B',
+      standings: [row('Zgrzebska', 3, 6), row('Rybitwa', 1, 0), row('Błoński', 3, 6), row('Haftka', 2, 2)],
+      matches: [],
+    }],
+  });
+  assert.deepEqual(podium.map((entry) => entry.player), ['Błoński', 'Haftka', 'Zgrzebska']);
+  assert.equal(podium[2].place, '3.');
+});
+
 test('groups-knockout does not take medals from the table before the cup is finished', () => {
   const podium = getCategoryPodiumEntries({
     knockout: [

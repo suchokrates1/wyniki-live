@@ -5,6 +5,7 @@ import {
 } from '../shared/categories.js';
 import { isPendingCompetitorName } from '../shared/labelDisplay.js';
 import { addEntryLists } from './entryLists.js';
+import { podiumFromSemifinalTable } from './thirdFromTable.js';
 import { PLAY_FORMAT_KNOCKOUT, PLAY_FORMAT_ROUND_ROBIN, normalizePlayFormat } from '../shared/playFormat.js';
 
 
@@ -151,9 +152,11 @@ export function getGroupPodiumEntries(groups = []) {
   ];
 }
 
-export function getCategoryPodiumEntries(category = {}) {
+export function getCategoryPodiumEntries(category = {}, tableOrder = 'wins_sets_games') {
   if (categoryUsesKnockoutMedals(category)) {
-    return getKnockoutPodiumEntries(category?.knockout || []);
+    const played = getKnockoutPodiumEntries(category?.knockout || []);
+    if (played.length) return played;
+    return podiumFromSemifinalTable(category, tableOrder);
   }
   return getGroupPodiumEntries(category?.groups || []);
 }

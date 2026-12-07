@@ -4,6 +4,7 @@ import { GEOMETRY, phaseGeometries, roundLabel, treeGeometry } from './bracketGe
 import { championTitle } from './championTitle.js';
 import { competitorKey, layoutKnockoutTrees } from './knockoutLayout.js';
 import { placeGroupTable, podiumFromPlaceGroups, splitPlaceGroupRounds } from './placeGroups.js';
+import { semifinalTablePlaces } from './thirdFromTable.js';
 
 // Everything one category's bracket panel shows, computed once per change of data, pin or language.
 
@@ -92,6 +93,10 @@ export function buildCategoryPanel(cat, data = {}, { pinKey = '', t = {} } = {})
   const main = trees.find((tree) => tree.kind === 'main') || null;
   const mainKeys = main ? keysInTree(main) : new Set();
   const places = placesFromTrees(trees, ctx);
+  for (const row of semifinalTablePlaces(cat, tableOrder)) {
+    const key = competitorKey(row.name);
+    if (!places.has(key)) places.set(key, row.place);
+  }
   const reachRound = furthestMainRound(main, t);
   const consolationKeys = new Set(trees.filter((tree) => tree.kind === 'consolation').flatMap((tree) => [...keysInTree(tree)]));
   const hasKnockout = placeSplit.knockout.length > 0;
@@ -140,7 +145,7 @@ export function buildCategoryPanel(cat, data = {}, { pinKey = '', t = {} } = {})
   });
 
   const placePodium = podiumFromPlaceGroups(placeTables);
-  const podium = (placePodium.length ? placePodium : getCategoryPodiumEntries(cat || {})).map((entry) => ({
+  const podium = (placePodium.length ? placePodium : getCategoryPodiumEntries(cat || {}, tableOrder)).map((entry) => ({
     ...entry,
     href: profileHref(entry.player, players),
     short: entry.player,

@@ -3,7 +3,8 @@
 The category's play system decides the gold. Round robin, once every match is
 played: first in the table. Knockout: the winner of the final. A group played
 before that final does not award a medal. Winning a match "o 5. miejsce" is 5th
-and losing it is 6th.
+and losing it is 6th. When the semifinals are done and nobody plays for third,
+the two semifinal losers take 3rd and 4th from their group table.
 """
 from __future__ import annotations
 
@@ -36,6 +37,11 @@ def finish_of(bracket: dict, subject) -> tuple[str | None, str | None, int | Non
         if grouped:
             place, phase = grouped
             medal = _MEDAL.get(place)
+    if place is None:
+        from .third_from_table import place_from_semifinal_table
+        from_table = place_from_semifinal_table(bracket, subject)
+        if from_table:
+            return _MEDAL.get(from_table), None, from_table
     return medal, phase, place
 
 
