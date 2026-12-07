@@ -19,7 +19,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "reminder_title": "Twój mecz za chwilę",
         "reminder_body": "za około {minutes} min",
         "delay_title": "Twój mecz się opóźni",
-        "delay_body": "poprzedni mecz potrwa jeszcze około {minutes} min",
+        "delay_body": "zacznie się około {time}, {minutes} min później niż w planie",
+        "earlier_title": "Twój mecz może zacząć się wcześniej",
+        "earlier_body": "około {time}, {minutes} min wcześniej niż w planie",
     },
     "en": {
         "match_started_title": "Court {court}",
@@ -30,7 +32,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "reminder_title": "Your match is coming up",
         "reminder_body": "in about {minutes} min",
         "delay_title": "Your match will be late",
-        "delay_body": "the match before yours needs about {minutes} more min",
+        "delay_body": "it should start at about {time}, {minutes} min later than planned",
+        "earlier_title": "Your match may start early",
+        "earlier_body": "at about {time}, {minutes} min earlier than planned",
     },
     "de": {
         "match_started_title": "Platz {court}",
@@ -41,7 +45,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "reminder_title": "Dein Spiel steht an",
         "reminder_body": "in etwa {minutes} Min",
         "delay_title": "Dein Spiel verspätet sich",
-        "delay_body": "das Spiel davor braucht noch etwa {minutes} Min",
+        "delay_body": "Beginn etwa um {time}, {minutes} Min später als geplant",
+        "earlier_title": "Dein Spiel beginnt vielleicht früher",
+        "earlier_body": "etwa um {time}, {minutes} Min früher als geplant",
     },
     "it": {
         "match_started_title": "Campo {court}",
@@ -52,7 +58,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "reminder_title": "La tua partita si avvicina",
         "reminder_body": "tra circa {minutes} min",
         "delay_title": "La tua partita sarà in ritardo",
-        "delay_body": "la partita precedente durerà ancora circa {minutes} min",
+        "delay_body": "inizierà verso le {time}, {minutes} min più tardi del previsto",
+        "earlier_title": "La tua partita potrebbe iniziare prima",
+        "earlier_body": "verso le {time}, {minutes} min prima del previsto",
     },
     "es": {
         "match_started_title": "Pista {court}",
@@ -63,7 +71,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "reminder_title": "Tu partido se acerca",
         "reminder_body": "en unos {minutes} min",
         "delay_title": "Tu partido se retrasará",
-        "delay_body": "el partido anterior durará unos {minutes} min más",
+        "delay_body": "empezará hacia las {time}, {minutes} min más tarde de lo previsto",
+        "earlier_title": "Tu partido puede empezar antes",
+        "earlier_body": "hacia las {time}, {minutes} min antes de lo previsto",
     },
     "fr": {
         "match_started_title": "Court {court}",
@@ -74,7 +84,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "reminder_title": "Votre match approche",
         "reminder_body": "dans environ {minutes} min",
         "delay_title": "Votre match sera en retard",
-        "delay_body": "le match précédent durera encore environ {minutes} min",
+        "delay_body": "début vers {time}, {minutes} min plus tard que prévu",
+        "earlier_title": "Votre match peut commencer plus tôt",
+        "earlier_body": "vers {time}, {minutes} min plus tôt que prévu",
     },
     "lt": {
         "match_started_title": "Aikštelė {court}",
@@ -85,7 +97,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "reminder_title": "Jūsų mačas netrukus",
         "reminder_body": "maždaug po {minutes} min",
         "delay_title": "Jūsų mačas vėluos",
-        "delay_body": "ankstesnis mačas truks dar maždaug {minutes} min",
+        "delay_body": "prasidės apie {time}, {minutes} min vėliau nei planuota",
+        "earlier_title": "Jūsų mačas gali prasidėti anksčiau",
+        "earlier_body": "apie {time}, {minutes} min anksčiau nei planuota",
     },
 }
 

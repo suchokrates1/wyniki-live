@@ -3,11 +3,16 @@
 Runs from a periodic pass rather than a request, because nothing happens in the
 system at the moment a match is due to start - the clock simply reaches it.
 
-Two things go out, at most once each per fixture:
+Three things go out, at most once each per fixture:
 
-  reminder  - "your match is in N minutes", N chosen per subscription
-  delay     - "the court is still busy, about M minutes left", only when the
-              estimate says the hold-up is worth mentioning
+  reminder  - "your match is in N minutes", N chosen per subscription, counted
+              to the forecast start when the schedule shows one
+  delay     - "it should start at about 14:30, 30 min later than planned"
+  earlier   - "at about 13:15, 45 min earlier than planned" (tournaments allow it)
+
+Delay and earlier come from the same court forecast the public schedule shows
+(`schedule_forecast`), so a notification never disagrees with the page, and they
+go to subscribers who opted into hearing about changes of time (`notify_delay`).
 
 Both claim their slot in `push_sent_log` before sending, so a restart in the
 middle of a pass cannot repeat them.
@@ -15,7 +20,6 @@ middle of a pass cannot repeat them.
 
 from __future__ import annotations
 
-import json
 from datetime import datetime, timedelta, timezone, UTC
 from typing import Any
 from collections.abc import Mapping
@@ -24,13 +28,17 @@ import structlog
 
 from ..database import push_subscriptions
 from ..database import reminders as reminders_db
-from . import match_pace, notification_texts, web_push
+from . import notification_texts, schedule_forecast, schedule_forecast_views, web_push
 
 logger = structlog.get_logger()
 
-# Below this a delay is not worth a notification: it is inside the noise of the
-# estimate itself, and everyone expects a few minutes' slack at a tournament.
-DELAY_THRESHOLD_MINUTES = 15
+# Below this a change of time is not worth a notification: it is inside the noise
+# of the estimate itself, and everyone expects a few minutes' slack. Same as the page.
+DELAY_THRESHOLD_MINUTES = schedule_forecast.SHOW_THRESHOLD_MINUTES
+
+# A change of time is announced only this close to the (planned or new) start: hours
+# ahead the court forecast still has whole matches to play out and would change again.
+SHIFT_NOTICE_WINDOW_MINUTES = 90
 
 # How far ahead to look. Nobody sets a reminder longer than this.
 MAX_REMINDER_MINUTES = 180
@@ -72,17 +80,21 @@ def upcoming_fixtures(now: datetime, tz: timezone) -> list[dict[str, Any]]:
     return fixtures
 
 
-def court_busy_for(court_id: str) -> int | None:
-    """Minutes the match occupying this court still needs, or None if it is free."""
-    row = reminders_db.live_match_on_court(court_id)
-    if not row:
-        return None
-    try:
-        live = json.loads(row["live_state"] or "{}")
-        config = json.loads(row["match_config"] or "{}")
-    except (TypeError, ValueError):
-        live, config = {}, {}
-    return match_pace.remaining_minutes(live, config, row["player1_sets"], row["player2_sets"])
+def fixture_shift(fixture: Mapping[str, Any], now: datetime, cache: dict | None = None) -> int | None:
+    """Raw minutes the court forecast moves this fixture by, or None when it has none."""
+    key = (fixture.get("tournament_id"), fixture.get("day_date"))
+    if cache is not None and key in cache:
+        forecast = cache[key]
+    else:
+        try:
+            forecast = schedule_forecast_views.forecast_for(int(key[0]), str(key[1]), now=now, use_cache=False)
+        except Exception as exc:  # noqa: BLE001 - one fixture must not stop the pass
+            logger.warning("match_reminders_forecast_failed", error=str(exc))
+            forecast = {}
+        if cache is not None:
+            cache[key] = forecast
+    item = forecast.get(int(fixture["id"]))
+    return int(item["shift"]) if item else None
 
 
 def followers(fixture: Mapping[str, Any], preference: str) -> list[dict[str, Any]]:
@@ -113,21 +125,25 @@ def _send(fixture: Mapping[str, Any], subscribers: list[dict[str, Any]], kind: s
     return web_push.send_to(subscribers, payload)
 
 
-def run_pass(now: datetime | None = None, tz: timezone = UTC) -> dict[str, int]:
-    """One sweep. Safe to call as often as you like; each fixture fires once."""
+def run_pass(now: datetime | None = None, tz=schedule_forecast.VENUE_TZ) -> dict[str, int]:
+    """One sweep. Safe to call as often as you like; each fixture fires once per kind."""
     if not web_push.is_enabled():
-        return {"reminders": 0, "delays": 0}
+        return {"reminders": 0, "delays": 0, "earlier": 0}
 
-    now = now or datetime.now(tz)
-    reminders = delays = 0
+    now = now or datetime.now(UTC)
+    reminders = delays = earlier = 0
+    forecasts: dict = {}
 
     for fixture in upcoming_fixtures(now, tz):
-        minutes_away = fixture["minutes_away"]
+        shown = schedule_forecast_views.displayed_shift(fixture["id"], fixture_shift(fixture, now, forecasts))
+        starts_at = fixture["starts_at"] + timedelta(minutes=shown or 0)
+        minutes_away = int((starts_at - now).total_seconds() // 60)
+        planned_away = fixture["minutes_away"]
 
         # Everyone picks their own lead time, so the due ones are grouped by it:
         # 60 minutes out, only those who asked for 60 hear anything. A fixture
         # already past its time gets no reminder - "before the match" has been
-        # and gone, and the delay notice below is what fits that case.
+        # and gone, and the change-of-time notice below is what fits that case.
         by_lead: dict[int, list[dict[str, Any]]] = {}
         if minutes_away >= 0:
             for subscriber in followers(fixture, "notify_reminder"):
@@ -150,29 +166,27 @@ def run_pass(now: datetime | None = None, tz: timezone = UTC) -> dict[str, int]:
             if not sent:
                 push_subscriptions.release_send(fixture["id"], f"reminder:{lead}")
 
-        # The delay is how much later than planned, not how long the court is
-        # still busy: a 40-minute match on a court I need in 30 is 10 minutes late.
-        still_busy = court_busy_for(fixture["court_id"])
-        if still_busy is None:
+        if not shown or min(planned_away, minutes_away) > SHIFT_NOTICE_WINDOW_MINUTES:
             continue
-        delay = still_busy - minutes_away
-        if delay < DELAY_THRESHOLD_MINUTES:
+        kind = "delay" if shown > 0 else "earlier"
+        if not push_subscriptions.claim_send(fixture["id"], kind):
             continue
-        if not push_subscriptions.claim_send(fixture["id"], "delay"):
-            continue
-        # The threshold is the lateness, but the message says how much longer the
-        # match in the way still needs - that is the number a player can act on.
+        new_time = starts_at.astimezone(tz).strftime("%H:%M")
+        size = abs(shown)
         sent = _send(
-            fixture, followers(fixture, "notify_delay"), "delay",
-            lambda lang, court, m=still_busy: notification_texts.join_details(
-                notification_texts.text(lang, "delay_body", minutes=m),
+            fixture, followers(fixture, "notify_delay"), kind,
+            lambda lang, court, k=kind, t=new_time, m=size: notification_texts.join_details(
+                notification_texts.text(lang, f"{k}_body", time=t, minutes=m),
                 notification_texts.text(lang, "court", court=court) if court else "",
             ),
         )
-        delays += sent
+        if kind == "delay":
+            delays += sent
+        else:
+            earlier += sent
         if not sent:
-            push_subscriptions.release_send(fixture["id"], "delay")
+            push_subscriptions.release_send(fixture["id"], kind)
 
-    if reminders or delays:
-        logger.info("match_reminders_pass", reminders=reminders, delays=delays)
-    return {"reminders": reminders, "delays": delays}
+    if reminders or delays or earlier:
+        logger.info("match_reminders_pass", reminders=reminders, delays=delays, earlier=earlier)
+    return {"reminders": reminders, "delays": delays, "earlier": earlier}

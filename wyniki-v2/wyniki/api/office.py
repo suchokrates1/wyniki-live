@@ -60,7 +60,7 @@ from ..database import (
 )
 from ..database.errors import StorageError
 from ..db_models import Tournament
-from ..services import schedule_notifications
+from ..services import schedule_forecast_views, schedule_notifications
 from ..services.api_auth import (
     issue_office_token,
     office_session_max_age_seconds,
@@ -326,7 +326,7 @@ def office_planning(slot: int):
     return _json_no_cache({
         "players": fetch_players(tournament_id),
         "groups": groups,
-        "schedule": schedule,
+        "schedule": schedule_forecast_views.annotate_for_office(tournament_id, schedule),
         "courts": dashboard.get("courts", []),
         "tournament_categories": fetch_tournament_categories(tournament_id),
         "teams": fetch_tournament_teams(tournament_id),
@@ -715,7 +715,8 @@ def office_autoschedule_config(slot: int):
         for band in [_player_band(player)]
         if band
     })
-    return _json_no_cache({"config": config, "courts": courts, "bands": bands})
+    suggested = schedule_forecast_views.suggested_slot_minutes_safe()
+    return _json_no_cache({"config": config, "courts": courts, "bands": bands, "suggested_slot_minutes": suggested})
 
 
 def _player_band(player: dict) -> str:

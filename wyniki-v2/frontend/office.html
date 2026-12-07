@@ -574,6 +574,20 @@
                   <div class="competitor-name" x-text="formatCompetitorName(entry.player2_name || '—')"></div>
                 </div>
                 <p class="office-hint office-inspector__preview" x-show="autoIsPreview()" x-text="ot('planning.inspectorPreviewHint')"></p>
+                <dl class="office-inspector__forecast text-xs text-slate-600 grid grid-cols-[auto,1fr] gap-x-2 gap-y-0.5" x-show="planningPredictedLabel(entry) || planningForecastLabel(entry)">
+                  <template x-if="planningPredictedLabel(entry)">
+                    <div class="contents">
+                      <dt class="font-semibold" x-text="ot('planning.predictedDuration')"></dt>
+                      <dd><span x-text="planningPredictedLabel(entry)"></span> <span class="text-slate-400" x-text="ot('planning.predictedDurationHint')"></span></dd>
+                    </div>
+                  </template>
+                  <template x-if="planningForecastLabel(entry)">
+                    <div class="contents">
+                      <dt class="font-semibold" x-text="ot('planning.liveForecast')"></dt>
+                      <dd x-text="planningForecastLabel(entry)"></dd>
+                    </div>
+                  </template>
+                </dl>
                 <div class="grid grid-cols-2 gap-2">
                   <label class="block">
                     <span class="office-kicker" x-text="ot('planning.time')"></span>
@@ -683,6 +697,10 @@
                          @change="autoSaveCategoryMinutes(cat, $event.target.value)">
                   <span x-text="ot('planning.min')"></span>
                 </label>
+                <button type="button" class="text-[11px] text-sky-700 underline" x-show="autoSuggestedCategoryMinutes(cat)"
+                        :title="ot('planning.dataSuggestionHint')"
+                        @click="autoSaveCategoryMinutes(cat, autoSuggestedCategoryMinutes(cat))"
+                        x-text="ot('planning.dataSuggestion').replace('{minutes}', autoSuggestedCategoryMinutes(cat))"></button>
                 <button type="button" class="text-emerald-700 text-xs" @click="startCategoryEdit(cat)" x-text="ot('planning.edit')"></button>
                 <button type="button" class="text-rose-600 text-xs" @click="deleteTournamentCategory(cat.id)" x-text="ot('planning.delete')"></button>
               </div>

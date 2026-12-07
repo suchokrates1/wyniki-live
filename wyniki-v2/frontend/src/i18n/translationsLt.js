@@ -88,7 +88,8 @@ export const TRANSLATIONS_LT = {
     courtTbd: 'kortas bus patvirtintas', categoryTbd: 'kategorija bus patvirtinta',
     statusDraft: 'Juodraštis', statusPlanned: 'Suplanuotas', statusInProgress: 'Vyksta',
     statusCompleted: 'Baigtas', updated: 'Tvarkaraštis atnaujintas',
-    resultRetirement: 'Pasitraukė: {name}', resultWalkover: 'Walkover', resultTest: 'Bandomosios rungtynės'
+    resultRetirement: 'Pasitraukė: {name}', resultWalkover: 'Walkover', resultTest: 'Bandomosios rungtynės',
+    plannedTime: 'planuota {time}', shiftLater: '{minutes} min vėliau', shiftEarlier: '{minutes} min anksčiau'
   },
   bracket: {
     emptyTitle: 'Nėra lentelės', emptyText: 'Turnyrinė lentelė dar nesudaryta',
@@ -166,7 +167,7 @@ export const TRANSLATION_PATCHES_LT = {
     pushSave: 'Išsaugoti',
     pushOnReminder: 'Priminimas prieš mačą',
     pushLeadTime: 'Kiek anksčiau',
-    pushOnDelay: 'Mano mačas vėluoja',
+    pushOnDelay: 'Mano mačas prasideda vėliau arba anksčiau',
     pushCourt: 'Kortas',
     pushAllCourts: 'Visi kortai',
   },

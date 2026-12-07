@@ -402,6 +402,8 @@ def build_public_schedule_payload(tournament_id: int) -> dict[str, Any]:
     """Return schedule grouped by day and category for the public UI."""
     tournament = fetch_tournament(tournament_id) or {}
     entries = fetch_tournament_schedule(tournament_id, public_only=True)
+    from ..services.schedule_forecast_views import attach_public_shifts
+    attach_public_shifts(tournament_id, entries)
     days: dict[str, dict[str, Any]] = {}
     for entry in entries:
         day_date = entry.get("day_date") or ""

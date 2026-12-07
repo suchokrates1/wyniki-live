@@ -170,6 +170,9 @@ export function createLiveRuntimeView() {
             this.fetchHistory();
             if (this.liveSubTab === 'schedule') this.fetchSchedule();
             else this.refreshCourtNextSchedule();
+          } else if (this.liveSubTab === 'schedule' || this.courtNextEnabled?.()) {
+            // every point moves the court forecast a little; the schedule follows once a minute
+            this.refreshScheduleQuietly();
           }
         } catch { /* ignore parse errors */ }
       });

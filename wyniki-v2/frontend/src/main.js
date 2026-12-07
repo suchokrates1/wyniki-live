@@ -22,6 +22,7 @@ import { createLiveRuntimeView } from './modules/liveRuntimeView.js';
 import { createPlayersView } from './modules/playersView.js';
 import { registerPwaPush, registerPwaShell } from './modules/pwaShellView.js';
 import { createScheduleView } from './modules/scheduleView.js';
+import { createScheduleShiftView } from './modules/scheduleShiftView.js';
 import { bindSubnavOverflow } from './modules/subnavOverflow.js';
 import { createTournamentView } from './modules/tournamentsView.js';
 import { createSeriesMarkView } from './modules/seriesMark.js';
@@ -81,6 +82,7 @@ Alpine.data('tennisApp', () => ({
   ...createLiveCourtView(),
   ...createCourtAnnouncementsView(),
   ...createScheduleView(),
+  ...createScheduleShiftView(),
   ...createTournamentView(),
   ...createSeriesMarkView(),
   ...createFinalPlacingsView(),

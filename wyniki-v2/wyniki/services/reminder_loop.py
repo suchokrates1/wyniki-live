@@ -14,12 +14,11 @@ greenlet and silently ending reminders for the rest of the tournament.
 from __future__ import annotations
 
 import os
-from datetime import timezone, UTC
 
 import structlog
 
 from ..config import settings
-from . import match_reminders, web_push
+from . import match_reminders, schedule_forecast, web_push
 
 logger = structlog.get_logger()
 
@@ -30,8 +29,10 @@ PASS_INTERVAL_SECONDS = 60
 _started = False
 
 
-def _tz() -> timezone:
-    return UTC
+def _tz():
+    # Fixture times are the venue's wall clock. Reading them as UTC sent every
+    # reminder and delay notice an hour late in winter (two in summer).
+    return schedule_forecast.VENUE_TZ
 
 
 def run_forever() -> None:

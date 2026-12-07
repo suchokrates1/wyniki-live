@@ -15,6 +15,7 @@ export function createOfficeAutoScheduleView() {
         this.autoConfig = payload.config || null;
         this.autoCourts = Array.isArray(payload.courts) ? payload.courts : [];
         this.autoBands = Array.isArray(payload.bands) ? payload.bands : [];
+        this.autoSuggestedSlots = payload.suggested_slot_minutes || {};
         this.autoStartTime = this.autoConfig?.start_time || '09:30';
         this.autoEndTime = this.autoConfig?.end_time || this.autoEndTime || '18:00';
         const savedB1Courts = Array.isArray(this.autoConfig?.b1_court_ids)
