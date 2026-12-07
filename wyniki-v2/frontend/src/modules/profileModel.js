@@ -39,7 +39,10 @@ function card(selfName, match) {
 }
 
 function result(tournament) {
-  if (tournament?.medal && ['gold', 'silver', 'bronze'].includes(tournament.medal)) return { kind: 'medal', medal: tournament.medal };
+  const medal = ['gold', 'silver', 'bronze'].includes(tournament?.medal) ? tournament.medal : null;
+  const place = Number(tournament?.place);
+  if (Number.isInteger(place) && place > 0) return { kind: 'place', place, medal };
+  if (medal) return { kind: 'medal', medal };
   if (tournament?.knockout_phase) return { kind: 'phase', phase: tournament.knockout_phase };
   if (tournament?.group_name && tournament?.group_position) {
     return { kind: 'group', group: tournament.group_name, place: tournament.group_position, of: tournament.group_total };

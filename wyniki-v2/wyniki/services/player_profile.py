@@ -8,7 +8,6 @@ tournament is shown without naming it.
 """
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from ..database import classifications as classification_db
@@ -23,6 +22,7 @@ from ..db_models import Tournament
 from .categories import normalize_player_classification
 from .name_audio import public_url as name_audio_url
 from .history_results import result_sets, result_winner
+from .profile_place import finish_of
 from .profile_subject import ProfileSubject, subject_from_entry, subject_from_global_player
 
 MEDALS = ('gold', 'silver', 'bronze')
@@ -37,22 +37,6 @@ def _career_results(subject: ProfileSubject) -> list:
     return results
 
 
-def _is_semifinal(phase: str) -> bool:
-    phase_lc = str(phase or '').lower()
-    return 'półfinał' in phase_lc or 'semifinal' in phase_lc
-
-
-def _is_final(phase: str) -> bool:
-    # "finał" must start a word: "Ćwierćfinał" and "Półfinał" end in it without being finals
-    phase_lc = str(phase or '').lower()
-    return bool(re.search(r'(?<![a-ząćęłńóśźż])fina[lł]', phase_lc)) and not _is_semifinal(phase)
-
-
-def _is_side_draw(phase: str) -> bool:
-    phase_lc = str(phase or '').lower()
-    return 'consolation' in phase_lc or 'pocieszeni' in phase_lc or bool(re.search(r'\d+\s*[-–]\s*\d+', phase_lc))
-
-
 def _group_placement(bracket: dict, subject: ProfileSubject) -> tuple[str | None, int | None, int | None]:
     """The group they played in, their place in it, and how many played there."""
     for group in (bracket or {}).get('groups', []):
@@ -61,37 +45,6 @@ def _group_placement(bracket: dict, subject: ProfileSubject) -> tuple[str | None
             if subject.is_named(row.get('name', '')):
                 return group['name'], index + 1, len(standings)
     return None, None, None
-
-
-def _knockout_finish(bracket: dict, subject: ProfileSubject) -> tuple[str | None, str | None]:
-    """The medal won, if any, and the furthest knockout round reached."""
-    medal = None
-    knockout_phase = None
-    for phase, slots in (bracket or {}).get('knockout', {}).items():
-        phase_lc = phase.lower()
-        # medals are the main draw's; a consolation final or a 9-16 semifinal decides lower places
-        if _is_side_draw(phase):
-            continue
-        for slot in slots:
-            winner = slot.get('winner') or ''
-            if not (subject.named_in(slot.get('player1') or '') or subject.named_in(slot.get('player2') or '')):
-                continue
-            won = bool(winner) and subject.named_in(winner)
-            if _is_semifinal(phase):
-                knockout_phase = knockout_phase or phase
-            elif _is_final(phase):
-                knockout_phase = phase
-                if winner:
-                    medal = 'gold' if won else 'silver'
-            elif '3.' in phase or 'trzecie' in phase_lc or 'third' in phase_lc:
-                knockout_phase = phase
-                if won:
-                    medal = medal or 'bronze'
-            elif '5.' in phase or 'piąte' in phase_lc or 'fifth' in phase_lc:
-                if won and not medal:
-                    medal = '5th'
-                knockout_phase = knockout_phase or phase
-    return medal, knockout_phase
 
 
 def _match_rows(results: list, subject: ProfileSubject, live_phases: dict[int, str]) -> list[dict[str, Any]]:
@@ -134,7 +87,7 @@ def _tournament_rows(subject: ProfileSubject, results: list) -> list[dict[str, A
             continue
         bracket = get_full_bracket(tournament_id)
         group_name, group_position, group_total = _group_placement(bracket, subject)
-        medal, knockout_phase = _knockout_finish(bracket, subject)
+        medal, knockout_phase, place = finish_of(bracket, subject)
         matches = _match_rows([m for m in results if m.tournament_id == tournament_id], subject, live_phases)
         # who the opponent is, so the page can link the name and show the country
         directory = (bracket or {}).get('players') or {}
@@ -158,6 +111,7 @@ def _tournament_rows(subject: ProfileSubject, results: list) -> list[dict[str, A
             'group_position': group_position,
             'group_total': group_total,
             'medal': medal,
+            'place': place,
             'knockout_phase': knockout_phase,
             'matches_played': len(matches),
             'wins': wins,

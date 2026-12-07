@@ -118,7 +118,9 @@ def test_each_tournament_shows_the_group_the_medal_and_every_match_from_her_side
     summary = ("tournament_name", "player_class", "group_name", "group_position", "group_total",
                "medal", "knockout_phase", "matches_played", "wins", "losses")
     assert [spring[k] for k in summary] == ["Spring Open", "B1", "B1 — Grupa A", 1, 3, "gold", "B1 — Finał", 3, 2, 1]
+    assert spring["place"] == 1
     assert [winter[k] for k in summary] == ["Winter Cup", "B2", None, None, None, "bronze", "B2 — o 3. miejsce", 2, 1, 1]
+    assert winter["place"] == 3
 
     assert [(m["opponent"], m["won"], m["phase"], _score(m["score"])) for m in spring["matches"]] == [
         ("Ewa Lis", True, "Grupowa", "4:1 4:2"),
@@ -164,3 +166,59 @@ def test_an_entry_in_a_private_tournament_has_no_profile(career):
     assert client.get(f"/api/players/{career['hidden_entry']}/profile").status_code == 404
     assert client.get("/api/players/99999/profile").status_code == 404
     assert client.get("/api/players/99999/profile?global=1").status_code == 404
+
+
+def _lipski():
+    from wyniki.services.profile_subject import ProfileSubject
+    return ProfileSubject(
+        id=47, full_name="Michał Lipski", first_name="Michał", last_name="Lipski",
+        gender="M", category="B2", country="PL", global_id=47,
+    )
+
+
+def test_a_finished_round_robin_gives_gold_to_first_place():
+    from wyniki.services.profile_place import finish_of
+    names = ["Michał Lipski", "Anna A", "Beata B"]
+    matches = [
+        {"player_a": "Michał Lipski", "player_b": "Anna A", "winner": "Michał Lipski"},
+        {"player_a": "Michał Lipski", "player_b": "Beata B", "winner": "Michał Lipski"},
+        {"player_a": "Anna A", "player_b": "Beata B", "winner": "Anna A"},
+    ]
+    bracket = {"groups": [{
+        "name": "B2", "play_format": "round_robin",
+        "players": [{"name": name} for name in names],
+        "standings": [{"name": name} for name in names],
+        "matches": matches,
+    }], "knockout": {}}
+    assert finish_of(bracket, _lipski()) == ("gold", None, 1)
+    bracket["groups"][0]["matches"] = matches[:1]
+    assert finish_of(bracket, _lipski()) == (None, None, None)
+
+
+def test_losing_the_match_for_third_is_fourth_and_a_final_outranks_the_group():
+    from wyniki.services.profile_place import finish_of
+    subject = _lipski()
+    lost = {"knockout": {
+        "B2 Mężczyźni — Półfinał": [{"player1": "Michał Lipski", "player2": "Emil Stopierzyński", "winner": "Emil Stopierzyński"}],
+        "B2 Mężczyźni — o 3. miejsce": [{"player1": "Michał Lipski", "player2": "Marian Wywiórski", "winner": "Marian Wywiórski"}],
+    }, "groups": []}
+    assert finish_of(lost, subject) == (None, "B2 Mężczyźni — o 3. miejsce", 4)
+    won_fifth = {"knockout": {
+        "B2 Mężczyźni o 5. miejsce": [{"player1": "Mateusz Ciborowski", "player2": "Michał Lipski", "winner": "Michał Lipski"}],
+    }, "groups": []}
+    assert finish_of(won_fifth, subject) == (None, "B2 Mężczyźni o 5. miejsce", 5)
+    # first in the group, but the category still has a final: the final decides
+    names = ["Michał Lipski", "Anna A", "Beata B"]
+    with_final = {"groups": [{
+        "name": "B2", "play_format": "round_robin",
+        "players": [{"name": name} for name in names],
+        "standings": [{"name": name} for name in names],
+        "matches": [
+            {"player_a": "Michał Lipski", "player_b": "Anna A", "winner": "Michał Lipski"},
+            {"player_a": "Michał Lipski", "player_b": "Beata B", "winner": "Michał Lipski"},
+            {"player_a": "Anna A", "player_b": "Beata B", "winner": "Anna A"},
+        ],
+    }], "knockout": {
+        "B2 — Finał": [{"player1": "Michał Lipski", "player2": "Anna A", "winner": "Anna A"}],
+    }}
+    assert finish_of(with_final, subject) == ("silver", "B2 — Finał", 2)

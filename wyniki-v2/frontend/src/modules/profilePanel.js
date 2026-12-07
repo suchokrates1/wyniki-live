@@ -183,6 +183,7 @@ export function createProfilePanelView() {
 
     profileResultText(result) {
       if (!result) return '';
+      if (result.kind === 'place') return `${result.place}. ${this.profileText('place', 'miejsce')}`;
       if (result.kind === 'medal') return this.tr().playerProfile?.[result.medal] || result.medal;
       if (result.kind === 'phase') return this.profilePhaseLabel(result.phase);
       if (result.kind === 'group') {

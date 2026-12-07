@@ -44,6 +44,8 @@
 .pfv-tournament .btv-fold__title { flex: 1 1 260px; }
 .pfv-result { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--bt-border); background: var(--bt-surface-2); font-size: 0.85rem; font-weight: 700; color: var(--bt-text); }
 .pfv-result.is-gold { background: var(--bt-gold-soft); border-color: var(--bt-gold-line); color: var(--bt-gold-text); }
+.pfv-result.is-silver { border-color: var(--bt-silver); }
+.pfv-result.is-bronze { border-color: var(--bt-bronze); color: var(--bt-bronze-text); }
 .pfv-result:empty { display: none; }
 .pfv-wl { font-family: var(--font-mono); color: var(--bt-muted); }
 .pfv-body { display: flex; flex-direction: column; gap: 14px; padding: 0 18px 18px; }

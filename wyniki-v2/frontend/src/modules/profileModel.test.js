@@ -52,6 +52,18 @@ test('head to head across tournaments, most played first', () => {
   assert.equal(rivals.find((rival) => rival.name === 'Roberto Rivas').href, '');
 });
 
+test('the row shows the place in the tournament, and a lost third-place match is 4th', () => {
+  const view = buildProfileView({
+    ...sudol,
+    tournaments: [
+      { ...sudol.tournaments[1], place: 1 },
+      { ...sudol.tournaments[0], medal: null, knockout_phase: 'B2 Mężczyźni — o 3. miejsce', place: 4, group_name: 'B2 Mężczyźni — Grupa B', group_position: 2, group_total: 4 },
+    ],
+  });
+  assert.deepEqual(view.tournaments[0].result, { kind: 'place', place: 1, medal: 'gold' });
+  assert.deepEqual(view.tournaments[1].result, { kind: 'place', place: 4, medal: null });
+});
+
 test('the profile view: tiles, her row first and unlinked, the opponent linked', () => {
   const view = buildProfileView(sudol);
   assert.deepEqual(view.tiles, { tournaments: 2, matches: 8, record: '4–4', sets: '10–9', winRate: 50 });
