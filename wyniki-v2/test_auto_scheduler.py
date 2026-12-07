@@ -300,6 +300,7 @@ def test_flex_courts_push_a_match_later_instead_of_double_booking():
 
 def test_phase_rank_knockout_of_single_group_is_not_group_phase():
     assert sched._phase_rank("B4 Men — Grupa A — Finał") == 8
+    assert sched._phase_rank("B1 — Grupa 1. miejsc") == sched._phase_rank("B1 — Grupa 3. miejsc") == 5
     assert sched._phase_rank("B4 Men — Grupa A — o 3. miejsce") == 7
     assert sched._phase_rank("Grupowa") == 0
     assert sched._phase_rank("Grupowa — Rewanż") == 0

@@ -263,8 +263,21 @@ def test_english_place_labels_still_award_the_medal():
         "B1 — 5th place": [{"player1": "Anna A", "player2": "Michał Lipski", "winner": "Anna A"}],
     }, "groups": []}
     assert finish_of(fifth, subject) == (None, "B1 — 5th place", 6)
-    # a group of the players who finished third is not the match for third
+    # two players who finished third: the winner is 5th, not bronze
     place_group = {"knockout": {
         "B1 — Grupa 3. miejsc": [{"player1": "Michał Lipski", "player2": "Anna A", "winner": "Michał Lipski"}],
     }, "groups": []}
-    assert finish_of(place_group, subject) == (None, None, None)
+    assert finish_of(place_group, subject) == (None, "B1 — Grupa 3. miejsc", 5)
+
+
+def test_the_first_place_group_gives_gold_to_its_winner():
+    from wyniki.services.profile_place import finish_of
+    slots = [
+        {"player1": "Michał Lipski", "player2": "Anna A", "winner": "Michał Lipski", "sets": [{"g1": 10, "g2": 7}]},
+        {"player1": "Michał Lipski", "player2": "Beata B", "winner": "Michał Lipski", "sets": [{"g1": 10, "g2": 5}]},
+        {"player1": "Anna A", "player2": "Beata B", "winner": "Anna A", "sets": [{"g1": 10, "g2": 8}]},
+    ]
+    bracket = {"knockout": {"B1 — Grupa 1. miejsc": slots}, "groups": []}
+    assert finish_of(bracket, _lipski()) == ("gold", "B1 — Grupa 1. miejsc", 1)
+    slots.pop()
+    assert finish_of(bracket, _lipski()) == (None, None, None)

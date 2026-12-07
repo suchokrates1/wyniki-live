@@ -17,6 +17,7 @@ from ..services.draw_builder import (
     build_group_draws,
     build_table_final,
 )
+from ..services.place_group_draw import build_place_group_slots
 from ..services.match_result import winner_by_sets
 from ..services.teams import (
     DEFAULT_PLAY_FORMAT,
@@ -572,11 +573,16 @@ def _formatted_unit_slots(
 ) -> list[dict[str, Any]] | None:
     """Slots for a unit whose category has a chosen format; None when it does not fit the unit."""
     fmt = str(config.get("format") or "")
+    label = str(unit.get("label") or "")
     if fmt == "none":
         return []
+    if fmt == "place_groups":
+        if str(unit.get("type") or "") != "group_draw":
+            return None
+        draw_groups = _unit_draw_groups(unit, complete=complete, counts=counts, label=label)
+        return [_encode_feeds(slot) for slot in build_place_group_slots(label, draw_groups)]
     if fmt != KNOCKOUT_UNIT_FORMAT.get(str(unit.get("type") or "")):
         return None
-    label = str(unit.get("label") or "")
     places = str(config.get("places") or ("third" if fmt in ("table", "direct") else "all"))
     swaps = config.get("swaps") or {}
     if fmt == "direct":

@@ -80,7 +80,7 @@ def test_default_formats_preview_what_is_generated(full_app_with_temp_db):
     overview = {item["category_id"]: item for item in client.get("/api/office/1/knockout-formats", headers=headers).get_json()["categories"]}
 
     women = overview[b2["id"]]
-    assert women["allowed_formats"] == ["main", "none"] and women["config"]["format"] == "main"
+    assert women["allowed_formats"] == ["main", "place_groups", "none"] and women["config"]["format"] == "main"
     main_lines = next(draw for draw in women["preview"]["draws"] if draw["key"] == "main")["lines"]
     assert [line["label"] for line in main_lines] == ["A1", "B2", "D1", "C2", "B1", "A2", "C1", "D2"]
     assert women["preview"]["main_matches"] == 12 and women["preview"]["consolation_matches"] == 4
@@ -154,6 +154,39 @@ def test_preview_survives_a_group_still_being_drawn(full_app_with_temp_db):
     item = response.get_json()["categories"][0]
     assert item["allowed_formats"] == ["cross", "none"]
     assert item["preview"]["matches"] == 0
+
+
+def test_place_groups_are_a_round_robin_for_each_finishing_place(full_app_with_temp_db):
+    from wyniki import database
+
+    tournament_id, b2, _doubles = _cup(database)
+    client = full_app_with_temp_db.test_client()
+    headers = _headers(client)
+    config = {"format": "place_groups", "confirmed": True}
+    preview = client.post("/api/office/1/knockout-formats/preview", headers=headers, json={"category_id": b2["id"], "config": config}).get_json()["category"]
+    phases = {row["phase"]: row["matches"] for row in preview["preview"]["placements"]}
+    assert phases == {
+        "Grupa 1. miejsc": 6,
+        "Grupa 2. miejsc": 6,
+        "Grupa 3. miejsc": 6,
+    }
+    assert preview["preview"]["matches"] == 18
+    saved = client.put(f"/api/office/1/knockout-formats/{b2['id']}", headers=headers, json={"config": config})
+    assert saved.status_code == 200 and saved.get_json()["rebuilt"] is True
+    _finish_groups(client, headers)
+    slots = _category_slots(database, tournament_id, b2["label"])
+    first = [row for row in slots if row["phase"].endswith("Grupa 1. miejsc")]
+    assert len(first) == 6
+    assert {first[0]["player1_name"], first[0]["player2_name"]} <= {"FA1", "FB1", "FC1", "FD1"}
+    played = client.post("/api/office/1/knockout-matches", headers=headers, json={
+        "slot_id": first[0]["id"],
+        "sets": [{"player1_games": 4, "player2_games": 1}, {"player1_games": 4, "player2_games": 2}],
+    })
+    assert played.status_code == 201, played.get_json()
+    match_id = played.get_json()["match"]["id"]
+    with database.db_conn() as conn:
+        config_raw = conn.execute("SELECT match_config FROM matches WHERE id = ?", (match_id,)).fetchone()[0]
+    assert not config_raw or '"tiebreak_only": true' not in config_raw
 
 
 def test_form_of_play_follows_the_chosen_format(full_app_with_temp_db):

@@ -178,7 +178,7 @@ def _structure_formats(group_count: int) -> list[str]:
         return ["table", "direct"]
     if group_count == 2:
         return ["cross"]
-    return ["main"]
+    return ["main", "place_groups"]
 
 
 def _default_format(category_groups: list[dict[str, Any]], structure: list[str]) -> str:

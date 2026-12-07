@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 
+from .place_group_draw import ordered_place_group, place_group_rank
 from .teams import PLAY_FORMAT_ROUND_ROBIN, normalize_play_format
 
 _PLACE = re.compile(r"o\s+(\d+)\.\s*miejsce", re.IGNORECASE)
@@ -28,7 +29,13 @@ def finish_of(bracket: dict, subject) -> tuple[str | None, str | None, int | Non
         if not place:
             return None, None, None
         return _MEDAL.get(place), None, place
-    return _from_knockout(bracket, subject)
+    medal, phase, place = _from_knockout(bracket, subject)
+    if place is None:
+        grouped = _from_place_groups(bracket, subject)
+        if grouped:
+            place, phase = grouped
+            medal = _MEDAL.get(place)
+    return medal, phase, place
 
 
 def _is_semifinal(phase: str) -> bool:
@@ -91,6 +98,23 @@ def _place_of(phase: str, won: bool) -> int | None:
         return number if won else number + 1
     if _is_final(phase):
         return 1 if won else 2
+    return None
+
+
+def _from_place_groups(bracket: dict, subject) -> tuple[int, str] | None:
+    """The place from a finished "Grupa N. miejsc". First of the first group is 1st."""
+    for phase, slots in (bracket or {}).get("knockout", {}).items():
+        rank = place_group_rank(phase)
+        if not rank:
+            continue
+        if not any(subject.named_in(slot.get("player1") or "") or subject.named_in(slot.get("player2") or "") for slot in slots):
+            continue
+        ordered = ordered_place_group(slots)
+        if not ordered:
+            continue
+        for index, name in enumerate(ordered):
+            if subject.named_in(name):
+                return (rank - 1) * len(ordered) + index + 1, phase
     return None
 
 

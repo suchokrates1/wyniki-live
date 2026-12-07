@@ -191,6 +191,8 @@ def _phase_rank(phase: str | None) -> int:
         size = 4
     if size is not None and size > 2:
         return max(1, 6 - (size.bit_length() - 1))  # 32→1, 16→2, 8→3, 4→4
+    if "grupa" in suffix and re.search(r"\d+\.?\s*miejsc", suffix):
+        return 5
     if re.search(r"(?<!\d)3\.?\s*miejsc", suffix):
         return 7
     if re.search(r"(?<!\d)\d+\.?\s*miejsc", suffix):

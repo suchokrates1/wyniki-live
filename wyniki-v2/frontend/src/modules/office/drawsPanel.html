@@ -55,7 +55,7 @@
               </div>
             </div>
 
-            <div class="office-draws__settings" x-show="drawDraft && drawDraft.format !== 'none'">
+            <div class="office-draws__settings" x-show="drawDraft && drawDraft.format !== 'none' && drawDraft.format !== 'place_groups'">
               <div class="office-draws__setting" x-show="drawDraft?.format === 'main'">
                 <span class="office-draws__setting-label" x-text="ot('draws.qualifiers')"></span>
                 <div class="office-draws__seg" role="group" :aria-label="ot('draws.qualifiers')">
@@ -69,7 +69,7 @@
                 </div>
                 <span class="office-hint" x-text="drawQualifiersHint()"></span>
               </div>
-              <div class="office-draws__setting">
+              <div class="office-draws__setting" x-show="drawDraft?.format !== 'place_groups'">
                 <span class="office-draws__setting-label" x-text="ot('draws.places')"></span>
                 <div class="office-draws__seg" role="group" :aria-label="ot('draws.places')">
                   <template x-for="option in drawPlacesOptions()" :key="'draw_p_'+option">
@@ -91,7 +91,7 @@
                 </label>
                 <span class="office-hint" x-text="drawDraft?.consolation ? ot('draws.consolationOn') : ot('draws.consolationOff')"></span>
               </div>
-              <div class="office-draws__setting" x-show="drawDraft?.format !== 'table'">
+              <div class="office-draws__setting" x-show="drawDraft?.format !== 'table' && drawDraft?.format !== 'place_groups'">
                 <span class="office-draws__setting-label" x-text="ot('draws.seeding')"></span>
                 <span class="office-hint" x-text="drawDraft?.format === 'direct' ? ot('draws.seedingDirect') : ot('draws.seedingGroups')"></span>
               </div>

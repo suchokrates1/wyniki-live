@@ -168,6 +168,7 @@ export const OFFICE_TRANSLATION_PATCHES_LT = {
         table: 'Finalas pagal grupės lentelę',
         cross: 'Kryžminiai pusfinaliai',
         main: 'Pagrindinė lentelė',
+        place_groups: 'Vietų grupės 1/2/3',
         direct: 'Tik lentelė',
       },
       formatDesc: {
@@ -175,6 +176,7 @@ export const OFFICE_TRANSLATION_PATCHES_LT = {
         table: '1-as ir 2-as žaidžia finalą, 3-ias ir 4-as dėl trečios vietos.',
         cross: '1A–2B ir 1B–2A, tada finalas ir mačai dėl vietų.',
         main: 'Geriausi iš grupių pagrindinėje lentelėje, kiti paguodos lentelėje.',
+        place_groups: 'Toje pačioje grupės vietoje likę žaidėjai žaidžia kiekvienas su kiekvienu: pirmi dėl 1–3 vietų, antri dėl kitų, ir taip toliau.',
         direct: 'Be grupių mačų: visa grupė iš karto žaidžia lentelėje pagal reitingą.',
       },
       formatNotFitting: 'Netinka šios kategorijos grupių skaičiui',

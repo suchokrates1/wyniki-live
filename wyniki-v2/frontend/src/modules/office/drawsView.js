@@ -5,12 +5,13 @@ import { officeErrorText, officeJson, officeResponse } from './api.js';
  * before the schedule. The server builds the preview (who meets whom as "A1", "B2"),
  * this view draws it as rounds, lets the office swap first-round lines and confirms.
  */
-const FORMAT_ORDER = ['table', 'cross', 'main', 'direct', 'none'];
+const FORMAT_ORDER = ['table', 'cross', 'main', 'place_groups', 'direct', 'none'];
 const FORMAT_ICONS = {
   none: 'M8 10h60v26H8zM16 18h44M16 24h44M16 30h32',
   table: 'M8 10h44v26H8zM52 18h28v10H52M80 23h20',
   cross: 'M8 10h32v10H8M8 26h32v10H8M40 15h24v16H40M64 23h32',
   main: 'M6 6h20v8H6M6 18h20v8H6M6 30h20v8H6M6 42h20v4M26 10h20v12H26M26 34h20v10H26M46 16h20v23H46M66 27h20',
+  place_groups: 'M6 8h22v16H6zM34 8h22v16H34zM62 8h22v16H62zM10 14h14M38 14h14M66 14h14',
   direct: 'M8 8h26v10H8M8 28h26v10H8M34 13h26v20H34M60 23h32',
 };
 
@@ -78,7 +79,7 @@ export function createOfficeDrawsView() {
       // only the office's own changes survive a refresh; a draft nobody touched follows the server
       const editing = active.category_id === this.drawActiveId && this.drawDraftEdited();
       if (active.category_id !== this.drawActiveId) {
-        this.drawTab = 'main';
+        this.drawTab = active.config?.format === 'place_groups' ? 'places' : 'main';
         this.drawPicked = null;
       }
       this.drawActiveId = active.category_id;
@@ -107,7 +108,7 @@ export function createOfficeDrawsView() {
       if (!item || item.category_id === this.drawActiveId) return;
       this.drawActiveId = item.category_id;
       this.setDrawDraft(item);
-      this.drawTab = 'main';
+      this.drawTab = item.config?.format === 'place_groups' ? 'places' : 'main';
       this.drawPicked = null;
     },
 
@@ -195,7 +196,7 @@ export function createOfficeDrawsView() {
       if (!active || !this.drawDraft || active.locked) return;
       this.drawDraft = { ...this.drawDraft, ...patch, ...(resetSwaps ? { swaps: {} } : {}) };
       this.drawPicked = null;
-      if (!this.drawTabs().some((tab) => tab.key === this.drawTab)) this.drawTab = 'main';
+      if (!this.drawTabs().some((tab) => tab.key === this.drawTab)) this.drawTab = this.drawTabs()[0]?.key || 'main';
       this.refreshDrawPreview();
     },
 
@@ -336,6 +337,7 @@ export function createOfficeDrawsView() {
     drawTabs() {
       const format = this.drawDraft?.format;
       if (!format || format === 'none' || format === 'table') return [];
+      if (format === 'place_groups') return [{ key: 'places', label: this.ot('draws.tabPlaces') }];
       const tabs = [{ key: 'main', label: this.ot('draws.tabMain') }];
       if (this.drawDraft.places !== 'none') tabs.push({ key: 'places', label: this.ot('draws.tabPlaces') });
       if (format === 'main' && this.drawDraft.consolation && this.drawLines('consolation').length) {
