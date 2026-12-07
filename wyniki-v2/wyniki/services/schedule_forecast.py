@@ -142,7 +142,7 @@ def forecast_day(
     """
     entries = []
     for f in fixtures:
-        start = planned_start(f.get("day_date"), f.get("scheduled_time"), tz)
+        start = planned_start(str(f.get("day_date") or ""), str(f.get("scheduled_time") or ""), tz)
         if start and f.get("court_id"):
             entries.append((start, f))
     entries.sort(key=lambda item: (item[0], int(item[1].get("court_display_order") or 9999),
@@ -188,9 +188,9 @@ def forecast_day(
         status = f.get("match_status")
 
         if status in FINISHED or f.get("status") == "completed":
-            end = _finished_end(f)
-            if end:
-                occupy(court, players, end)
+            finished_at = _finished_end(f)
+            if finished_at:
+                occupy(court, players, finished_at)
             continue
         if status == "in_progress":
             end = now + timedelta(minutes=live_remaining_minutes(f, now, prior_pace(f)))

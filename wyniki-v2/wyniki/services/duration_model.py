@@ -189,7 +189,7 @@ def predict_minutes(category: str | None, gid1: int | None, gid2: int | None,
 
 def predict_fixtures(tournament_id: int, fixtures: list[dict[str, Any]]) -> dict[int, int]:
     """schedule id -> predicted whole minutes, for the office."""
-    names = [f.get("player1_name") for f in fixtures] + [f.get("player2_name") for f in fixtures]
+    names = [str(f.get(side) or "") for f in fixtures for side in ("player1_name", "player2_name")]
     try:
         gids = forecast_db.global_player_ids(tournament_id, names)
     except Exception as exc:  # noqa: BLE001
@@ -199,8 +199,8 @@ def predict_fixtures(tournament_id: int, fixtures: list[dict[str, Any]]) -> dict
     out = {}
     for f in fixtures:
         category = f.get("category_name") or f.get("group_name")
-        minutes = predict_minutes(category, _side_gid(f.get("player1_name"), gids),
-                                  _side_gid(f.get("player2_name"), gids), m)
+        minutes = predict_minutes(category, _side_gid(str(f.get("player1_name") or ""), gids),
+                                  _side_gid(str(f.get("player2_name") or ""), gids), m)
         out[int(f["id"])] = int(round(minutes))
     return out
 
