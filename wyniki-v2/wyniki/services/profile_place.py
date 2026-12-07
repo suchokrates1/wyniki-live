@@ -1,9 +1,9 @@
 """Where a player finished in one category: a place, and a medal for the first three.
 
-A final or a match "o 5. miejsce" decides the place. Winning that match is 5th,
-losing it is 6th. A completed round-robin with no final takes the place from the
-table, and the first three there are the medals. A group played before a final
-does not.
+The category's play system decides the gold. Round robin, once every match is
+played: first in the table. Knockout: the winner of the final. A group played
+before that final does not award a medal. Winning a match "o 5. miejsce" is 5th
+and losing it is 6th.
 """
 from __future__ import annotations
 
@@ -23,13 +23,12 @@ _MEDAL = {1: "gold", 2: "silver", 3: "bronze"}
 
 def finish_of(bracket: dict, subject) -> tuple[str | None, str | None, int | None]:
     """The medal, the round that decided the finish, and the place (1 is first)."""
-    medal, phase, place = _from_knockout(bracket, subject)
-    if place is None:
-        table_place = _round_robin_place(bracket, subject)
-        if table_place:
-            place = table_place
-            medal = _MEDAL.get(table_place)
-    return medal, phase, place
+    if _table_decides(bracket, subject):
+        place = _table_place(bracket, subject)
+        if not place:
+            return None, None, None
+        return _MEDAL.get(place), None, place
+    return _from_knockout(bracket, subject)
 
 
 def _is_semifinal(phase: str) -> bool:
@@ -131,24 +130,39 @@ def _category_has_final(bracket: dict, category: str) -> bool:
     return False
 
 
-def _round_robin_place(bracket: dict, subject) -> int | None:
-    """The table place when this one group is the whole category and every match is played."""
-    groups = (bracket or {}).get("groups") or []
-    found = None
-    for group in groups:
+def _player_group(bracket: dict, subject):
+    for group in (bracket or {}).get("groups") or []:
         for index, row in enumerate(group.get("standings") or []):
             if subject.is_named(row.get("name", "")):
-                found = (group, index)
-                break
-        if found:
-            break
+                return group, index
+    return None
+
+
+def _table_decides(bracket: dict, subject) -> bool:
+    """Round robin with one table and no final. A final means the category was a knockout.
+
+    Some imported draws mark their groups round robin even though a final was played.
+    The final is the system then, and its winner takes the gold.
+    """
+    found = _player_group(bracket, subject)
+    if not found:
+        return False
+    group, _index = found
+    if normalize_play_format(group.get("play_format")) != PLAY_FORMAT_ROUND_ROBIN:
+        return False
+    category = _category_of(group.get("name") or "")
+    siblings = [item for item in (bracket or {}).get("groups") or [] if _category_of(item.get("name") or "") == category]
+    if len(siblings) != 1 or _category_has_final(bracket, category):
+        return False
+    return all(normalize_play_format(item.get("play_format")) == PLAY_FORMAT_ROUND_ROBIN for item in siblings)
+
+
+def _table_place(bracket: dict, subject) -> int | None:
+    """The place in the one finished round-robin table."""
+    found = _player_group(bracket, subject)
     if not found:
         return None
     group, index = found
-    if normalize_play_format(group.get("play_format")) != PLAY_FORMAT_ROUND_ROBIN:
-        return None
-    category = _category_of(group.get("name") or "")
-    siblings = [item for item in groups if _category_of(item.get("name") or "") == category]
-    if len(siblings) != 1 or _category_has_final(bracket, category) or not _round_robin_complete(group):
+    if not _round_robin_complete(group):
         return None
     return index + 1

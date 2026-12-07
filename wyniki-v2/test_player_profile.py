@@ -221,7 +221,35 @@ def test_losing_the_match_for_third_is_fourth_and_a_final_outranks_the_group():
     }], "knockout": {
         "B2 — Finał": [{"player1": "Michał Lipski", "player2": "Anna A", "winner": "Anna A"}],
     }}
+    # the groups are marked round robin, but a final was played, so the final decides
     assert finish_of(with_final, subject) == ("silver", "B2 — Finał", 2)
+
+
+def test_the_chosen_system_decides_the_gold():
+    from wyniki.services.profile_place import finish_of
+    subject = _lipski()
+    names = ["Michał Lipski", "Anna A", "Beata B"]
+    table = {
+        "players": [{"name": name} for name in names],
+        "standings": [{"name": name} for name in names],
+        "matches": [
+            {"player_a": "Michał Lipski", "player_b": "Anna A", "winner": "Michał Lipski"},
+            {"player_a": "Michał Lipski", "player_b": "Beata B", "winner": "Michał Lipski"},
+            {"player_a": "Anna A", "player_b": "Beata B", "winner": "Anna A"},
+        ],
+    }
+    # knockout: first in the group who loses the final is second, not the champion
+    cup = {"groups": [{**table, "name": "B2", "play_format": "groups_knockout"}], "knockout": {
+        "B2 — Finał": [{"player1": "Michał Lipski", "player2": "Anna A", "winner": "Anna A"}],
+    }}
+    assert finish_of(cup, subject) == ("silver", "B2 — Finał", 2)
+    cup["knockout"] = {}
+    assert finish_of(cup, subject) == (None, None, None)
+    # round robin: the table stands, including when a placement match was also stored
+    robin = {"groups": [{**table, "name": "B2", "play_format": "round_robin"}], "knockout": {
+        "B2 — o 3. miejsce": [{"player1": "Michał Lipski", "player2": "Anna A", "winner": "Anna A"}],
+    }}
+    assert finish_of(robin, subject) == ("gold", None, 1)
 
 
 def test_english_place_labels_still_award_the_medal():
