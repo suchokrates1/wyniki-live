@@ -156,6 +156,7 @@ export const TRANSLATION_PATCHES_LT = {
     pushEnable: 'Pranešti, kai prasidės mačas',
     pushDisable: 'Išjungti pranešimus',
     pushBlocked: 'Pranešimai užblokuoti naršyklėje',
+    pushIosHome: '„iPhone“ ir „iPad“ pranešimai apie mačus veikia įtraukus svetainę į pradžios ekraną. Palieskite Bendrinti, tada „Į pradžios ekraną“, ir atidarykite piktogramą.',
     pushTitle: 'Pranešimai',
     pushOnStart: 'Mačo pradžia',
     pushOnPlan: 'Mano mačas yra tvarkaraštyje',

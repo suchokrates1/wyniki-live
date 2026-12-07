@@ -1,9 +1,11 @@
 /* Where this site can be installed, and how to say so.
  *
- * iOS Safari has no install event, only the Share sheet. Chromium (Chrome,
- * Edge, Samsung Internet) fires `beforeinstallprompt` and can install from our
- * own button. macOS Safari installs through the File menu. iOS Chrome and
- * Firefox cannot install a PWA at all, so a hint there would be a lie.
+ * iOS Safari has no install event, only the Share sheet. Chromium on Android
+ * fires `beforeinstallprompt` and can install from our own button. macOS
+ * Safari installs through the File menu. The install banner stays on Safari.
+ * Since iOS 16.4 every browser on the phone can add a Home Screen web app
+ * from the system Share sheet, and that app can receive push. The bell
+ * covers that path, and stays quiet when the system is older than 16.4.
  */
 
 export const STORAGE_KEY = 'wyniki.iosInstallHintDismissed';
@@ -13,9 +15,42 @@ export function isIosSafari(userAgent, maxTouchPoints = 0, platform = '') {
   const ua = String(userAgent || '');
   const iPadOs = /Macintosh/.test(ua) && Number(maxTouchPoints) > 1;
   if (!/iPhone|iPad|iPod/.test(ua) && !iPadOs && !/^iP/.test(String(platform))) return false;
-  // Every iOS browser runs on WebKit, but only Safari's own UI has the Share sheet
-  // route; Chrome and Firefox on iOS cannot install at all, so a hint would lie.
+  // The install banner names Safari. Chrome and the other iOS browsers are
+  // covered by the notification bell, which uses the same Share sheet.
   return !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+}
+
+/** iPhone, iPod, iPad, and iPadOS, including Chrome and the other browsers there. */
+export function isIosDevice(userAgent, maxTouchPoints = 0, platform = '') {
+  const ua = String(userAgent || '');
+  const iPadOs = /Macintosh/.test(ua) && Number(maxTouchPoints) > 1;
+  return /iPhone|iPad|iPod/.test(ua) || iPadOs || /^iP/.test(String(platform));
+}
+
+/**
+ * iOS version when the user agent still carries it. iPadOS Safari hides the OS
+ * and reports a Mac, so the Safari Version token stands in. Chrome and the
+ * other iOS browsers freeze that token (often 11.1.1) when the desktop site
+ * is on, so it is not the OS. Null means the string does not say, not that
+ * the phone is old.
+ */
+export function iosOsVersion(userAgent) {
+  const ua = String(userAgent || '');
+  const os = ua.match(/iPhone OS (\d+)[_.](\d+)/) || ua.match(/CPU OS (\d+)[_.](\d+)/);
+  if (os) return { major: Number(os[1]), minor: Number(os[2]) };
+  if (/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua)) return null;
+  const safari = ua.match(/Version\/(\d+)\.(\d+)/);
+  if (safari && /Macintosh|iPad/.test(ua)) {
+    return { major: Number(safari[1]), minor: Number(safari[2]) };
+  }
+  return null;
+}
+
+/** Web Push for a Home Screen web app arrived in iOS 16.4. Unknown reads as new. */
+export function iosHomeScreenPushAvailable(userAgent) {
+  const version = iosOsVersion(userAgent);
+  if (!version) return true;
+  return version.major > 16 || (version.major === 16 && version.minor >= 4);
 }
 
 export function isStandalone(navigatorLike, matchMedia) {
@@ -25,6 +60,19 @@ export function isStandalone(navigatorLike, matchMedia) {
   } catch {
     return false;
   }
+}
+
+/** A phone or tablet tab where push exists only after Add to Home Screen. */
+export function needsIosHomeScreenForPush({
+  userAgent,
+  maxTouchPoints,
+  platform,
+  navigatorLike,
+  matchMedia,
+} = {}) {
+  return isIosDevice(userAgent, maxTouchPoints, platform)
+    && iosHomeScreenPushAvailable(userAgent)
+    && !isStandalone(navigatorLike, matchMedia);
 }
 
 export function wasDismissed(storage) {
