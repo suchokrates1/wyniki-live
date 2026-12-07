@@ -37,9 +37,11 @@ def _is_semifinal(phase: str) -> bool:
 
 
 def _is_final(phase: str) -> bool:
-    # "finał" must start a word: "Ćwierćfinał" and "Półfinał" end in it without being finals
+    # The final is the word itself. "Ćwierćfinał" and "1/8 finału" only contain it.
     phase_lc = str(phase or "").lower()
-    return bool(re.search(r"(?<![a-ząćęłńóśźż])fina[lł]", phase_lc)) and not _is_semifinal(phase)
+    if _is_semifinal(phase) or re.search(r"\d+\s*/\s*\d+", phase_lc):
+        return False
+    return bool(re.search(r"(?<![a-ząćęłńóśźż])fina[lł](?![a-ząćęłńóśźż])", phase_lc))
 
 
 def _is_side_draw(phase: str) -> bool:

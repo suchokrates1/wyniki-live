@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 from wyniki.services.history_results import result_winner
-from wyniki.services.player_profile import _knockout_finish
+from wyniki.services.profile_place import finish_of
 
 
 def _row(sets, score_a, score_b):
@@ -48,20 +48,20 @@ def test_a_consolation_final_is_not_a_medal():
         "B1 Men — Consolation Finał": [_slot("Luca Parravano", "Rafał Sudoł", "Luca Parravano")],
         "B1 Men — 07 Consolation Półfinał": [_slot("Rafał Sudoł", "Sławomir Tolak-Ciszewski", "Rafał Sudoł")],
     }}
-    assert _knockout_finish(bracket, _Subject("Rafał Sudoł")) == (None, None)
+    assert finish_of(bracket, _Subject("Rafał Sudoł"))[:2] == (None, None)
 
 
 def test_placement_draws_do_not_count_as_the_main_semifinal():
     bracket = {"knockout": {
         "B1 Men — 10 9–16 Półfinał": [_slot("Renzo Del Cont", "Justas Pažarauskas", "Renzo Del Cont")],
     }}
-    assert _knockout_finish(bracket, _Subject("Renzo Del Cont")) == (None, None)
+    assert finish_of(bracket, _Subject("Renzo Del Cont"))[:2] == (None, None)
 
 
 def test_the_main_final_is_still_gold_or_silver():
     bracket = {"knockout": {"B1 Men — Finał": [_slot("Naqi Rizvi", "Jani Kallunki", "Jani Kallunki")]}}
-    assert _knockout_finish(bracket, _Subject("Jani Kallunki"))[0] == "gold"
-    assert _knockout_finish(bracket, _Subject("Naqi Rizvi"))[0] == "silver"
+    assert finish_of(bracket, _Subject("Jani Kallunki"))[0] == "gold"
+    assert finish_of(bracket, _Subject("Naqi Rizvi"))[0] == "silver"
 
 
 def test_a_quarterfinal_is_not_a_final_though_it_ends_in_one():
@@ -70,4 +70,11 @@ def test_a_quarterfinal_is_not_a_final_though_it_ends_in_one():
         "B1 Men Doubles — Ćwierćfinał": [_slot("Rafał Sudoł / Bernd Wiebe", "Renzo Del Cont / Luca Parravano", "Renzo Del Cont / Luca Parravano")],
         "B1 Men Doubles — Quarterfinal": [_slot("Rafał Sudoł / Bernd Wiebe", "X Y / Z W", "X Y / Z W")],
     }}
-    assert _knockout_finish(bracket, _Subject("Rafał Sudoł"))[0] is None
+    assert finish_of(bracket, _Subject("Rafał Sudoł"))[0] is None
+
+
+def test_a_round_of_sixteen_is_not_the_final():
+    lost = {"knockout": {"B1 Men — 1/8 finału": [_slot("Michał Lipski", "Anna A", "Anna A")]}}
+    won = {"knockout": {"B1 Men — 1/16 finału": [_slot("Michał Lipski", "Anna A", "Michał Lipski")]}}
+    assert finish_of(lost, _Subject("Michał Lipski")) == (None, None, None)
+    assert finish_of(won, _Subject("Michał Lipski")) == (None, None, None)
