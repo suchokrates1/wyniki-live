@@ -12,6 +12,7 @@ from ..services.teams import (
     sql_two_sided_name_match,
 )
 from ..services.match_result import resolve_match_winner
+from ..services.tiebreak_score import format_set_score, tiebreak_target_from_config
 
 from .connection import _utc_now, db_conn, fetch_app_settings, upsert_app_settings
 from .errors import StorageError
@@ -224,7 +225,7 @@ def _prune_duplicate_schedule_entries(cursor: sqlite3.Cursor, tournament_id: int
             deleted += int(cursor.rowcount or 0)
     return deleted
 
-def _format_score_text(sets_history_raw: Any) -> str:
+def _format_score_text(sets_history_raw: Any, tiebreak_to: int | None = None) -> str:
     """Build a compact score string (e.g. '4:2 4:1 STB 10:7') from a sets_history JSON."""
     if not sets_history_raw:
         return ""
@@ -238,20 +239,19 @@ def _format_score_text(sets_history_raw: Any) -> str:
     for set_score in sets_history:
         if not isinstance(set_score, dict):
             continue
-        p1 = set_score.get("player1_games", 0)
-        p2 = set_score.get("player2_games", 0)
-        if set_score.get("is_super_tiebreak"):
-            parts.append(f"STB {p1}:{p2}")
-        else:
-            tb = set_score.get("tiebreak_loser_points")
-            parts.append(f"{p1}:{p2}" + (f"({tb})" if tb is not None else ""))
+        text = format_set_score(set_score, tiebreak_to=tiebreak_to)
+        if text:
+            parts.append(text)
     return " ".join(parts)
 
 def _schedule_match_result(data: dict[str, Any]) -> dict[str, Any]:
     """Extract a public-friendly result for a schedule row joined with its match."""
     has_match = data.get("match_id") not in (None, "", 0)
     sets_history_raw = data.get("match_sets_history")
-    score_text = _format_score_text(sets_history_raw)
+    score_text = _format_score_text(
+        sets_history_raw,
+        tiebreak_to=tiebreak_target_from_config(data.get("match_match_config")),
+    )
     winner_name = data.get("match_winner_name") or ""
     if has_match and data.get("match_status") == "finished":
         winner_name = resolve_match_winner(
@@ -316,7 +316,7 @@ def fetch_tournament_schedule(tournament_id: int, *, public_only: bool = False) 
                        m.status AS match_status, m.winner_name AS match_winner_name,
                        m.result_note AS match_result_note, m.finish_reason AS match_finish_reason,
                        m.player1_sets AS match_player1_sets, m.player2_sets AS match_player2_sets,
-                       m.sets_history AS match_sets_history,
+                       m.sets_history AS match_sets_history, m.match_config AS match_match_config,
                        m.player1_name AS match_player1_name, m.player2_name AS match_player2_name
                 FROM tournament_schedule ts
                 LEFT JOIN courts c ON c.kort_id = ts.court_id

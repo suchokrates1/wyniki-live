@@ -34,6 +34,7 @@ from .bracket_standings import (
     _compute_standings,
     _format_set_score,
     _is_empty_set,
+    _tiebreak_target,
     _is_stb as _is_stb,
     _winner_from_set_details,
 )
@@ -1974,7 +1975,7 @@ def _find_group_matches(cursor, player_names: list[str], start_date: str, end_da
     # Try exact match first
     cursor.execute(f"""
          SELECT id, player1_name, player2_name, player1_sets, player2_sets,
-             sets_history, created_at, winner_name, finish_reason, result_note
+             sets_history, match_config, created_at, winner_name, finish_reason, result_note
         FROM matches
         WHERE status = 'finished'
            AND COALESCE(finish_reason, 'normal') != 'test'
@@ -2014,7 +2015,7 @@ def _find_group_matches(cursor, player_names: list[str], start_date: str, end_da
 
     cursor.execute(f"""
          SELECT id, player1_name, player2_name, player1_sets, player2_sets,
-             sets_history, created_at, winner_name, finish_reason, result_note
+             sets_history, match_config, created_at, winner_name, finish_reason, result_note
         FROM matches
         WHERE status = 'finished'
                   AND COALESCE(finish_reason, 'normal') != 'test'
@@ -2139,7 +2140,7 @@ def _detect_knockout_result(
         pair_clause, pair_params = sql_two_sided_name_match(p1, p2)
         cursor.execute(f"""
                         SELECT player1_name, player2_name, player1_sets, player2_sets, sets_history,
-                                     winner_name, finish_reason, result_note
+                                     match_config, winner_name, finish_reason, result_note
             FROM matches
             WHERE status = 'finished'
                             AND COALESCE(finish_reason, 'normal') != 'test'
@@ -2154,7 +2155,7 @@ def _detect_knockout_result(
             return row
         cursor.execute(f"""
                         SELECT player1_name, player2_name, player1_sets, player2_sets, sets_history,
-                                     winner_name, finish_reason, result_note
+                                     match_config, winner_name, finish_reason, result_note
             FROM matches
             WHERE status = 'finished'
                             AND COALESCE(finish_reason, 'normal') != 'test'
@@ -2189,8 +2190,9 @@ def _detect_knockout_result(
 
     sh = json.loads(row["sets_history"]) if row["sets_history"] else []
     sh = [s for s in sh if not _is_empty_set(s)]
-    score_parts = [_format_set_score(s, flipped) for s in sh]
-    sets_detail = [_build_set_detail(s, flipped) for s in sh]
+    tiebreak_to = _tiebreak_target(row)
+    score_parts = [_format_set_score(s, flipped, tiebreak_to=tiebreak_to) for s in sh]
+    sets_detail = [_build_set_detail(s, flipped, tiebreak_to=tiebreak_to) for s in sh]
 
     match_winner = row["winner_name"] or winner_by_sets(
         row["player1_name"], row["player2_name"], row["player1_sets"], row["player2_sets"]

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { describeSpeechSet } from '../a11y/scoreNarration.js';
 import { formatHistoryScore, filterMatchHistory, getMatchSets, getMatchWinner, historyCourtName, historyFilterOptions } from './history.js';
 
 test('result cards name the court, never its internal id', () => {
@@ -51,6 +52,33 @@ test('history shows set TB as loser points, not a third games column', () => {
     { a: 10, b: 7, tb: null, isSuperTB: true },
   ]);
   assert.equal(formatHistoryScore(match.score_a, match.score_b, match.sets_history), '5:4(7:1), 4:5(5:7), [10:7]');
+});
+
+test('stored tie-break points are shown instead of assuming a target of 7', () => {
+  const setsHistory = [
+    { set_number: 1, player1_games: 5, player2_games: 4, tiebreak_loser_points: 4, player1_tiebreak_points: 10, player2_tiebreak_points: 4 },
+  ];
+  assert.equal(formatHistoryScore([5], [4], setsHistory), '5:4(10:4)');
+});
+
+test('a skipped empty set does not move the stored tie-break onto the wrong set', () => {
+  const setsHistory = [
+    { set_number: 1, player1_games: 0, player2_games: 0 },
+    { set_number: 2, player1_games: 5, player2_games: 4, tiebreak_loser_points: 4, player1_tiebreak_points: 10, player2_tiebreak_points: 4 },
+  ];
+  const sets = getMatchSets({ sets_history: setsHistory });
+  assert.equal(sets.length, 1);
+  assert.equal(sets[0].tbA, 10);
+  assert.equal(sets[0].tbB, 4);
+  assert.equal(formatHistoryScore([0, 5], [0, 4], setsHistory), '5:4(10:4)');
+  const spoken = describeSpeechSet({}, {
+    left: sets[0].a,
+    right: sets[0].b,
+    tb: sets[0].tb,
+    tbLeft: sets[0].tbA,
+    tbRight: sets[0].tbB,
+  });
+  assert.match(spoken, /10.*4/);
 });
 
 test('placeholder STB 0/1 games expands to tennis points', () => {

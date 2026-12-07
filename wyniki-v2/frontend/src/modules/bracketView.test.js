@@ -36,7 +36,7 @@ test('seeds are the group letter and place', () => {
   assert.equal(seeds.get(competitorKey('Lars Stetten')), 'G4');
 });
 
-test('a card bolds the winner and puts the tie-break on the loser of that set', () => {
+test('a card bolds the winner and keeps a short tie-break on the loser until the target is known', () => {
   const card = matchCard({
     a: 'Naqi Rizvi',
     b: 'Rafał Sudoł',
@@ -44,10 +44,25 @@ test('a card bolds the winner and puts the tie-break on the loser of that set', 
     winner: 'Naqi Rizvi',
   }, { players, pinKey: competitorKey('Rafał Sudoł') });
   assert.deepEqual(card.rows.map((row) => row.won), [true, false]);
-  assert.deepEqual(card.rows[1].games.map((game) => `${game.v}${game.tb ? `(${game.tb})` : ''}`), ['4(3)', '4(1)']);
   assert.deepEqual(card.rows[0].games.map((game) => game.tb), ['', '']);
+  assert.deepEqual(card.rows[1].games.map((game) => `${game.v}${game.tb ? `(${game.tb})` : ''}`), ['4(3)', '4(1)']);
   assert.equal(card.pinned, true);
   assert.equal(card.rows[1].pinned, true);
+});
+
+test('a long tie-break and a stored pair are shown in full', () => {
+  const derived = matchCard({
+    a: 'Dorota Podosek', b: 'Piotr Śliwiński',
+    sets: [{ g1: 4, g2: 5, tb: 31 }], winner: 'Piotr Śliwiński',
+  });
+  assert.equal(derived.rows[0].games[0].tb, '31');
+  assert.equal(derived.rows[1].games[0].tb, '33');
+  const stored = matchCard({
+    a: 'A A', b: 'B B',
+    sets: [{ g1: 5, g2: 4, tb: 4, tb1: 10, tb2: 4 }], winner: 'A A',
+  });
+  assert.equal(stored.rows[0].games[0].tb, '10');
+  assert.equal(stored.rows[1].games[0].tb, '4');
 });
 
 test('a super tie-break shows its points without a tie-break mark', () => {

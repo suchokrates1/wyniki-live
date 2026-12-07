@@ -2,6 +2,7 @@
 import json
 from itertools import groupby
 
+from ..services.tiebreak_score import format_set_score, tiebreak_pair, tiebreak_target_from_config
 from .table_order import DEFAULT_TABLE_ORDER
 
 # What splits players level on wins, in turn, for each tournament rule (table_order.py). A
@@ -66,7 +67,15 @@ def _is_empty_set(s: dict) -> bool:
     g1, g2 = s.get("player1_games", 0), s.get("player2_games", 0)
     return g1 == 0 and g2 == 0 and s.get("tiebreak_loser_points") is None
 
-def _build_set_detail(s: dict, flipped: bool = False) -> dict:
+def _tiebreak_target(match) -> int | None:
+    try:
+        raw = match["match_config"]
+    except Exception:
+        raw = None
+    return tiebreak_target_from_config(raw)
+
+
+def _build_set_detail(s: dict, flipped: bool = False, tiebreak_to: int | None = None) -> dict:
     """Build per-set scoreboard data. For STB, use actual TB points."""
     g1, g2 = s.get("player1_games", 0), s.get("player2_games", 0)
     tb = s.get("tiebreak_loser_points")
@@ -82,9 +91,15 @@ def _build_set_detail(s: dict, flipped: bool = False) -> dict:
             g1, g2 = tb, winner_pts
     if stb:
         tb = None  # the set shows the points themselves; no separate tiebreak figure
+    pair = None if stb else tiebreak_pair(s, tiebreak_to=tiebreak_to)
     if flipped:
         g1, g2 = g2, g1
-    return {"g1": g1, "g2": g2, "tb": tb, "stb": stb}
+        if pair:
+            pair = (pair[1], pair[0])
+    detail = {"g1": g1, "g2": g2, "tb": tb, "stb": stb}
+    if pair:
+        detail["tb1"], detail["tb2"] = pair
+    return detail
 
 
 def _winner_from_set_details(sets_detail, p1: str, p2: str, fallback=None):
@@ -99,17 +114,9 @@ def _winner_from_set_details(sets_detail, p1: str, p2: str, fallback=None):
         return p2
     return fallback
 
-def _format_set_score(s: dict, flipped: bool = False) -> str:
-    """Format a single set score string."""
-    g1, g2 = s.get("player1_games", 0), s.get("player2_games", 0)
-    if flipped:
-        g1, g2 = g2, g1
-    tb = s.get("tiebreak_loser_points")
-    if _is_stb(s):
-        return f"STB {g1}:{g2}" if tb is None else f"STB [{g1}:{g2}({tb})]"
-    if tb is not None:
-        return f"{g1}:{g2}({tb})"
-    return f"{g1}:{g2}"
+def _format_set_score(s: dict, flipped: bool = False, tiebreak_to: int | None = None) -> str:
+    """One set, with both tie-break totals when the set went to a tie-break."""
+    return format_set_score(s, flipped=flipped, tiebreak_to=tiebreak_to)
 
 def _finish_reason(m) -> str:
     try:
@@ -155,7 +162,8 @@ def _compute_standings(player_names: list[str], matches, table_order: str = DEFA
             continue
 
         # Official winner_name is source of truth (tennis.lt). Set games are only a fallback.
-        sets_detail = [_build_set_detail(s) for s in sh]
+        tiebreak_to = _tiebreak_target(m)
+        sets_detail = [_build_set_detail(s, tiebreak_to=tiebreak_to) for s in sh]
         try:
             stored_winner = m["winner_name"]
         except Exception:
@@ -193,7 +201,7 @@ def _compute_standings(player_names: list[str], matches, table_order: str = DEFA
         # Build score string
         score_parts = []
         for s in sh:
-            score_parts.append(_format_set_score(s))
+            score_parts.append(_format_set_score(s, tiebreak_to=tiebreak_to))
 
         match_results.append({
             "match_id": m["id"],

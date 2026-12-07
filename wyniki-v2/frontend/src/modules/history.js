@@ -30,18 +30,23 @@ function resolveSuperTieBreakPoints(left, right, tieBreak) {
   return { left: loserPoints, right: winnerPoints };
 }
 
-function buildSet(left, right, tieBreak, isSuperTieBreak) {
+function buildSet(left, right, tieBreak, isSuperTieBreak, stored = null) {
   let resolvedLeft = left;
   let resolvedRight = right;
   if (isSuperTieBreak) {
     ({ left: resolvedLeft, right: resolvedRight } = resolveSuperTieBreakPoints(left, right, tieBreak));
   }
-  return {
+  const set = {
     a: resolvedLeft,
     b: resolvedRight,
     tb: isSuperTieBreak ? null : (tieBreak ?? null),
     isSuperTB: !!isSuperTieBreak,
   };
+  if (stored) {
+    set.tbA = stored[0];
+    set.tbB = stored[1];
+  }
+  return set;
 }
 
 function setsFromHistory(setsHistory) {
@@ -54,7 +59,7 @@ function setsFromHistory(setsHistory) {
     const tieBreak = setInfo.tiebreak_loser_points ?? null;
     const isSuperTieBreak = looksLikeSuperTieBreak(sets, left, right, setInfo);
     if (left === 0 && right === 0 && tieBreak == null && !isSuperTieBreak) continue;
-    sets.push(buildSet(left, right, tieBreak, isSuperTieBreak));
+    sets.push(buildSet(left, right, tieBreak, isSuperTieBreak, storedTiebreak(setInfo)));
   }
   return sets;
 }
@@ -70,7 +75,7 @@ function setsFromScoreArrays(scoreA, scoreB, setsHistory) {
     const setInfo = setsHistory?.find((set) => asInt(set?.set_number, -1) === index + 1);
     const tieBreak = setInfo?.tiebreak_loser_points ?? null;
     const isSuperTieBreak = looksLikeSuperTieBreak(sets, left, right, setInfo);
-    sets.push(buildSet(left, right, tieBreak, isSuperTieBreak));
+    sets.push(buildSet(left, right, tieBreak, isSuperTieBreak, storedTiebreak(setInfo)));
   }
   return sets;
 }
@@ -81,11 +86,20 @@ export function getMatchSets(match) {
   return setsFromScoreArrays(match?.score_a, match?.score_b, match?.sets_history);
 }
 
+function storedTiebreak(setInfo) {
+  if (!setInfo || setInfo.is_super_tiebreak) return null;
+  const left = setInfo.player1_tiebreak_points;
+  const right = setInfo.player2_tiebreak_points;
+  if (left == null || left === '' || right == null || right === '') return null;
+  return [asInt(left), asInt(right)];
+}
+
 export function formatHistoryScore(scoreA, scoreB, setsHistory) {
   const sets = getMatchSets({ score_a: scoreA, score_b: scoreB, sets_history: setsHistory });
   if (!sets.length) return '–';
   return sets.map((set) => {
     if (set.isSuperTB) return `[${set.a}:${set.b}]`;
+    if (set.tbA != null && set.tbB != null) return `${set.a}:${set.b}(${set.tbA}:${set.tbB})`;
     if (set.tb != null && set.tb >= 0) {
       const winnerTieBreak = Math.max(7, asInt(set.tb) + 2);
       const tieBreakLeft = set.a > set.b ? winnerTieBreak : set.tb;

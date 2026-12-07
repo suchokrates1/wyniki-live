@@ -11,6 +11,7 @@ from typing import Any
 from collections.abc import Iterable
 
 from ..config import logger
+from .tiebreak_score import format_set_score, tiebreak_target_from_config
 from ..database import (
     fetch_app_settings,
     fetch_match_history,
@@ -159,12 +160,9 @@ def _score_from_match(match: Any) -> str | None:
         tiebreak = item.get("tiebreak_loser_points")
         if not games_a and not games_b and tiebreak is None:
             continue  # a set the app opened but nobody played
-        if item.get("is_super_tiebreak"):
-            parts.append(f"[{games_a}:{games_b}]")
-        elif tiebreak is not None:
-            parts.append(f"{games_a}:{games_b}({tiebreak})")
-        else:
-            parts.append(f"{games_a}:{games_b}")
+        text = format_set_score(item, tiebreak_to=tiebreak_target_from_config(getattr(match, "match_config", None)))
+        if text:
+            parts.append(text)
     return " ".join(parts) if parts else None
 
 
