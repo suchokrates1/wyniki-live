@@ -222,3 +222,21 @@ def test_losing_the_match_for_third_is_fourth_and_a_final_outranks_the_group():
         "B2 — Finał": [{"player1": "Michał Lipski", "player2": "Anna A", "winner": "Anna A"}],
     }}
     assert finish_of(with_final, subject) == ("silver", "B2 — Finał", 2)
+
+
+def test_english_place_labels_still_award_the_medal():
+    from wyniki.services.profile_place import finish_of
+    subject = _lipski()
+    third = {"knockout": {
+        "B1 — third": [{"player1": "Michał Lipski", "player2": "Anna A", "winner": "Michał Lipski"}],
+    }, "groups": []}
+    assert finish_of(third, subject) == ("bronze", "B1 — third", 3)
+    fifth = {"knockout": {
+        "B1 — 5th place": [{"player1": "Anna A", "player2": "Michał Lipski", "winner": "Anna A"}],
+    }, "groups": []}
+    assert finish_of(fifth, subject) == (None, "B1 — 5th place", 6)
+    # a group of the players who finished third is not the match for third
+    place_group = {"knockout": {
+        "B1 — Grupa 3. miejsc": [{"player1": "Michał Lipski", "player2": "Anna A", "winner": "Michał Lipski"}],
+    }, "groups": []}
+    assert finish_of(place_group, subject) == (None, None, None)

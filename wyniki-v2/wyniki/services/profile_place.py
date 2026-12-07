@@ -12,6 +12,12 @@ import re
 from .teams import PLAY_FORMAT_ROUND_ROBIN, normalize_play_format
 
 _PLACE = re.compile(r"o\s+(\d+)\.\s*miejsce", re.IGNORECASE)
+# English and Polish words for the same matches. A bare "3." is not one of them:
+# "Grupa 3. miejsc" is a place group, not the match for third.
+_NAMED_PLACE = (
+    (3, ("third", "3rd", "trzecie")),
+    (5, ("fifth", "5th", "piąte", "piate")),
+)
 _MEDAL = {1: "gold", 2: "silver", 3: "bronze"}
 
 
@@ -58,12 +64,21 @@ def _phase_in_category(phase: str, category: str) -> bool:
     return " " in category and phase.startswith(category + " ")
 
 
+def _named_place(phase: str) -> int | None:
+    text = str(phase or "").lower()
+    for number, words in _NAMED_PLACE:
+        for word in words:
+            if re.search(rf"(?<![a-z0-9]){re.escape(word)}(?![a-z0-9])", text):
+                return number
+    return None
+
+
 def _place_of(phase: str, won: bool) -> int | None:
     if _is_side_draw(phase):
         return None
     found = _PLACE.search(str(phase or ""))
-    if found:
-        number = int(found.group(1))
+    number = int(found.group(1)) if found else _named_place(phase)
+    if number:
         return number if won else number + 1
     if _is_final(phase):
         return 1 if won else 2
