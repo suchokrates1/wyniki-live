@@ -7,6 +7,8 @@ from typing import Any
 
 from flask import jsonify
 
+from .tiebreak_score import annotate_sets, format_set_score
+
 from ..database import (
     GROUP_PHASE,
     advance_knockout,
@@ -103,13 +105,9 @@ def _shown_score(finish_reason: str | None, result_note: str | None, sets_histor
 def _score_text(sets_history: list[dict[str, Any]]) -> str:
     parts = []
     for set_score in sets_history:
-        p1 = set_score.get('player1_games', 0)
-        p2 = set_score.get('player2_games', 0)
-        if set_score.get('is_super_tiebreak'):
-            parts.append(f"STB {p1}:{p2}")
-        else:
-            tb = set_score.get('tiebreak_loser_points')
-            parts.append(f"{p1}:{p2}" + (f"({tb})" if tb is not None else ''))
+        text = format_set_score(set_score)
+        if text:
+            parts.append(text)
     return '  '.join(parts)
 
 
@@ -306,6 +304,7 @@ def _normalize_office_sets(
             set_payload['is_super_tiebreak'] = True
         sets_history.append(set_payload)
 
+    sets_history = annotate_sets(sets_history)
     if retirement:
         return sets_history, player1_sets, player2_sets
     if not sets_history:

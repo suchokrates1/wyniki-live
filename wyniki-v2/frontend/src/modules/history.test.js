@@ -53,6 +53,13 @@ test('history shows set TB as loser points, not a third games column', () => {
   assert.equal(formatHistoryScore(match.score_a, match.score_b, match.sets_history), '5:4(7:1), 4:5(5:7), [10:7]');
 });
 
+test('stored tie-break points are shown instead of assuming a target of 7', () => {
+  const setsHistory = [
+    { set_number: 1, player1_games: 5, player2_games: 4, tiebreak_loser_points: 4, player1_tiebreak_points: 10, player2_tiebreak_points: 4 },
+  ];
+  assert.equal(formatHistoryScore([5], [4], setsHistory), '5:4(10:4)');
+});
+
 test('placeholder STB 0/1 games expands to tennis points', () => {
   const match = {
     score_a: [4, 2],

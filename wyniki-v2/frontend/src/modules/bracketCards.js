@@ -4,7 +4,7 @@ import { isPendingCompetitorName } from '../shared/labelDisplay.js';
 
 // One match card for every place a match is shown: the tree, a group's matches, results, a profile.
 // Two rows: tag (seed or country), name (a link to the global profile when the player is known),
-// the sets. The winner's row is bold; a tie-break's points sit on the loser's games of that set.
+// the sets. The winner's row is bold. A tie-break shows both players' points on their games.
 
 const PAIR = /\s*\/\s*/;
 
@@ -57,14 +57,28 @@ export function countryOf(name, players = {}) {
   return [...new Set(codes)].join('/');
 }
 
+function tiebreakMark(value, other) {
+  if (value.stb || other.stb) return '';
+  if (value.tbPoints !== null && value.tbPoints !== undefined && value.tbPoints !== '') {
+    return String(value.tbPoints);
+  }
+  const loserPoints = value.tb ?? other.tb;
+  if (loserPoints === null || loserPoints === undefined || loserPoints === '') return '';
+  const mine = Number(value.g);
+  const theirs = Number(other.g);
+  if (mine === theirs) return '';
+  const loser = Number(loserPoints);
+  const winner = Math.max(7, loser + 2);
+  return String(mine > theirs ? winner : loser);
+}
+
 function games(mine, theirs) {
   return mine.map((value, index) => {
     const other = theirs[index] || {};
     const won = Number(value.g) > Number(other.g);
-    const lost = Number(value.g) < Number(other.g);
     return {
       v: value.g,
-      tb: lost && !value.stb && value.tb !== null && value.tb !== undefined ? String(value.tb) : '',
+      tb: tiebreakMark(value, other),
       won,
       stb: !!value.stb,
     };
@@ -74,8 +88,8 @@ function games(mine, theirs) {
 function sides(sets = []) {
   const list = Array.isArray(sets) ? sets : [];
   return [
-    list.map((set) => ({ g: set.g1, tb: set.tb, stb: set.stb })),
-    list.map((set) => ({ g: set.g2, tb: set.tb, stb: set.stb })),
+    list.map((set) => ({ g: set.g1, tb: set.tb, tbPoints: set.tb1, stb: set.stb })),
+    list.map((set) => ({ g: set.g2, tb: set.tb, tbPoints: set.tb2, stb: set.stb })),
   ];
 }
 

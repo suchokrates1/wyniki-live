@@ -2,6 +2,7 @@
 import json
 from itertools import groupby
 
+from ..services.tiebreak_score import format_set_score, tiebreak_pair
 from .table_order import DEFAULT_TABLE_ORDER
 
 # What splits players level on wins, in turn, for each tournament rule (table_order.py). A
@@ -82,9 +83,15 @@ def _build_set_detail(s: dict, flipped: bool = False) -> dict:
             g1, g2 = tb, winner_pts
     if stb:
         tb = None  # the set shows the points themselves; no separate tiebreak figure
+    pair = None if stb else tiebreak_pair(s)
     if flipped:
         g1, g2 = g2, g1
-    return {"g1": g1, "g2": g2, "tb": tb, "stb": stb}
+        if pair:
+            pair = (pair[1], pair[0])
+    detail = {"g1": g1, "g2": g2, "tb": tb, "stb": stb}
+    if pair:
+        detail["tb1"], detail["tb2"] = pair
+    return detail
 
 
 def _winner_from_set_details(sets_detail, p1: str, p2: str, fallback=None):
@@ -100,16 +107,8 @@ def _winner_from_set_details(sets_detail, p1: str, p2: str, fallback=None):
     return fallback
 
 def _format_set_score(s: dict, flipped: bool = False) -> str:
-    """Format a single set score string."""
-    g1, g2 = s.get("player1_games", 0), s.get("player2_games", 0)
-    if flipped:
-        g1, g2 = g2, g1
-    tb = s.get("tiebreak_loser_points")
-    if _is_stb(s):
-        return f"STB {g1}:{g2}" if tb is None else f"STB [{g1}:{g2}({tb})]"
-    if tb is not None:
-        return f"{g1}:{g2}({tb})"
-    return f"{g1}:{g2}"
+    """One set, with both tie-break totals when the set went to a tie-break."""
+    return format_set_score(s, flipped=flipped)
 
 def _finish_reason(m) -> str:
     try:

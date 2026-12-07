@@ -690,13 +690,18 @@ def normalize_device_snapshot(raw: Any) -> dict[str, Any] | None:
         for item in history[:5]:
             if not isinstance(item, dict):
                 continue
-            cleaned.append({
+            cleaned_set = {
                 "set_number": _optional_int(item.get("set_number"), len(cleaned) + 1),
                 "player1_games": _optional_int(item.get("player1_games"), 0) or 0,
                 "player2_games": _optional_int(item.get("player2_games"), 0) or 0,
                 "tiebreak_loser_points": _optional_int(item.get("tiebreak_loser_points")),
                 "is_super_tiebreak": bool(item.get("is_super_tiebreak")),
-            })
+            }
+            for points_key in ("player1_tiebreak_points", "player2_tiebreak_points"):
+                points = _optional_int(item.get(points_key))
+                if points is not None:
+                    cleaned_set[points_key] = points
+            cleaned.append(cleaned_set)
         if cleaned:
             out["sets_history"] = cleaned
     return out or None

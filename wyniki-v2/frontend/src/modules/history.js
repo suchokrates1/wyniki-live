@@ -81,11 +81,21 @@ export function getMatchSets(match) {
   return setsFromScoreArrays(match?.score_a, match?.score_b, match?.sets_history);
 }
 
+function storedTiebreak(setInfo) {
+  if (!setInfo || setInfo.is_super_tiebreak) return null;
+  const left = setInfo.player1_tiebreak_points;
+  const right = setInfo.player2_tiebreak_points;
+  if (left == null || left === '' || right == null || right === '') return null;
+  return [asInt(left), asInt(right)];
+}
+
 export function formatHistoryScore(scoreA, scoreB, setsHistory) {
   const sets = getMatchSets({ score_a: scoreA, score_b: scoreB, sets_history: setsHistory });
   if (!sets.length) return '–';
-  return sets.map((set) => {
+  return sets.map((set, index) => {
     if (set.isSuperTB) return `[${set.a}:${set.b}]`;
+    const stored = storedTiebreak(Array.isArray(setsHistory) ? setsHistory[index] : null);
+    if (stored) return `${set.a}:${set.b}(${stored[0]}:${stored[1]})`;
     if (set.tb != null && set.tb >= 0) {
       const winnerTieBreak = Math.max(7, asInt(set.tb) + 2);
       const tieBreakLeft = set.a > set.b ? winnerTieBreak : set.tb;

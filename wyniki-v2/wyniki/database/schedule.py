@@ -12,6 +12,7 @@ from ..services.teams import (
     sql_two_sided_name_match,
 )
 from ..services.match_result import resolve_match_winner
+from ..services.tiebreak_score import format_set_score
 
 from .connection import _utc_now, db_conn, fetch_app_settings, upsert_app_settings
 from .errors import StorageError
@@ -238,13 +239,9 @@ def _format_score_text(sets_history_raw: Any) -> str:
     for set_score in sets_history:
         if not isinstance(set_score, dict):
             continue
-        p1 = set_score.get("player1_games", 0)
-        p2 = set_score.get("player2_games", 0)
-        if set_score.get("is_super_tiebreak"):
-            parts.append(f"STB {p1}:{p2}")
-        else:
-            tb = set_score.get("tiebreak_loser_points")
-            parts.append(f"{p1}:{p2}" + (f"({tb})" if tb is not None else ""))
+        text = format_set_score(set_score)
+        if text:
+            parts.append(text)
     return " ".join(parts)
 
 def _schedule_match_result(data: dict[str, Any]) -> dict[str, Any]:
