@@ -82,12 +82,15 @@ def upcoming_fixtures(now: datetime, tz: timezone) -> list[dict[str, Any]]:
 
 def fixture_shift(fixture: Mapping[str, Any], now: datetime, cache: dict | None = None) -> int | None:
     """Raw minutes the court forecast moves this fixture by, or None when it has none."""
-    key = (fixture.get("tournament_id"), fixture.get("day_date"))
+    tournament_id = fixture.get("tournament_id")
+    if not tournament_id:
+        return None
+    key = (tournament_id, fixture.get("day_date"))
     if cache is not None and key in cache:
         forecast = cache[key]
     else:
         try:
-            forecast = schedule_forecast_views.forecast_for(int(key[0]), str(key[1]), now=now, use_cache=False)
+            forecast = schedule_forecast_views.forecast_for(int(tournament_id), str(key[1]), now=now, use_cache=False)
         except Exception as exc:  # noqa: BLE001 - one fixture must not stop the pass
             logger.warning("match_reminders_forecast_failed", error=str(exc))
             forecast = {}
