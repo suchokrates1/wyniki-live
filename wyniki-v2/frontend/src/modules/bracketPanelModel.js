@@ -3,6 +3,7 @@ import { countryOf, groupView, isDecidedName, profileHref, seedMap, slotCard } f
 import { GEOMETRY, phaseGeometries, roundLabel, treeGeometry } from './bracketGeometry.js';
 import { championTitle } from './championTitle.js';
 import { competitorKey, layoutKnockoutTrees } from './knockoutLayout.js';
+import { placeGroupTable, podiumFromPlaceGroups, splitPlaceGroupRounds } from './placeGroups.js';
 
 // Everything one category's bracket panel shows, computed once per change of data, pin or language.
 
@@ -79,13 +80,15 @@ function treeTitle(tree, t) {
 export function buildCategoryPanel(cat, data = {}, { pinKey = '', t = {} } = {}) {
   const players = data?.players || {};
   const ctx = { players, seeds: seedMap(cat?.groups || []), pinKey, useShort: true, tagMode: 'seed' };
-  const { trees, extras } = layoutKnockoutTrees(cat?.knockout || []);
+  const placeSplit = splitPlaceGroupRounds(cat?.knockout || []);
+  const placeTables = placeSplit.rounds.map(placeGroupTable);
+  const { trees, extras } = layoutKnockoutTrees(placeSplit.knockout);
   const main = trees.find((tree) => tree.kind === 'main') || null;
   const mainKeys = main ? keysInTree(main) : new Set();
   const places = placesFromTrees(trees, ctx);
   const reachRound = furthestMainRound(main, t);
   const consolationKeys = new Set(trees.filter((tree) => tree.kind === 'consolation').flatMap((tree) => [...keysInTree(tree)]));
-  const hasKnockout = (cat?.knockout || []).length > 0;
+  const hasKnockout = placeSplit.knockout.length > 0;
 
   const reachOf = (key) => {
     if (places.get(key) === 1) return { text: t.reachChampion || '', tone: 'gold' };
@@ -102,7 +105,8 @@ export function buildCategoryPanel(cat, data = {}, { pinKey = '', t = {} } = {})
   const qualified = (key, index) => (mainKeys.size ? mainKeys.has(key) : hasKnockout && index < 2);
   const groups = (cat?.groups || [])
     .filter(groupShowsStandingsTable)
-    .map((group) => groupView(group, ctx, { qualified, reachOf: hasKnockout ? reachOf : () => null }));
+    .map((group) => groupView(group, ctx, { qualified, reachOf: hasKnockout ? reachOf : () => null }))
+    .concat(placeTables.map((group) => groupView(group, ctx, { qualified: () => false, reachOf: () => null })));
 
   const champion = main?.champion
     ? { name: main.champion, short: main.champion, href: profileHref(main.champion, players), title: championTitle(data?.tournament || {}, cat?.name, t) }
@@ -129,7 +133,8 @@ export function buildCategoryPanel(cat, data = {}, { pinKey = '', t = {} } = {})
     };
   });
 
-  const podium = getCategoryPodiumEntries(cat || {}).map((entry) => ({
+  const placePodium = podiumFromPlaceGroups(placeTables);
+  const podium = (placePodium.length ? placePodium : getCategoryPodiumEntries(cat || {})).map((entry) => ({
     ...entry,
     href: profileHref(entry.player, players),
     short: entry.player,
