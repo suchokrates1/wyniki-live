@@ -1,6 +1,6 @@
 """Full tie-break totals: both players, including a tie-break that runs past its target."""
 from wyniki.database.bracket_standings import _build_set_detail
-from wyniki.services.tiebreak_score import annotate_sets, format_set_score, tiebreak_pair
+from wyniki.services.tiebreak_score import annotate_sets, format_set_score, sets_with_tiebreak_points, tiebreak_pair
 
 
 def test_a_long_set_tiebreak_keeps_both_totals():
@@ -75,3 +75,12 @@ def test_saving_a_result_records_both_tiebreak_totals():
     assert sets[0]["player2_tiebreak_points"] == 15
     assert sets[0]["tiebreak_loser_points"] == 13
     assert "player1_tiebreak_points" not in sets[1]
+
+
+def test_an_umpire_save_reads_the_target_from_the_match_config():
+    saved = sets_with_tiebreak_points(
+        {"sets_history": [{"player1_games": 5, "player2_games": 4, "tiebreak_loser_points": 4}]},
+        {"tiebreak_points": 10, "super_tiebreak_points": 10},
+    )
+    assert saved[0]["player1_tiebreak_points"] == 10
+    assert saved[0]["player2_tiebreak_points"] == 4

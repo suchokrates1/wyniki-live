@@ -162,3 +162,10 @@ def format_set_score(
     if loser is not None:
         return f"{games_a}:{games_b}({loser})"
     return f"{games_a}:{games_b}"
+
+
+def sets_with_tiebreak_points(score: dict | None, match_config) -> list:
+    """Both tie-break totals. The tablet still sends only the loser's points."""
+    payload = score if isinstance(score, dict) else {}
+    tiebreak_to, super_to = targets_from_config(match_config)
+    return annotate_sets(payload.get("sets_history") or [], tiebreak_to=tiebreak_to, super_to=super_to)

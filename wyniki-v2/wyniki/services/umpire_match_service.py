@@ -21,9 +21,9 @@ from .director_commands import dump_match_config
 from .event_broker import emit_score_update
 from .live_state import store_live_state
 from .match_format import match_score_satisfies_format
-from .tiebreak_score import annotate_sets, targets_from_config
 from .match_timer import apply_match_start_from_payload
 from .office_event_broker import emit_office_invalidation
+from .tiebreak_score import sets_with_tiebreak_points
 from .umpire_client_meta import _clean_client_text, _clean_int, _match_client_audit
 from .umpire_match_finalize import (
     FINISH_REASON_NORMAL,
@@ -46,13 +46,6 @@ from .umpire_overlay_sync import (
     _sync_live_score_to_court_state,
 )
 from .umpire_roster import _apply_db_flags_to_court_state
-
-
-def _sets_with_tiebreak_points(score: dict, match_config) -> list:
-    """Keep both tie-break totals. The tablet still sends only the loser's points."""
-    tiebreak_to, super_to = targets_from_config(match_config)
-    return annotate_sets(score.get("sets_history") or [], tiebreak_to=tiebreak_to, super_to=super_to)
-
 
 def create_umpire_match(data: dict) -> tuple[dict, int]:
     """Create (or reuse by client_match_uuid) an umpire match and update live court state."""
@@ -108,7 +101,7 @@ def create_umpire_match(data: dict) -> tuple[dict, int]:
         player2_games=score.get("player2_games", 0),
         player1_points=score.get("player1_points", 0),
         player2_points=score.get("player2_points", 0),
-        sets_history=json.dumps(_sets_with_tiebreak_points(score, data.get("match_config"))),
+        sets_history=json.dumps(sets_with_tiebreak_points(score, data.get("match_config"))),
         match_config=dump_match_config(data.get("match_config")),
         client_info=client_audit["client_info"],
         client_ip=client_audit["client_ip"],
@@ -181,9 +174,7 @@ def update_umpire_match(match: Match, data: dict) -> dict:
     match.player2_games = score.get("player2_games", 0)
     match.player1_points = score.get("player1_points", 0)
     match.player2_points = score.get("player2_points", 0)
-    match.sets_history = json.dumps(_sets_with_tiebreak_points(
-        score, data.get("match_config") if data.get("match_config") is not None else match.match_config,
-    ))
+    match.sets_history = json.dumps(sets_with_tiebreak_points(score, match.match_config if data.get("match_config") is None else data["match_config"]))
     if data.get("match_config") is not None:
         match.match_config = dump_match_config(data.get("match_config"))
     apply_match_start_from_payload(match, data)

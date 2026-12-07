@@ -290,6 +290,8 @@ Alpine.data('tennisApp', () => ({
       left: set?.a ?? 0,
       right: set?.b ?? 0,
       tb: set?.tb ?? null,
+      tbLeft: set?.tbA ?? null,
+      tbRight: set?.tbB ?? null,
       stb: !!set?.isSuperTB,
     })));
   },
