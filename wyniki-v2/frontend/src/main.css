@@ -2550,6 +2550,8 @@ button.hm-cat-badge:focus-visible {
   text-decoration-thickness: 1.5px;
   text-decoration-color: color-mix(in srgb, currentColor 65%, transparent);
   text-underline-offset: 3px;
+  /* at least 24 px to tap (WCAG 2.5.8) without moving the line */
+  padding-block: 4px;
 }
 .name-link:hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
 
