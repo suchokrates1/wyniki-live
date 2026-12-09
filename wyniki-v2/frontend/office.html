@@ -698,12 +698,17 @@
           </div>
         </div>
 
-        <div class="mt-5 rounded-[16px] border border-slate-200/80 bg-white/65 p-4" data-tour="categories" x-show="tournamentCategories.length && !categorySetupOpen">
+        <div class="mt-5 rounded-[16px] border border-slate-200/80 bg-white/65 p-4" data-tour="categories" x-show="tournamentCategories.length && !categorySetupOpen"
+             x-data="{ catsOpen: null, catsShown() { return this.catsOpen ?? !(planningSchedule || []).length } }">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="office-kicker" x-text="ot('planning.tournamentCategories')"></div>
-            <button type="button" class="text-sm font-semibold text-emerald-700" @click="categorySetupOpen = true" x-text="'+ ' + ot('planning.addCategory')"></button>
+            <div class="flex items-center gap-4">
+              <button type="button" class="text-sm font-semibold text-emerald-700" x-show="catsShown()" @click="categorySetupOpen = true" x-text="'+ ' + ot('planning.addCategory')"></button>
+              <button type="button" class="text-sm font-semibold text-emerald-700" aria-controls="office-categories-list" :aria-expanded="catsShown()" @click="catsOpen = !catsShown()" x-text="catsShown() ? ot('planning.collapse') : ot('planning.edit')"></button>
+            </div>
           </div>
-          <div class="mt-2 flex flex-wrap gap-2">
+          <p class="office-categories__summary" x-show="!catsShown()" x-text="tournamentCategories.filter(c => c.is_active !== 0).map(c => officeDisplayLabel(c.label) + ' ' + autoCategoryMinutes(c) + ' ' + ot('planning.min')).join(' · ')"></p>
+          <div class="mt-2 flex flex-wrap gap-2" id="office-categories-list" x-show="catsShown()">
             <template x-for="cat in tournamentCategories.filter(c => c.is_active !== 0)" :key="'tcat_'+cat.id">
               <div class="rounded-xl border border-slate-200 bg-white/90 px-3 py-2 text-sm flex items-center gap-2">
                 <span class="font-semibold" x-text="officeDisplayLabel(cat.label)"></span>
