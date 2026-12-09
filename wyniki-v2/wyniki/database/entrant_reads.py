@@ -168,3 +168,27 @@ def group_matches(
     if old != new:
         mismatch("group_matches", group_id=group_id, by_ids_only=sorted(new - old), by_names_only=sorted(old - new))
     return found
+
+
+# Area 3, linking a match to its row in the plan.
+
+def schedule_pair(
+    cursor: sqlite3.Cursor, match_id: int, name_clause: str, name_params: tuple[Any, ...],
+) -> tuple[str, tuple[Any, ...]]:
+    """SQL for the plan rows of this match's pair: by its two entrant ids, either side round.
+    A plan row missing an id is still matched by name; a match without ids uses only names."""
+    ids = cursor.execute("SELECT entrant1_id, entrant2_id FROM matches WHERE id = ?", (match_id,)).fetchone()
+    if not ids or not ids[0] or not ids[1] or ids[0] == ids[1]:
+        return name_clause, tuple(name_params)
+    first, second = ids[0], ids[1]
+    clause = (f"((entrant1_id = ? AND entrant2_id = ?) OR (entrant1_id = ? AND entrant2_id = ?)"
+              f" OR ((entrant1_id IS NULL OR entrant2_id IS NULL) AND {name_clause}))")
+    return clause, (first, second, second, first, *name_params)
+
+
+def compare_pick(area: str, match_id: int, by_ids: Any, by_names: Any) -> None:
+    """Log when the row picked by ids is not the one the names alone would pick."""
+    first = by_ids["id"] if by_ids is not None else None
+    second = by_names["id"] if by_names is not None else None
+    if first != second:
+        mismatch(area, match_id=match_id, by_ids=first, by_names=second)
