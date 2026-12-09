@@ -163,8 +163,15 @@ def group_matches(
         if winner in names:
             match["winner_name"] = names[winner]
         found.append(match)
-    old = {int(row["id"]) for row in by_names}
     new = {int(row["id"]) for row in found}
+    # a match the names found but the ids cannot judge (a side has none) still counts
+    for row in by_names:
+        if int(row["id"]) not in new and not all(cursor.execute(
+                "SELECT entrant1_id, entrant2_id FROM matches WHERE id = ?", (row["id"],)).fetchone() or (None,)):
+            found.append(row)
+            new.add(int(row["id"]))
+    old = {int(row["id"]) for row in by_names}
     if old != new:
         mismatch("group_matches", group_id=group_id, by_ids_only=sorted(new - old), by_names_only=sorted(old - new))
+    found.sort(key=lambda row: (row.get("created_at") or "", int(row["id"])))
     return found

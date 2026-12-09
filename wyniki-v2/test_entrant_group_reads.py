@@ -81,3 +81,16 @@ def test_a_member_without_an_id_keeps_the_names(conn):
 
     assert _table(group) == [("Adam Lis", 1, 1), ("Jan Nowak", 0, 1)]
     del jan, adam
+
+
+def test_a_match_with_a_side_the_ids_cannot_judge_still_counts(conn, monkeypatch):
+    from wyniki.database import entrant_reads
+
+    logged = []
+    monkeypatch.setattr(entrant_reads, "mismatch", lambda area, **fields: logged.append(area))
+    group, _ = _group(conn, "Jan Nowak", "Adam Lis")
+    mid = _played(conn, "Jan Nowak", "Adam Lis", "Adam Lis", (0, 2))
+    conn.execute("UPDATE matches SET entrant2_id = NULL WHERE id = ?", (mid,))
+
+    assert _table(group) == [("Adam Lis", 1, 1), ("Jan Nowak", 0, 1)]
+    assert logged == []
