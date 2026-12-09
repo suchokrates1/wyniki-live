@@ -19,3 +19,11 @@ def bracket_player_directory(cursor: sqlite3.Cursor, tournament_id: int) -> dict
         for r in cursor.fetchall()
         if r["name"]
     }
+
+
+def fetch_player_directory(tournament_id: int) -> dict[str, dict[str, Any]]:
+    """The same directory on its own: the schedule, live courts and history link names to profiles."""
+    from .connection import db_conn
+
+    with db_conn() as conn:
+        return bracket_player_directory(conn.cursor(), tournament_id)

@@ -452,8 +452,8 @@ test('schedule search lists a player\'s matches on every court in one list, with
   await expect(page.locator('.schedule-switcher__tab:visible')).toHaveText(['Wyniki wyszukiwania']);
   const cards = page.locator('.schedule-card:visible');
   await expect(cards).toHaveCount(2);
-  await expect(cards.nth(0).locator('.schedule-card__time')).toHaveText('09:00');
-  await expect(cards.nth(1).locator('.schedule-card__time')).toHaveText('12:00');
+  await expect(cards.nth(0).locator('.schedule-time__planned')).toHaveText('09:00');
+  await expect(cards.nth(1).locator('.schedule-time__planned')).toHaveText('12:00');
   await expect(cards.nth(1).locator('.schedule-card__badge').first()).toHaveText(/2/);
 });
 
@@ -471,7 +471,8 @@ test('a played match in the schedule marks its winner for sight and for screen r
   ]);
   expect(winWeight).toBeGreaterThan(loseWeight);
   // a screen reader hears the card as one sentence (TalkBack reads no name off a list item)
-  await expect(card.locator('.sr-only')).toHaveText(/Zwycięzca: Emil Stopierzyński/);
+  // the card's own sentence (the time and the links inside the card have their own hidden text)
+  await expect(card.locator(':scope > .sr-only')).toHaveText(/Zwycięzca: Emil Stopierzyński/);
   await expect(card.locator('.schedule-card__match')).toHaveAttribute('aria-hidden', 'true');
   const found = await new AxeBuilder({ page }).include('.schedule-cards').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   expect(found.violations.map((v) => v.id)).toEqual([]);

@@ -47,6 +47,14 @@ export const publicApi = {
     return fetchJson('/api/tournament/schedule');
   },
 
+  getActivePlayerDirectory() {
+    return fetchJson('/api/tournament/players');
+  },
+
+  getTournamentPlayerDirectory(tournamentId, accessQuery = '') {
+    return fetchJson(`/api/tournament/${encodeURIComponent(tournamentId)}/players`, accessQuery);
+  },
+
   getActiveQuickInfo() {
     return fetchJson('/api/tournament/info');
   },

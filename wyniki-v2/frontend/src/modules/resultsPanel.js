@@ -12,8 +12,8 @@ export function createResultsPanelView() {
     },
 
     resultsDays(scope) {
-      const players = (scope === 'tournament' ? this.tournamentBracket : this.bracketData)?.players || {};
-      return resultsByDay(this.filteredHistoryList(this.resultsSource(scope)), players);
+      // the whole directory, not only the bracket's: results opened first still link names
+      return resultsByDay(this.filteredHistoryList(this.resultsSource(scope)), this.playerIndex(scope === 'tournament' ? 'tournament' : 'live'));
     },
 
     /** A colour per kind of round: medal matches gold, side draws quiet, the main draw blue. */

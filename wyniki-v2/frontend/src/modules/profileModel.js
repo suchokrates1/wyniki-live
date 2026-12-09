@@ -105,6 +105,9 @@ export function buildProfileView(profile) {
         date: match.date,
         duration: match.duration || 0,
         won: Boolean(match.won),
+        opponent: String(match.opponent || '').trim(),
+        href: match.match_id && tournament.tournament_id
+          ? `#tournaments/${encodeURIComponent(tournament.tournament_id)}/matches/${encodeURIComponent(match.match_id)}` : '',
         card: card(self, match),
       })),
     };

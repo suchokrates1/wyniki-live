@@ -60,14 +60,18 @@ function lastNameOnly(name) {
   return lastNameToken(name) || String(name || '');
 }
 
-export function tvNameVariantsHtml(full, className, { literal = false } = {}) {
+export function tvNameVariantsHtml(full, className, { literal = false, href = '' } = {}) {
   const safe = escapeTvHtml(full);
   const keepFull = literal || isDefaultPlayerLabel(full);
-  return '<span class="' + className + '" data-full="' + safe + '">'
+  // a profile link for a pointer only: the board is hidden from screen readers, who get their own links
+  const open = href
+    ? '<a class="' + className + ' sb-name--link" href="' + escapeTvHtml(href) + '" tabindex="-1" data-full="' + safe + '">'
+    : '<span class="' + className + '" data-full="' + safe + '">';
+  return open
     + '<span class="sb-name-full">' + safe + '</span>'
     + '<span class="sb-name-init">' + (keepFull ? safe : escapeTvHtml(abbreviateCompetitorName(full))) + '</span>'
     + '<span class="sb-name-last">' + (keepFull ? safe : escapeTvHtml(lastNameOnly(full))) + '</span>'
-    + '</span>';
+    + (href ? '</a>' : '</span>');
 }
 
 function courtTitleHtml(courtName, watchUrl) {
@@ -297,7 +301,7 @@ export function renderTvScoreboard({
     return '<div class="sb-tv-row ' + sideClass + '">'
       + '<div class="sb-tv-player">'
       + (showFlags ? '<div class="sb-tv-flag">' + flagHtml + '</div>' : '')
-      + tvNameVariantsHtml(dName, 'sb-name' + teamClass)
+      + tvNameVariantsHtml(dName, 'sb-name' + teamClass, { href: look.nameHref?.(dName) || '' })
       + '<span class="sb-tv-serve' + serveCls + '">' + TV_SERVE_SVG + '</span></div>'
       + '<div class="sb-tv-dones">' + doneHtml + '</div>'
       + liveHtml
