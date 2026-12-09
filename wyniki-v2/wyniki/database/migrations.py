@@ -1,0 +1,161 @@
+"""Numbered schema and data migrations, run in order at start.
+
+Every change to the database after 2026-12 is one entry in MIGRATIONS: a new table, a new
+column, an index, a rebuild or a rewrite of rows. Each entry runs once, in its own transaction,
+and schema_migrations records its number, name, time and what it reported. A database that is
+already up to date runs nothing.
+
+Number 1 is the schema as init_db built it until then: the CREATE TABLE statements with the
+ALTERs that brought older databases up to them. It is safe on any earlier database, so on an
+existing one it only fills the gaps, then it is recorded and not run again.
+
+Adding a migration: append Migration(next number, "short_name", function) at the end. The
+function gets a cursor and returns a short detail (a count, a note) or None. Never renumber or
+edit a migration that has shipped; write a new one. A new column also goes on the ORM model:
+test_schema.py checks that the models and the database agree.
+"""
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+from ..config import logger
+
+
+@dataclass(frozen=True)
+class Migration:
+    number: int
+    name: str
+    apply: Callable[[sqlite3.Cursor], Any]
+
+
+def _baseline(cursor: sqlite3.Cursor) -> None:
+    from .connection import baseline_schema
+
+    baseline_schema(cursor)
+
+
+def _clear_default_schedule_notes(cursor: sqlite3.Cursor) -> Any:
+    from .schedule import clear_default_schedule_notes
+
+    return clear_default_schedule_notes(cursor)
+
+
+def _normalize_genders(cursor: sqlite3.Cursor) -> Any:
+    from .classifications import normalize_stored_genders
+
+    return normalize_stored_genders(cursor)
+
+
+MIGRATIONS: tuple[Migration, ...] = (
+    Migration(1, "baseline_schema", _baseline),
+    Migration(2, "clear_default_schedule_notes", _clear_default_schedule_notes),
+    Migration(3, "normalize_genders", _normalize_genders),
+)
+
+
+def ensure_registry(cursor: sqlite3.Cursor) -> None:
+    """schema_migrations with a number column (rows from before the registry have none)."""
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS schema_migrations (
+            name TEXT PRIMARY KEY,
+            applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            detail TEXT,
+            number INTEGER
+        )
+        """
+    )
+    add_column(cursor, "schema_migrations", "number", "INTEGER")
+
+
+def add_column(cursor: sqlite3.Cursor, table: str, column: str, ddl: str) -> bool:
+    """ALTER TABLE ... ADD COLUMN when the column is missing. True when it was added.
+
+    A column that refers to another table is written with its REFERENCES clause in ddl,
+    for example "INTEGER REFERENCES players(id) ON DELETE SET NULL"; SQLite accepts that on
+    ADD COLUMN as long as the default is NULL.
+    """
+    cursor.execute(f'PRAGMA table_info("{table}")')
+    if column in {row[1] for row in cursor.fetchall()}:
+        return False
+    cursor.execute(f'ALTER TABLE "{table}" ADD COLUMN "{column}" {ddl}')
+    return True
+
+
+def _recorded(cursor: sqlite3.Cursor) -> dict[str, int | None]:
+    cursor.execute("SELECT name, number FROM schema_migrations")
+    return {row[0]: row[1] for row in cursor.fetchall()}
+
+
+def _legacy_flag(cursor: sqlite3.Cursor, name: str) -> bool:
+    """Databases from before schema_migrations kept the same flag in app_settings."""
+    cursor.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'app_settings'")
+    if cursor.fetchone() is None:
+        return False
+    cursor.execute("SELECT 1 FROM app_settings WHERE key = ?", (f"migration:{name}",))
+    return cursor.fetchone() is not None
+
+
+def pending(cursor: sqlite3.Cursor, migrations: tuple[Migration, ...] = MIGRATIONS) -> list[Migration]:
+    recorded = _recorded(cursor)
+    return [m for m in migrations if m.name not in recorded]
+
+
+def migrate(connection: sqlite3.Connection, migrations: tuple[Migration, ...] = MIGRATIONS) -> list[str]:
+    """Run what is pending, in number order, each in its own transaction. Returns the names run.
+
+    A migration that raises is rolled back with everything it changed, nothing after it runs,
+    and the error goes up: the app does not start on a half-migrated database.
+    """
+    check(migrations)
+    if connection.in_transaction:
+        connection.commit()
+    cursor = connection.cursor()
+    ensure_registry(cursor)
+    connection.commit()
+    recorded = _recorded(cursor)
+    ran = []
+    for migration in sorted(migrations, key=lambda m: m.number):
+        if migration.name in recorded:
+            if recorded[migration.name] is None:
+                cursor.execute("UPDATE schema_migrations SET number = ? WHERE name = ?",
+                               (migration.number, migration.name))
+                connection.commit()
+            continue
+        if _legacy_flag(cursor, migration.name):
+            cursor.execute(
+                "INSERT INTO schema_migrations (name, number, detail) VALUES (?, ?, 'adopted from app_settings')",
+                (migration.name, migration.number),
+            )
+            connection.commit()
+            continue
+        cursor.execute("BEGIN")
+        try:
+            detail = migration.apply(cursor)
+            cursor.execute(
+                "INSERT INTO schema_migrations (name, number, applied_at, detail) VALUES (?, ?, ?, ?)",
+                (migration.name, migration.number, datetime.now(UTC).isoformat(),
+                 None if detail is None else str(detail)),
+            )
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            logger.error("database_migration_failed", number=migration.number, action=migration.name)
+            raise
+        logger.info("database_migration", number=migration.number, action=migration.name, detail=detail)
+        ran.append(migration.name)
+    return ran
+
+
+def check(migrations: tuple[Migration, ...] = MIGRATIONS) -> None:
+    """Numbers and names are unique and the numbers run 1, 2, 3 ... without gaps."""
+    numbers = [m.number for m in migrations]
+    names = [m.name for m in migrations]
+    if sorted(numbers) != list(range(1, len(numbers) + 1)):
+        raise ValueError(f"migration numbers must run 1..{len(numbers)} without gaps: {sorted(numbers)}")
+    if len(set(names)) != len(names):
+        raise ValueError(f"migration names repeat: {names}")

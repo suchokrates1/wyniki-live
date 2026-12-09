@@ -31,7 +31,7 @@ RECORDED_LINES = {
     "wyniki/api/office.py": 931,
     "frontend/src/modules/office/autoScheduleView.js": 894,
     "wyniki/services/office_workflow.py": 916,
-    "wyniki/database/connection.py": 850,
+    "wyniki/database/connection.py": 846,
     "frontend/src/overlay.js": 525,
     "wyniki/services/director_commands.py": 702,
     "frontend/umpire.html": 684,
