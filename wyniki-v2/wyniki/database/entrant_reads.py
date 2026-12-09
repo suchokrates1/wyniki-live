@@ -62,10 +62,16 @@ def knockout_slot_for(
     by_names = _by_names(slots, match["player1_name"], match["player2_name"], same)
     if by_ids is not None and by_names is not None and by_ids["id"] == by_names["id"]:
         return by_ids
-    if by_ids is not None or (match["entrant1_id"] and match["entrant2_id"] and by_names is not None):
+    known = bool(match["entrant1_id"] and match["entrant2_id"])
+    if by_ids is None and by_names is not None and known and by_names["entrant1_id"] and by_names["entrant2_id"]:
+        # the slot the names point at holds two other entrants: the ids say it is not this match's
+        mismatch("knockout_slot", match_id=match["id"], tournament_id=tournament_id, by_ids=None, by_names=by_names["id"])
+        return None
+    if by_ids is not None or (known and by_names is not None):
         mismatch("knockout_slot", match_id=match["id"], tournament_id=tournament_id,
                  by_ids=by_ids["id"] if by_ids is not None else None,
                  by_names=by_names["id"] if by_names is not None else None)
+    # names only where the ids cannot tell: the match or the slot has none
     return by_ids if by_ids is not None else by_names
 
 

@@ -1451,9 +1451,11 @@ def advance_knockout(match_id: int, tournament_id: int) -> bool:
             # round shows the pair exactly as the draw has it ("Nowak / Kowal", whichever
             # order the tablet sent).
             side = winning_side(slot, match, winner, same_competitor_label)
-            if side:
-                p1, p2 = slot["player1_name"], slot["player2_name"]
-                winner = p1 if side == 1 else p2
+            if not side:
+                logger.warning("knockout_winner_not_in_slot", match_id=match_id, slot_id=slot["id"])
+                return False
+            p1, p2 = slot["player1_name"], slot["player2_name"]
+            winner = p1 if side == 1 else p2
 
             # Update the slot with winner and score
             cursor.execute("""

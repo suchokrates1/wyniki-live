@@ -88,3 +88,30 @@ def test_ids_pointing_at_no_open_slot_do_not_move_anyone(conn):
     assert advance_knockout(mid, 50) is False
     assert _final(conn)[0] is None
     del adam
+
+
+def test_ids_of_another_pair_keep_the_names_from_picking_a_slot(conn):
+    from wyniki.database.brackets import advance_knockout
+
+    jan, adam = _entrant(conn, "Jan Nowak"), _entrant(conn, "Adam Lis")
+    other = _entrant(conn, "Ola Mak")
+    _semifinal(conn)
+    # names point at the semifinal, ids say the match was Jan against Ola
+    mid = _finish(conn, "Jan Nowak", "Adam Lis", "Jan Nowak", entrant1_id=jan, entrant2_id=other, winner_entrant_id=jan)
+
+    assert advance_knockout(mid, 50) is False
+    assert _final(conn)[0] is None
+    del adam
+
+
+def test_a_winner_on_neither_side_moves_nobody(conn):
+    from wyniki.database.brackets import advance_knockout
+
+    jan, adam = _entrant(conn, "Jan Nowak"), _entrant(conn, "Adam Lis")
+    other = _entrant(conn, "Ola Mak")
+    semi = _semifinal(conn)
+    mid = _finish(conn, "J. Nowak", "A. Lis", "Ola Mak", entrant1_id=jan, entrant2_id=adam, winner_entrant_id=other)
+
+    assert advance_knockout(mid, 50) is False
+    assert conn.execute("SELECT winner_name FROM bracket_knockout WHERE id = ?", (semi,)).fetchone()[0] is None
+    assert _final(conn)[0] is None
