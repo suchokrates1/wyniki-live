@@ -30,6 +30,10 @@ class Migration:
     number: int
     name: str
     apply: Callable[[sqlite3.Cursor], Any]
+    #: Rebuilding a table needs foreign keys off: with them on, dropping the old copy would
+    #: cascade deletes into every table that points at it. The registry switches them off
+    #: around the transaction; the migration checks the keys itself before it returns.
+    foreign_keys_off: bool = False
 
 
 def _baseline(cursor: sqlite3.Cursor) -> None:
@@ -50,10 +54,23 @@ def _normalize_genders(cursor: sqlite3.Cursor) -> Any:
     return normalize_stored_genders(cursor)
 
 
+def _align(step: str) -> Callable[[sqlite3.Cursor], Any]:
+    def run(cursor: sqlite3.Cursor) -> Any:
+        from . import migrations_align
+
+        return getattr(migrations_align, step)(cursor)
+
+    return run
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline_schema", _baseline),
     Migration(2, "clear_default_schedule_notes", _clear_default_schedule_notes),
     Migration(3, "normalize_genders", _normalize_genders),
+    Migration(4, "drop_v1_tables", _align("drop_v1_tables")),
+    Migration(5, "create_tournament_titles", _align("create_tournament_titles")),
+    Migration(6, "delete_rows_of_deleted_tournaments", _align("delete_rows_of_deleted_tournaments")),
+    Migration(7, "rebuild_tables_to_baseline", _align("rebuild_tables_to_baseline"), foreign_keys_off=True),
 )
 
 
@@ -133,6 +150,8 @@ def migrate(connection: sqlite3.Connection, migrations: tuple[Migration, ...] = 
             )
             connection.commit()
             continue
+        if migration.foreign_keys_off:
+            cursor.execute("PRAGMA foreign_keys = OFF")
         cursor.execute("BEGIN")
         try:
             detail = migration.apply(cursor)
@@ -146,6 +165,9 @@ def migrate(connection: sqlite3.Connection, migrations: tuple[Migration, ...] = 
             connection.rollback()
             logger.error("database_migration_failed", number=migration.number, action=migration.name)
             raise
+        finally:
+            if migration.foreign_keys_off:
+                cursor.execute("PRAGMA foreign_keys = ON")
         logger.info("database_migration", number=migration.number, action=migration.name, detail=detail)
         ran.append(migration.name)
     return ran
