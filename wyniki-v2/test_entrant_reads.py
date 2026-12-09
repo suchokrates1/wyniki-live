@@ -148,3 +148,16 @@ def test_a_played_final_blocks_the_correction_whatever_the_spelling(conn):
 
     assert knockout_correction_blocker(50, "J. Nowak", "A. Lis", "B2 — Półfinał", "J. Nowak", mid) == "B2 — Finał"
     assert knockout_correction_blocker(50, "J. Nowak", "A. Lis", "B2 — Półfinał", "A. Lis", mid) is None, "same winner"
+
+
+def test_a_correction_decided_by_sets_alone_still_swaps_the_finalist(conn):
+    from wyniki.database.brackets import correct_knockout_result
+
+    jan, _, semi, mid = _decided_semifinal(conn)
+    # the office saves the sets and no winner name: the trigger clears the winner's id
+    conn.execute("UPDATE matches SET winner_name = NULL, player1_sets = 2, player2_sets = 0 WHERE id = ?", (mid,))
+    assert conn.execute("SELECT winner_entrant_id FROM matches WHERE id = ?", (mid,)).fetchone()[0] is None
+
+    assert correct_knockout_result(mid, 50, "A. Lis") is True
+    assert conn.execute("SELECT winner_name FROM bracket_knockout WHERE id = ?", (semi,)).fetchone()[0] == "Jan Nowak"
+    assert _final(conn) == ("Jan Nowak", jan)
