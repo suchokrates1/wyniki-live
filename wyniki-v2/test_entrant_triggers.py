@@ -106,3 +106,13 @@ def test_an_explicit_id_is_kept(conn):
                        "VALUES ('c1', 50, 'Jan Nowak', 'Adam Lis', ?)", (adam,)).lastrowid
     assert _sides(conn, "matches", mid) == (adam, adam), "a writer that knows the id wins over the name"
     del jan
+
+
+def test_an_id_set_with_the_new_name_is_kept(conn):
+    jan, _ = _player(conn, "Jan Nowak")
+    adam, _ = _player(conn, "Adam Lis")
+    mid = conn.execute("INSERT INTO matches (court_id, tournament_id, player1_name, player2_name) "
+                       "VALUES ('c1', 50, 'Jan Nowak', 'x')").lastrowid
+    conn.execute("UPDATE matches SET player1_name = 'A. Lis', entrant1_id = ? WHERE id = ?", (adam, mid))
+    assert _sides(conn, "matches", mid)[0] == adam, "the writer's id wins over the name"
+    del jan

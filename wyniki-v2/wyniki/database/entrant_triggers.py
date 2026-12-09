@@ -64,10 +64,12 @@ def _statements() -> list[tuple[str, str]]:
             WHERE id = NEW.id;
         END"""))
         for name, col in columns:
-            # a changed name means another competitor: the id follows it (or empties)
+            # a changed name means another competitor: the id follows it (or empties),
+            # unless the same UPDATE set the id itself
             out.append((f"{table}_{name}", f"""
         AFTER UPDATE OF {name}, tournament_id ON {table}
-        WHEN NEW.{name} IS NOT OLD.{name} OR NEW.tournament_id IS NOT OLD.tournament_id BEGIN
+        WHEN (NEW.{name} IS NOT OLD.{name} OR NEW.tournament_id IS NOT OLD.tournament_id)
+            AND NEW.{col} IS OLD.{col} BEGIN
             UPDATE {table} SET {col} = {_resolve('NEW.tournament_id', f'NEW.{name}')} WHERE id = NEW.id;
         END"""))
             backfill.append(
