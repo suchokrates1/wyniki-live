@@ -17,6 +17,7 @@ from wyniki.database import (
     fetch_players,
     build_public_schedule_payload,
     get_public_tournament_quick_info,
+    fetch_player_directory,
 )
 from wyniki.utils import json_no_cache as _json_no_cache
 
@@ -219,6 +220,27 @@ def public_tournament_schedule(tid: int):
     if error:
         return error
     return _json_no_cache(build_public_schedule_payload(tournament["id"]))
+
+
+@bracket_public_bp.route('/players')
+def public_player_directory():
+    """Name -> player_id, global_player_id and country for the active tournament, to link names to profiles."""
+    tid = get_active_tournament_id(public_only=True)
+    if not tid:
+        return jsonify({"error": "No active tournament"}), 404
+    return jsonify({"players": fetch_player_directory(tid)})
+
+
+@bracket_public_bp.route('/<int:tid>/players')
+def public_tournament_player_directory(tid: int):
+    """Name -> player_id, global_player_id and country for a specific tournament."""
+    tournament, error = _public_tournament_or_404(tid)
+    if error:
+        return error
+    tournament, error = _resolve_requested_stage(tournament)
+    if error:
+        return error
+    return jsonify({"players": fetch_player_directory(tournament["id"])})
 
 
 # ==================== ADMIN ====================

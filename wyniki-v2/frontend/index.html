@@ -273,6 +273,7 @@
                     <section class="court-tv" :id="'kort-'+courtId" :aria-labelledby="'heading-'+courtId">
                         <h2 class="sr-only" :id="'heading-'+courtId" x-text="getHeadingAria(courtId)"></h2>
                         <a class="sr-only" x-show="courtWatchUrl(courtId)" :href="courtWatchUrl(courtId)" target="_blank" rel="noopener noreferrer" x-text="t('watchCourt', { court: getCourtDisplayLabel(courtId) })"></a>
+                        <span class="cross-links"><template x-for="(person, pi) in liveProfileLinks(courtId)" :key="pi"><a class="sr-only sr-only--focusable" :href="person.href" x-text="profileLinkLabel(person.name)"></a></template></span>
                         <div aria-hidden="true" x-html="renderLiveTvScoreboard(courtId, serveAnimTick, lang)"></div>
                         <template x-if="courtNext(courtId)">
                             <p class="court-next" :class="{ 'court-next--last': courtNext(courtId).last }">
@@ -280,7 +281,7 @@
                                 <span class="court-next__row" aria-hidden="true">
                                     <span class="court-next__label" x-text="tr().courtNext?.label"></span>
                                     <span class="court-next__time" x-show="!courtNext(courtId).last && courtNext(courtId).scheduled_time"><span :class="{ 'court-next__planned--shifted': scheduleHasShift(courtNext(courtId)) }" x-text="courtNext(courtId).scheduled_time"></span><template x-if="scheduleHasShift(courtNext(courtId))"><span class="court-next__estimate" :data-shift="scheduleShiftKind(courtNext(courtId))" x-text="' ' + courtNext(courtId).estimated_time + ' (' + scheduleShiftLabel(courtNext(courtId)) + ')'"></span></template></span>
-                                    <span class="court-next__names" x-text="courtNext(courtId).last ? tr().courtNext?.last : courtNextNames(courtNext(courtId))"></span>
+                                    <span class="court-next__names"><template x-if="courtNext(courtId).last"><span x-text="tr().courtNext?.last"></span></template><template x-for="(side, si) in courtNextPeople(courtNext(courtId))" :key="si"><span><template x-if="si > 0"><span> – </span></template><template x-for="(person, pi) in side" :key="pi"><span><template x-if="pi > 0"><span> / </span></template><template x-if="person.href"><a class="name-link" :href="person.href" tabindex="-1" :title="person.name" x-text="person.short"></a></template><template x-if="!person.href"><span x-text="person.short"></span></template></span></template></span></template></span>
                                     <span class="court-next__meta" x-show="!courtNext(courtId).last" x-text="scheduleCategoryLabel(courtNext(courtId))"></span>
                                 </span>
                             </p>
@@ -444,7 +445,7 @@
                                             <div class="schedule-cards" role="list">
                                                 <template x-for="match in group.matches" :key="forKey('card', match.id)">
                                                     <article class="schedule-card" role="listitem">
-                                                        <span class="sr-only" x-text="scheduleMatchAria(match)"></span>
+                                                        <span class="sr-only" x-text="scheduleMatchAria(match)"></span><span class="cross-links"><template x-for="(link, li) in scheduleAccessLinks(match, 'live')" :key="li"><a class="sr-only sr-only--focusable" :href="link.href" x-text="link.label"></a></template></span>
                                                         <div class="schedule-card__topline" aria-hidden="true">
                                                             <div class="schedule-card__time">
                                                                 <template x-if="match.scheduled_time">
@@ -454,13 +455,13 @@
                                                                     <span x-text="scheduleText().timeTbd"></span>
                                                                 </template>
                                                             </div>
-                                                            <span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span>
+                                                            <template x-if="scheduleLink(match, 'live')"><a class="schedule-status schedule-status--link" :data-status="match.status" :data-link="scheduleLink(match, 'live').kind" :href="scheduleLink(match, 'live').href" tabindex="-1" :title="scheduleLinkSpoken(scheduleLink(match, 'live'), match)"><span x-text="scheduleStatusDisplay(match)"></span><span class="schedule-status__go" x-text="scheduleLink(match, 'live').kind === 'live' ? '· ' + scheduleLinkText(scheduleLink(match, 'live')) + ' ›' : '›'"></span></a></template><template x-if="!scheduleLink(match, 'live')"><span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span></template>
                                                         </div>
 
                                                         <div class="schedule-card__match" aria-hidden="true">
-                                                            <span class="schedule-card__player" :class="{ 'is-winner': scheduleIsWinner(match, match.player1_name) }" x-text="resolveBracketName(match.player1_name) || match.player1_name"></span>
+                                                            <span class="schedule-card__player" :class="{ 'is-winner': scheduleIsWinner(match, match.player1_name) }"><template x-for="(person, pi) in schedulePeople(match.player1_name, match.player2_name, 'live')" :key="pi"><span><template x-if="pi > 0"><span> / </span></template><template x-if="person.href"><a class="name-link" :href="person.href" tabindex="-1" x-text="person.name"></a></template><template x-if="!person.href"><span x-text="person.name"></span></template></span></template></span>
                                                             <span class="schedule-card__versus">vs</span>
-                                                            <span class="schedule-card__player" :class="{ 'is-winner': scheduleIsWinner(match, match.player2_name) }" x-text="resolveBracketName(match.player2_name) || match.player2_name"></span>
+                                                            <span class="schedule-card__player" :class="{ 'is-winner': scheduleIsWinner(match, match.player2_name) }"><template x-for="(person, pi) in schedulePeople(match.player2_name, match.player1_name, 'live')" :key="pi"><span><template x-if="pi > 0"><span> / </span></template><template x-if="person.href"><a class="name-link" :href="person.href" tabindex="-1" x-text="person.name"></a></template><template x-if="!person.href"><span x-text="person.name"></span></template></span></template></span>
                                                         </div>
 
                                                         <div class="schedule-card__meta" aria-hidden="true">
@@ -508,14 +509,14 @@
                                                                 <td x-text="translatePhase(match.phase || '')"></td>
                                                                 <td>
                                                                     <!-- one sentence for a screen reader: WebKit trims the spaces around a hidden word -->
-                                                                    <span class="sr-only" x-text="scheduleMatchupLabel(match)"></span>
+                                                                    <span class="sr-only" x-text="scheduleMatchupLabel(match)"></span><span class="cross-links"><template x-for="(link, li) in scheduleAccessLinks(match, 'live')" :key="li"><a class="sr-only sr-only--focusable" :href="link.href" x-text="link.label"></a></template></span>
                                                                     <span aria-hidden="true">
-                                                                        <span class="schedule-player" :class="{ 'is-winner': scheduleIsWinner(match, match.player1_name) }" x-text="resolveBracketName(match.player1_name) || match.player1_name"></span>
+                                                                        <span class="schedule-player" :class="{ 'is-winner': scheduleIsWinner(match, match.player1_name) }"><template x-for="(person, pi) in schedulePeople(match.player1_name, match.player2_name, 'live')" :key="pi"><span><template x-if="pi > 0"><span> / </span></template><template x-if="person.href"><a class="name-link" :href="person.href" tabindex="-1" x-text="person.name"></a></template><template x-if="!person.href"><span x-text="person.name"></span></template></span></template></span>
                                                                         <span> vs </span>
-                                                                        <span class="schedule-player" :class="{ 'is-winner': scheduleIsWinner(match, match.player2_name) }" x-text="resolveBracketName(match.player2_name) || match.player2_name"></span>
+                                                                        <span class="schedule-player" :class="{ 'is-winner': scheduleIsWinner(match, match.player2_name) }"><template x-for="(person, pi) in schedulePeople(match.player2_name, match.player1_name, 'live')" :key="pi"><span><template x-if="pi > 0"><span> / </span></template><template x-if="person.href"><a class="name-link" :href="person.href" tabindex="-1" x-text="person.name"></a></template><template x-if="!person.href"><span x-text="person.name"></span></template></span></template></span>
                                                                     </span>
                                                                 </td>
-                                                                <td><span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span></td>
+                                                                <td><template x-if="scheduleLink(match, 'live')"><a class="schedule-status schedule-status--link" :data-status="match.status" :data-link="scheduleLink(match, 'live').kind" :href="scheduleLink(match, 'live').href" tabindex="-1" :title="scheduleLinkSpoken(scheduleLink(match, 'live'), match)"><span x-text="scheduleStatusDisplay(match)"></span><span class="schedule-status__go" x-text="scheduleLink(match, 'live').kind === 'live' ? '· ' + scheduleLinkText(scheduleLink(match, 'live')) + ' ›' : '›'"></span></a></template><template x-if="!scheduleLink(match, 'live')"><span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span></template></td>
                                                                 <td x-text="match.notes_public || ''"></td>
                                                             </tr>
                                                         </template>
@@ -574,7 +575,7 @@
                                                     <div class="schedule-cards" role="list">
                                                         <template x-for="match in group.matches" :key="forKey('card-past', match.id)">
                                                             <article class="schedule-card" role="listitem">
-                                                                <span class="sr-only" x-text="scheduleMatchAria(match)"></span>
+                                                                <span class="sr-only" x-text="scheduleMatchAria(match)"></span><span class="cross-links"><template x-for="(link, li) in scheduleAccessLinks(match, 'live')" :key="li"><a class="sr-only sr-only--focusable" :href="link.href" x-text="link.label"></a></template></span>
                                                                 <div class="schedule-card__topline" aria-hidden="true">
                                                                     <div class="schedule-card__time">
                                                                         <template x-if="match.scheduled_time">
@@ -584,13 +585,13 @@
                                                                             <span x-text="scheduleText().timeTbd"></span>
                                                                         </template>
                                                                     </div>
-                                                                    <span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span>
+                                                                    <template x-if="scheduleLink(match, 'live')"><a class="schedule-status schedule-status--link" :data-status="match.status" :data-link="scheduleLink(match, 'live').kind" :href="scheduleLink(match, 'live').href" tabindex="-1" :title="scheduleLinkSpoken(scheduleLink(match, 'live'), match)"><span x-text="scheduleStatusDisplay(match)"></span><span class="schedule-status__go" x-text="scheduleLink(match, 'live').kind === 'live' ? '· ' + scheduleLinkText(scheduleLink(match, 'live')) + ' ›' : '›'"></span></a></template><template x-if="!scheduleLink(match, 'live')"><span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span></template>
                                                                 </div>
 
                                                                 <div class="schedule-card__match" aria-hidden="true">
-                                                                    <span class="schedule-card__player" :class="{ 'is-winner': scheduleIsWinner(match, match.player1_name) }" x-text="resolveBracketName(match.player1_name) || match.player1_name"></span>
+                                                                    <span class="schedule-card__player" :class="{ 'is-winner': scheduleIsWinner(match, match.player1_name) }"><template x-for="(person, pi) in schedulePeople(match.player1_name, match.player2_name, 'live')" :key="pi"><span><template x-if="pi > 0"><span> / </span></template><template x-if="person.href"><a class="name-link" :href="person.href" tabindex="-1" x-text="person.name"></a></template><template x-if="!person.href"><span x-text="person.name"></span></template></span></template></span>
                                                                     <span class="schedule-card__versus">vs</span>
-                                                                    <span class="schedule-card__player" :class="{ 'is-winner': scheduleIsWinner(match, match.player2_name) }" x-text="resolveBracketName(match.player2_name) || match.player2_name"></span>
+                                                                    <span class="schedule-card__player" :class="{ 'is-winner': scheduleIsWinner(match, match.player2_name) }"><template x-for="(person, pi) in schedulePeople(match.player2_name, match.player1_name, 'live')" :key="pi"><span><template x-if="pi > 0"><span> / </span></template><template x-if="person.href"><a class="name-link" :href="person.href" tabindex="-1" x-text="person.name"></a></template><template x-if="!person.href"><span x-text="person.name"></span></template></span></template></span>
                                                                 </div>
 
                                                                 <div class="schedule-card__meta" aria-hidden="true">
@@ -638,14 +639,14 @@
                                                                         <td x-text="translatePhase(match.phase || '')"></td>
                                                                         <td>
                                                                             <!-- one sentence for a screen reader: WebKit trims the spaces around a hidden word -->
-                                                                            <span class="sr-only" x-text="scheduleMatchupLabel(match)"></span>
+                                                                            <span class="sr-only" x-text="scheduleMatchupLabel(match)"></span><span class="cross-links"><template x-for="(link, li) in scheduleAccessLinks(match, 'live')" :key="li"><a class="sr-only sr-only--focusable" :href="link.href" x-text="link.label"></a></template></span>
                                                                             <span aria-hidden="true">
-                                                                                <span class="schedule-player" :class="{ 'is-winner': scheduleIsWinner(match, match.player1_name) }" x-text="resolveBracketName(match.player1_name) || match.player1_name"></span>
+                                                                                <span class="schedule-player" :class="{ 'is-winner': scheduleIsWinner(match, match.player1_name) }"><template x-for="(person, pi) in schedulePeople(match.player1_name, match.player2_name, 'live')" :key="pi"><span><template x-if="pi > 0"><span> / </span></template><template x-if="person.href"><a class="name-link" :href="person.href" tabindex="-1" x-text="person.name"></a></template><template x-if="!person.href"><span x-text="person.name"></span></template></span></template></span>
                                                                                 <span> vs </span>
-                                                                                <span class="schedule-player" :class="{ 'is-winner': scheduleIsWinner(match, match.player2_name) }" x-text="resolveBracketName(match.player2_name) || match.player2_name"></span>
+                                                                                <span class="schedule-player" :class="{ 'is-winner': scheduleIsWinner(match, match.player2_name) }"><template x-for="(person, pi) in schedulePeople(match.player2_name, match.player1_name, 'live')" :key="pi"><span><template x-if="pi > 0"><span> / </span></template><template x-if="person.href"><a class="name-link" :href="person.href" tabindex="-1" x-text="person.name"></a></template><template x-if="!person.href"><span x-text="person.name"></span></template></span></template></span>
                                                                             </span>
                                                                         </td>
-                                                                        <td><span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span></td>
+                                                                        <td><template x-if="scheduleLink(match, 'live')"><a class="schedule-status schedule-status--link" :data-status="match.status" :data-link="scheduleLink(match, 'live').kind" :href="scheduleLink(match, 'live').href" tabindex="-1" :title="scheduleLinkSpoken(scheduleLink(match, 'live'), match)"><span x-text="scheduleStatusDisplay(match)"></span><span class="schedule-status__go" x-text="scheduleLink(match, 'live').kind === 'live' ? '· ' + scheduleLinkText(scheduleLink(match, 'live')) + ' ›' : '›'"></span></a></template><template x-if="!scheduleLink(match, 'live')"><span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span></template></td>
                                                                         <td x-text="match.notes_public || ''"></td>
                                                                     </tr>
                                                                 </template>
@@ -820,18 +821,18 @@
                                         <div class="schedule-cards" role="list">
                                             <template x-for="match in category.matches" :key="forKey('tcard', match.id)">
                                                 <article class="schedule-card" role="listitem">
-                                                    <span class="sr-only" x-text="scheduleMatchAria(match)"></span>
+                                                    <span class="sr-only" x-text="scheduleMatchAria(match)"></span><span class="cross-links"><template x-for="(link, li) in scheduleAccessLinks(match, 'tournament')" :key="li"><a class="sr-only sr-only--focusable" :href="link.href" x-text="link.label"></a></template></span>
                                                     <div class="schedule-card__topline" aria-hidden="true">
                                                         <div class="schedule-card__time">
                                                             <template x-if="match.scheduled_time"><span class="schedule-time" :class="{ 'is-shifted': scheduleHasShift(match) }"><span class="sr-only" x-text="scheduleTimeSpeech(match)"></span><span aria-hidden="true"><time class="schedule-time__planned" :datetime="match.day_date + 'T' + match.scheduled_time" x-text="match.scheduled_time"></time><template x-if="scheduleHasShift(match)"><span class="schedule-time__estimate" :data-shift="scheduleShiftKind(match)"><time :datetime="match.day_date + 'T' + match.estimated_time" x-text="match.estimated_time"></time> <span class="schedule-time__delta" x-text="'(' + scheduleShiftLabel(match) + ')'"></span></span></template></span></span></template>
                                                             <template x-if="!match.scheduled_time"><span x-text="scheduleText().timeTbd"></span></template>
                                                         </div>
-                                                        <span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span>
+                                                        <template x-if="scheduleLink(match, 'tournament')"><a class="schedule-status schedule-status--link" :data-status="match.status" :data-link="scheduleLink(match, 'tournament').kind" :href="scheduleLink(match, 'tournament').href" tabindex="-1" :title="scheduleLinkSpoken(scheduleLink(match, 'tournament'), match)"><span x-text="scheduleStatusDisplay(match)"></span><span class="schedule-status__go" x-text="scheduleLink(match, 'tournament').kind === 'live' ? '· ' + scheduleLinkText(scheduleLink(match, 'tournament')) + ' ›' : '›'"></span></a></template><template x-if="!scheduleLink(match, 'tournament')"><span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span></template>
                                                     </div>
                                                     <div class="schedule-card__match" aria-hidden="true">
-                                                        <span class="schedule-card__player" :class="{ 'is-winner': scheduleIsWinner(match, match.player1_name) }" x-text="resolveBracketName(match.player1_name) || match.player1_name"></span>
+                                                        <span class="schedule-card__player" :class="{ 'is-winner': scheduleIsWinner(match, match.player1_name) }"><template x-for="(person, pi) in schedulePeople(match.player1_name, match.player2_name, 'tournament')" :key="pi"><span><template x-if="pi > 0"><span> / </span></template><template x-if="person.href"><a class="name-link" :href="person.href" tabindex="-1" x-text="person.name"></a></template><template x-if="!person.href"><span x-text="person.name"></span></template></span></template></span>
                                                         <span class="schedule-card__versus">vs</span>
-                                                        <span class="schedule-card__player" :class="{ 'is-winner': scheduleIsWinner(match, match.player2_name) }" x-text="resolveBracketName(match.player2_name) || match.player2_name"></span>
+                                                        <span class="schedule-card__player" :class="{ 'is-winner': scheduleIsWinner(match, match.player2_name) }"><template x-for="(person, pi) in schedulePeople(match.player2_name, match.player1_name, 'tournament')" :key="pi"><span><template x-if="pi > 0"><span> / </span></template><template x-if="person.href"><a class="name-link" :href="person.href" tabindex="-1" x-text="person.name"></a></template><template x-if="!person.href"><span x-text="person.name"></span></template></span></template></span>
                                                     </div>
                                                     <div class="schedule-card__meta" aria-hidden="true">
                                                         <span class="schedule-card__badge" x-text="scheduleCourtLabel(match)"></span>
@@ -864,14 +865,14 @@
                                                             <td x-text="translatePhase(match.phase || '')"></td>
                                                             <td>
                                                                 <!-- one sentence for a screen reader: WebKit trims the spaces around a hidden word -->
-                                                                <span class="sr-only" x-text="scheduleMatchupLabel(match)"></span>
+                                                                <span class="sr-only" x-text="scheduleMatchupLabel(match)"></span><span class="cross-links"><template x-for="(link, li) in scheduleAccessLinks(match, 'tournament')" :key="li"><a class="sr-only sr-only--focusable" :href="link.href" x-text="link.label"></a></template></span>
                                                                 <span aria-hidden="true">
-                                                                    <span class="schedule-player" :class="{ 'is-winner': scheduleIsWinner(match, match.player1_name) }" x-text="resolveBracketName(match.player1_name) || match.player1_name"></span>
+                                                                    <span class="schedule-player" :class="{ 'is-winner': scheduleIsWinner(match, match.player1_name) }"><template x-for="(person, pi) in schedulePeople(match.player1_name, match.player2_name, 'tournament')" :key="pi"><span><template x-if="pi > 0"><span> / </span></template><template x-if="person.href"><a class="name-link" :href="person.href" tabindex="-1" x-text="person.name"></a></template><template x-if="!person.href"><span x-text="person.name"></span></template></span></template></span>
                                                                     <span> vs </span>
-                                                                    <span class="schedule-player" :class="{ 'is-winner': scheduleIsWinner(match, match.player2_name) }" x-text="resolveBracketName(match.player2_name) || match.player2_name"></span>
+                                                                    <span class="schedule-player" :class="{ 'is-winner': scheduleIsWinner(match, match.player2_name) }"><template x-for="(person, pi) in schedulePeople(match.player2_name, match.player1_name, 'tournament')" :key="pi"><span><template x-if="pi > 0"><span> / </span></template><template x-if="person.href"><a class="name-link" :href="person.href" tabindex="-1" x-text="person.name"></a></template><template x-if="!person.href"><span x-text="person.name"></span></template></span></template></span>
                                                                 </span>
                                                             </td>
-                                                            <td><span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span></td>
+                                                            <td><template x-if="scheduleLink(match, 'tournament')"><a class="schedule-status schedule-status--link" :data-status="match.status" :data-link="scheduleLink(match, 'tournament').kind" :href="scheduleLink(match, 'tournament').href" tabindex="-1" :title="scheduleLinkSpoken(scheduleLink(match, 'tournament'), match)"><span x-text="scheduleStatusDisplay(match)"></span><span class="schedule-status__go" x-text="scheduleLink(match, 'tournament').kind === 'live' ? '· ' + scheduleLinkText(scheduleLink(match, 'tournament')) + ' ›' : '›'"></span></a></template><template x-if="!scheduleLink(match, 'tournament')"><span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span></template></td>
                                                             <td x-text="match.notes_public || ''"></td>
                                                         </tr>
                                                     </template>

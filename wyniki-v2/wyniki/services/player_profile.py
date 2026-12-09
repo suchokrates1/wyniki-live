@@ -69,6 +69,8 @@ def _match_rows(results: list, subject: ProfileSubject, live_phases: dict[int, s
             'category': result.category or '',
             'date': result.ended_ts or '',
             'duration': result.duration_seconds or 0,
+            # the page links the match to its result and statistics in the tournament's history
+            'match_id': getattr(result, 'match_id', None) or None,
         })
     return rows
 

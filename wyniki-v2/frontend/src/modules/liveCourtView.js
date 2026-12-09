@@ -352,6 +352,7 @@ export function createLiveCourtView() {
           anim_set: true,
           watch: true,
           labels: this.scoreboardLabels(),
+          nameHref: (name) => this.liveNameHref?.(name) || '',
         },
         onAnimTick: () => { this.serveAnimTick += 1; },
       });

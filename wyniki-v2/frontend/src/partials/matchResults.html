@@ -37,7 +37,7 @@
       <h3 class="rsv-day-title"><span x-text="historyDateLabel(day.key)"></span> <span class="rsv-count" x-text="'· ' + day.matches.length"></span></h3>
       <ul class="rsv-grid">
         <template x-for="entry in day.matches" :key="entry.key">
-          <li class="rsv-item" x-data="{ match: entry.match }">
+          <li class="rsv-item" x-data="{ match: entry.match }" :data-match-id="match.match_id || null">
             <p class="sr-only" x-text="getHistoryAriaLabel(match)"></p>
             <div class="rsv-phase" :class="resultsPhaseTone(match.phase)" aria-hidden="true">
               <span x-text="profilePhaseLabel(match.phase) || translatePhase(match.phase || '')"></span>
