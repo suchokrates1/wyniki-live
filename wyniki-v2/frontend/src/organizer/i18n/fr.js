@@ -35,6 +35,8 @@ export default {
   fieldCity: "Ville",
   fieldCountry: "Pays (code, p. ex. DE)",
   fieldLanguage: "Langue du tournoi (lecteur et overlay)",
+  fieldTimezone: "Fuseau horaire",
+  timezoneHint: "L’heure du lieu du tournoi : horaires du programme, « aujourd’hui » et rappels la suivent.",
   fieldTableOrder: "Ordre du classement de poule",
   tableOrderHint: "À nombre de victoires égal. À fixer avant le premier match.",
   tableOrderWinsSetsGames: "Victoires, différence de sets, différence de jeux",

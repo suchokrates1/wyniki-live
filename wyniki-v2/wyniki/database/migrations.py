@@ -54,6 +54,11 @@ def _normalize_genders(cursor: sqlite3.Cursor) -> Any:
     return normalize_stored_genders(cursor)
 
 
+def _add_tournament_timezone(cursor: sqlite3.Cursor) -> Any:
+    # The venue's zone: schedule times, stream days and "today" are its wall clock.
+    return "added" if add_column(cursor, "tournaments", "timezone", "TEXT NOT NULL DEFAULT 'Europe/Warsaw'") else "present"
+
+
 def _align(step: str) -> Callable[[sqlite3.Cursor], Any]:
     def run(cursor: sqlite3.Cursor) -> Any:
         from . import migrations_align
@@ -71,6 +76,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(5, "create_tournament_titles", _align("create_tournament_titles")),
     Migration(6, "delete_rows_of_deleted_tournaments", _align("delete_rows_of_deleted_tournaments")),
     Migration(7, "rebuild_tables_to_baseline", _align("rebuild_tables_to_baseline"), foreign_keys_off=True),
+    Migration(8, "add_tournament_timezone", _add_tournament_timezone),
 )
 
 

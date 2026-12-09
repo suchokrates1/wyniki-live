@@ -8,6 +8,13 @@ on:
 jobs:
   pytest:
     runs-on: ubuntu-latest
+    # The server runs in Europe/Warsaw, but nothing about a tournament may depend on that:
+    # each one keeps its own zone. The suite runs under three clocks to keep it that way.
+    strategy:
+      fail-fast: false
+      matrix:
+        tz: [Europe/Warsaw, UTC, Australia/Perth]
+    name: pytest (${{ matrix.tz }})
     defaults:
       run:
         working-directory: wyniki-v2
@@ -26,12 +33,14 @@ jobs:
           pip install -r requirements-dev.txt
 
       - name: Lint
+        if: matrix.tz == 'Europe/Warsaw'
         run: ruff check .
 
       - name: Types
+        if: matrix.tz == 'Europe/Warsaw'
         run: mypy
 
       - name: Tests
         env:
-          TZ: Europe/Warsaw
+          TZ: ${{ matrix.tz }}
         run: pytest -q

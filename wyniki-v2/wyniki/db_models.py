@@ -85,6 +85,7 @@ class Tournament(db.Model):
     office_password_hash = db.Column(db.String(255), nullable=True, default='')
     language = db.Column(db.String(2), nullable=False, default='pl')
     table_order = db.Column(db.String(30), nullable=False, default='wins_sets_games', server_default='wins_sets_games')
+    timezone = db.Column(db.String(64), nullable=False, default='Europe/Warsaw', server_default='Europe/Warsaw')
     created_at = db.Column(db.String(50), default=utc_now_iso)
     
     # Relationships

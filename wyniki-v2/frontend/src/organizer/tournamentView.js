@@ -4,6 +4,7 @@
  * Messages are text keys; the app translates them with t().
  */
 import { call, CallError } from './api.js';
+import { zoneOptions } from '../shared/timezones.js';
 
 export const CATEGORY_PRESETS = ['B1K', 'B1M', 'B2K', 'B2M', 'B3K', 'B3M', 'B4K', 'B4M'];
 export const TITLE_SCOPE_KEYS = [
@@ -24,7 +25,7 @@ const LOG_KEYS = {
 export function settingsForm(t = {}) {
   return {
     name: t.name || '', start_date: t.start_date || '', end_date: t.end_date || '',
-    city: t.city || '', country: t.country || '', language: t.language || 'pl', table_order: t.table_order || 'wins_sets_games', report_email: t.report_email || '',
+    city: t.city || '', country: t.country || '', language: t.language || 'pl', timezone: t.timezone || 'Europe/Warsaw', table_order: t.table_order || 'wins_sets_games', report_email: t.report_email || '',
     court_count: Number(t.court_count || 0), is_public: !!t.is_public, is_simulation: !!t.is_simulation,
     title_scope: t.title_scope || 'open', title_override: t.title_override || '', office_password: '',
   };
@@ -53,6 +54,7 @@ export function createTournamentView() {
     tPins: {},
 
     titleScopes() { return TITLE_SCOPE_KEYS; },
+    zones(current = '') { return zoneOptions(current); },
     categoryPresets() { return CATEGORY_PRESETS; },
     logLine(entry) {
       const key = logKey(entry);

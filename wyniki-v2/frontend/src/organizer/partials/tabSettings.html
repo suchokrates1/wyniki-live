@@ -19,6 +19,13 @@
           <option value="lt">Lietuvių</option>
         </select>
       </div>
+      <div class="adm-field">
+        <label class="adm-field__label" for="org-set-timezone" x-text="ot('fieldTimezone')"></label>
+        <select class="adm-input" id="org-set-timezone" x-model="tForm.timezone" aria-describedby="org-set-timezone-hint">
+          <template x-for="zone in zones(tForm.timezone)" :key="zone.value"><option :value="zone.value" x-text="zone.label" :selected="zone.value === tForm.timezone"></option></template>
+        </select>
+        <span class="adm-field__hint" id="org-set-timezone-hint" x-text="ot('timezoneHint')"></span>
+      </div>
       <div class="adm-field adm-field--wide">
         <label class="adm-field__label" for="org-set-table-order" x-text="ot('fieldTableOrder')"></label>
         <select class="adm-input" id="org-set-table-order" x-model="tForm.table_order" aria-describedby="org-set-table-order-hint">

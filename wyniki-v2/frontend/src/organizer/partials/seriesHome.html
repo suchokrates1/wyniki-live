@@ -56,6 +56,13 @@
               <option value="lt">Lietuvių</option>
             </select>
           </div>
+          <div class="adm-field">
+            <label class="adm-field__label" for="org-new-timezone" x-text="ot('fieldTimezone')"></label>
+            <select class="adm-input" id="org-new-timezone" x-model="draft.timezone" aria-describedby="org-new-timezone-hint">
+              <template x-for="zone in zones(draft.timezone)" :key="zone.value"><option :value="zone.value" x-text="zone.label" :selected="zone.value === draft.timezone"></option></template>
+            </select>
+            <span class="adm-field__hint" id="org-new-timezone-hint" x-text="ot('timezoneHint')"></span>
+          </div>
           <div class="adm-field"><label class="adm-field__label" for="org-new-courts" x-text="ot('fieldCourts')"></label><input class="adm-input" type="number" min="0" :max="current().max_courts || 30" id="org-new-courts" x-model.number="draft.court_count"></div>
           <div class="adm-field">
             <label class="adm-field__label" for="org-new-tier" x-text="ot('fieldTier')"></label>

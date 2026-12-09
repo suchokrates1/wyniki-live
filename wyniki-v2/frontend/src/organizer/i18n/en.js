@@ -35,6 +35,8 @@ export default {
   fieldCity: "City",
   fieldCountry: "Country (code, e.g. DE)",
   fieldLanguage: "Tournament language (lector and overlay)",
+  fieldTimezone: "Time zone",
+  timezoneHint: "The clock at the venue: schedule times, “today” and reminders follow it.",
   fieldTableOrder: "Group table order",
   tableOrderHint: "When players have the same number of wins. Set it before the first match.",
   tableOrderWinsSetsGames: "Wins, set difference, game difference",

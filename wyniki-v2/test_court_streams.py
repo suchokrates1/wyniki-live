@@ -23,7 +23,7 @@ def db(tmp_path, monkeypatch):
 
 
 def test_today_url_attaches_to_the_matching_court_only(db, monkeypatch):
-    monkeypatch.setattr("wyniki.database.court_streams.today_warsaw", lambda now=None: "2026-09-26")
+    monkeypatch.setattr("wyniki.database.court_streams.today_in", lambda tz, now=None: "2026-09-26")
     tournament_id = db.insert_tournament("Streams Cup", "2026-09-26", "2026-09-27", active=True)
     court_a, court_b = db.create_tournament_courts(tournament_id, 2)
 
@@ -61,7 +61,7 @@ def test_saving_replaces_the_grid_and_rejects_bad_urls(db):
 
 
 def test_shared_url_applies_to_every_court_and_court_link_wins(db, monkeypatch):
-    monkeypatch.setattr("wyniki.database.court_streams.today_warsaw", lambda now=None: "2026-09-26")
+    monkeypatch.setattr("wyniki.database.court_streams.today_in", lambda tz, now=None: "2026-09-26")
     tournament_id = db.insert_tournament("One Stream Cup", "2026-09-26", "2026-09-27", active=True)
     court_a, court_b = db.create_tournament_courts(tournament_id, 2)
 
@@ -94,7 +94,7 @@ def test_shared_url_applies_to_every_court_and_court_link_wins(db, monkeypatch):
 
 
 def test_shared_url_skips_courts_marked_off(db, monkeypatch):
-    monkeypatch.setattr("wyniki.database.court_streams.today_warsaw", lambda now=None: "2026-09-26")
+    monkeypatch.setattr("wyniki.database.court_streams.today_in", lambda tz, now=None: "2026-09-26")
     tournament_id = db.insert_tournament("Partial Hall", "2026-09-26", "2026-09-26", active=True)
     court_a, court_b = db.create_tournament_courts(tournament_id, 2)
     db.save_tournament_court_streams(tournament_id, {
@@ -108,8 +108,21 @@ def test_shared_url_skips_courts_marked_off(db, monkeypatch):
     assert db.get_tournament_court_streams(tournament_id)["off_courts"] == [court_b]
 
 
-def test_today_warsaw_follows_europe_warsaw(monkeypatch):
-    from wyniki.database import court_streams
+def test_each_tournament_shows_the_link_for_its_own_today(db, monkeypatch):
+    """19:00 in Warsaw is already 01:00 the next day in Perth."""
+    from wyniki.database import court_streams, tournament_time
 
-    winter = datetime(2026, 1, 1, 23, 30, tzinfo=ZoneInfo("UTC"))
-    assert court_streams.today_warsaw(winter) == "2026-01-02"
+    moment = datetime(2026, 9, 26, 17, 0, tzinfo=ZoneInfo("UTC"))
+    monkeypatch.setattr(court_streams, "today_in", lambda tz, now=None: tournament_time.today_in(tz, moment))
+    home = db.insert_tournament("Home Cup", "2026-09-26", "2026-09-27", active=True)
+    away = db.insert_tournament("Perth Open", "2026-09-26", "2026-09-27", active=True, timezone="Australia/Perth")
+    (home_court,) = db.create_tournament_courts(home, 1)
+    (away_court,) = db.create_tournament_courts(away, 1)
+    db.save_tournament_court_streams(home, {"links": {
+        "2026-09-26": {home_court: "https://youtu.be/home-26"}, "2026-09-27": {home_court: "https://youtu.be/home-27"}}})
+    db.save_tournament_court_streams(away, {"links": {
+        "2026-09-26": {away_court: "https://youtu.be/away-26"}, "2026-09-27": {away_court: "https://youtu.be/away-27"}}})
+
+    urls = db.fetch_watch_urls_for_date()
+    assert urls[home_court] == "https://youtu.be/home-26"
+    assert urls[away_court] == "https://youtu.be/away-27"

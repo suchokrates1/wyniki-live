@@ -1,5 +1,6 @@
 /** The settings panel of one tournament: which fields it has and what the four flags mean. */
 
+import { zoneOptions } from '../shared/timezones.js';
 import { tournamentDates } from './tournamentsList.js';
 
 export const TOURNAMENT_LANGUAGES = [
@@ -32,6 +33,7 @@ export const TOURNAMENT_FIELDS = [
   { key: 'city', label: 'Miasto', type: 'text' },
   { key: 'country', label: 'Kraj', type: 'text' },
   { key: 'language', label: 'Język turnieju', type: 'select', options: TOURNAMENT_LANGUAGES, hint: 'Lektor i overlay. B1 i B4 zostają.' },
+  { key: 'timezone', label: 'Strefa czasowa', type: 'select', options: zoneOptions(), hint: 'Czas zegara w miejscu turnieju: plan, „dziś”, przypomnienia.' },
   TABLE_ORDER_FIELD,
   { key: 'report_email', label: 'E-mail raportów', type: 'email', hint: 'Tam idzie podsumowanie po turnieju.' },
   { key: 'access_key', label: 'Klucz dostępu', type: 'text', hint: 'Potrzebny tylko przy turnieju niepublicznym.' },

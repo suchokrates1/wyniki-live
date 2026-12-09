@@ -1,5 +1,6 @@
 /** The "Nowy turniej" dialog: which fields it asks for and when it may be submitted. */
 
+import { zoneOptions } from '../shared/timezones.js';
 import { TABLE_ORDER_FIELD, TOURNAMENT_FLAGS, TOURNAMENT_LANGUAGES } from './tournamentSettings.js';
 
 export const CREATE_FIELDS = [
@@ -9,6 +10,7 @@ export const CREATE_FIELDS = [
   { key: 'city', label: 'Miasto', type: 'text', placeholder: 'Giebułtów' },
   { key: 'country', label: 'Kraj', type: 'text', placeholder: 'PL' },
   { key: 'language', label: 'Język turnieju', type: 'select', options: TOURNAMENT_LANGUAGES, hint: 'Lektor i overlay. B1 i B4 zostają.' },
+  { key: 'timezone', label: 'Strefa czasowa', type: 'select', options: zoneOptions(), hint: 'Czas zegara w miejscu turnieju: plan, „dziś”, przypomnienia.' },
   TABLE_ORDER_FIELD,
   { key: 'court_count', label: 'Liczba kortów', type: 'number', min: 1, hint: 'Tyle kortów dostaje PIN-y.' },
   { key: 'report_email', label: 'E-mail raportów', type: 'email', placeholder: 'biuro@klub.pl' },
@@ -27,7 +29,7 @@ export function createFieldsFor(prefix = 'adm-new') {
 export function createTournamentDraft() {
   return {
     name: '', start_date: '', end_date: '', city: '', country: '', report_email: '',
-    court_count: 1, language: 'pl', table_order: 'wins_sets_games', is_public: true, stats_enabled: true, is_simulation: false,
+    court_count: 1, language: 'pl', timezone: 'Europe/Warsaw', table_order: 'wins_sets_games', is_public: true, stats_enabled: true, is_simulation: false,
     access_key: '', office_password: '', logo: null,
   };
 }

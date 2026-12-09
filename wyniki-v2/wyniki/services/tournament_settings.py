@@ -95,6 +95,7 @@ def create_from(data: dict[str, Any], logo=None) -> Result:
         access_key=access_key,
         office_password_hash=office_password_hash(data.get('office_password'), is_simulation=is_simulation, is_create=True),
         language=tournament_language(data.get('language')),
+        timezone=str(data.get('timezone') or ''),
     )
     if not tournament_id:
         return {"error": "Failed to create tournament"}, 500
@@ -167,6 +168,7 @@ def update_from(tournament_id: int, data: dict[str, Any], logo=None) -> Result:
             is_simulation=is_simulation,
         ),
         language=tournament_language(data.get('language') or existing.get('language')),
+        timezone=str(data['timezone']) if data.get('timezone') else None,
     )
     if not success:
         return {"error": "Failed to update tournament"}, 500

@@ -6,6 +6,7 @@ from typing import Any
 from ..config import logger
 
 from .errors import StorageError
+from .tournament_time import zone_name
 from .connection import (
     _default_simulation_office_password_hash,
     db_conn,
@@ -24,61 +25,25 @@ def tournament_language(value: object) -> str:
     code = str(value or "").strip().lower()[:2]
     return code if code in LANGUAGES else "pl"
 
-# Prefer the tournament whose dates include today, then the newest start_date.
-# Without this, SQLite LIMIT 1 returns the lowest id (e.g. App Review 26 over IBTA 31).
-# date('now') is UTC, so "today" follows localtime and matches date.today(). The process
-# timezone is Europe/Warsaw in CI and in the image (ENV TZ in the Dockerfile).
-_ACTIVE_TOURNAMENT_ORDER = """
-ORDER BY
-  CASE
-    WHEN start_date IS NOT NULL
-     AND date('now', 'localtime') >= date(start_date)
-     AND (end_date IS NULL OR date('now', 'localtime') <= date(end_date))
-    THEN 0
-    ELSE 1
-  END,
-  COALESCE(start_date, '') DESC,
-  id DESC
-LIMIT 1
-"""
+def _pick_active(public_only: bool) -> dict | None:
+    """Prefer the tournament whose dates include today (in its own zone), then the newest.
+    Without this, LIMIT 1 returned the lowest id (e.g. App Review 26 over IBTA 31)."""
+    from .tournament_time import pick_active
 
-# Public homepage: keep showing results for a week after the final, unless
-# another real tournament is currently in progress.
-_PUBLIC_ACTIVE_TOURNAMENT_ORDER = f"""
-ORDER BY
-  CASE
-    WHEN start_date IS NOT NULL
-     AND date('now', 'localtime') >= date(start_date)
-     AND (end_date IS NULL OR date('now', 'localtime') <= date(end_date))
-    THEN 0
-    WHEN end_date IS NOT NULL
-     AND date('now', 'localtime') > date(end_date)
-     AND date('now', 'localtime') <= date(end_date, '+{PUBLIC_RESULT_GRACE_DAYS} days')
-    THEN 1
-    ELSE 2
-  END,
-  COALESCE(end_date, start_date, '') DESC,
-  id DESC
-LIMIT 1
-"""
-
-
-def _active_tournament_order(public_only: bool) -> str:
-    return _PUBLIC_ACTIVE_TOURNAMENT_ORDER if public_only else _ACTIVE_TOURNAMENT_ORDER
+    with db_conn() as conn:
+        query = "SELECT id, name, start_date, end_date, timezone FROM tournaments WHERE active = 1"
+        if public_only:
+            query += f" AND {website_visible_sql()}"
+        rows = [dict(row) for row in conn.execute(query).fetchall()]
+    found = pick_active(rows, public_only=public_only, grace_days=PUBLIC_RESULT_GRACE_DAYS)
+    return dict(found) if found else None
 
 
 def get_active_tournament_id(public_only: bool = False) -> int | None:
     """Get the ID of the currently active tournament."""
     try:
-        with db_conn() as conn:
-            cursor = conn.cursor()
-            query = "SELECT id FROM tournaments WHERE active = 1"
-            if public_only:
-                query += f" AND {website_visible_sql()}"
-            query += _active_tournament_order(public_only)
-            cursor.execute(query)
-            row = cursor.fetchone()
-            return row["id"] if row else None
+        found = _pick_active(public_only)
+        return found["id"] if found else None
     except Exception as e:
         logger.error("get_active_tournament_id_error", error=str(e))
         return None
@@ -86,15 +51,8 @@ def get_active_tournament_id(public_only: bool = False) -> int | None:
 def get_active_tournament_name(public_only: bool = False) -> str | None:
     """Get the name of the currently active tournament."""
     try:
-        with db_conn() as conn:
-            cursor = conn.cursor()
-            query = "SELECT name FROM tournaments WHERE active = 1"
-            if public_only:
-                query += f" AND {website_visible_sql()}"
-            query += _active_tournament_order(public_only)
-            cursor.execute(query)
-            row = cursor.fetchone()
-            return row["name"] if row else None
+        found = _pick_active(public_only)
+        return found["name"] if found else None
     except Exception as e:
         logger.error("get_active_tournament_name_error", error=str(e))
         return None
@@ -146,6 +104,7 @@ def fetch_tournaments(public_only: bool = False) -> list[dict]:
                     CASE WHEN COALESCE(t.office_password_hash, '') != '' THEN 1 ELSE 0 END AS has_office_password,
                     COALESCE(t.language, 'pl') AS language,
                     COALESCE(t.table_order, 'wins_sets_games') AS table_order,
+                    COALESCE(NULLIF(t.timezone, ''), 'Europe/Warsaw') AS timezone,
                     t.created_at,
                     COUNT(c.kort_id) AS court_count
                 FROM tournaments t
@@ -153,7 +112,7 @@ def fetch_tournaments(public_only: bool = False) -> list[dict]:
                 {where_clause}
                 GROUP BY t.id, t.name, t.start_date, t.end_date, t.active, t.location, t.city, t.country,
                          t.logo_path, t.report_email, t.summary_sent_at, t.is_public, t.stats_enabled,
-                         t.is_simulation, t.access_key, t.office_password_hash, t.language, t.table_order, t.created_at
+                         t.is_simulation, t.access_key, t.office_password_hash, t.language, t.table_order, t.timezone, t.created_at
                 ORDER BY start_date DESC
             """)
             rows = cursor.fetchall()
@@ -188,6 +147,7 @@ def fetch_tournament(tournament_id: int) -> dict | None:
                     CASE WHEN COALESCE(t.office_password_hash, '') != '' THEN 1 ELSE 0 END AS has_office_password,
                     COALESCE(t.language, 'pl') AS language,
                     COALESCE(t.table_order, 'wins_sets_games') AS table_order,
+                    COALESCE(NULLIF(t.timezone, ''), 'Europe/Warsaw') AS timezone,
                     t.created_at,
                     COUNT(c.kort_id) AS court_count
                 FROM tournaments t
@@ -195,7 +155,7 @@ def fetch_tournament(tournament_id: int) -> dict | None:
                 WHERE t.id = ?
                 GROUP BY t.id, t.name, t.start_date, t.end_date, t.active, t.location, t.city, t.country,
                         t.logo_path, t.report_email, t.summary_sent_at, t.is_public, t.stats_enabled,
-                        t.is_simulation, t.access_key, t.office_password_hash, t.language, t.table_order, t.created_at
+                        t.is_simulation, t.access_key, t.office_password_hash, t.language, t.table_order, t.timezone, t.created_at
             """, (tournament_id,))
             row = cursor.fetchone()
             return dict(row) if row else None
@@ -218,6 +178,7 @@ def insert_tournament(
     access_key: str = "",
     office_password_hash: str = "",
     language: str = "pl",
+    timezone: str = "",
 ) -> int | None:
     """The new tournament's id. A simulation is never public and keeps no stats, whatever
     the flags say, and gets the default office password when none is given."""
@@ -232,9 +193,9 @@ def insert_tournament(
             cursor.execute("""
                 INSERT INTO tournaments (
                     name, start_date, end_date, active, location, city, country, logo_path, report_email,
-                    is_public, stats_enabled, is_simulation, access_key, office_password_hash, language
+                    is_public, stats_enabled, is_simulation, access_key, office_password_hash, language, timezone
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 name,
                 start_date,
@@ -251,6 +212,7 @@ def insert_tournament(
                 access_key.strip(),
                 office_password_hash,
                 tournament_language(language),
+                zone_name(timezone),
             ))
             conn.commit()
             logger.info("tournament_inserted", id=cursor.lastrowid, name=name)
@@ -275,6 +237,7 @@ def update_tournament(
     access_key: str = "",
     office_password_hash: str = "",
     language: str = "pl",
+    timezone: str | None = None,
 ) -> bool:
     """Whether it was changed. The simulation rules of insert_tournament apply here too."""
     try:
@@ -289,7 +252,7 @@ def update_tournament(
                 UPDATE tournaments
                 SET name = ?, start_date = ?, end_date = ?, active = ?, location = ?, city = ?, country = ?,
                     logo_path = ?, report_email = ?, is_public = ?, stats_enabled = ?, is_simulation = ?,
-                    access_key = ?, office_password_hash = ?, language = ?
+                    access_key = ?, office_password_hash = ?, language = ?, timezone = COALESCE(?, timezone)
                 WHERE id = ?
             """, (
                 name,
@@ -307,6 +270,7 @@ def update_tournament(
                 access_key.strip(),
                 office_password_hash,
                 tournament_language(language),
+                None if timezone is None else zone_name(timezone),
                 tournament_id,
             ))
             conn.commit()
