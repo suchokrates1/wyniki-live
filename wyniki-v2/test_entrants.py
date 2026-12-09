@@ -21,6 +21,9 @@ def conn(tmp_path, monkeypatch):
     database.init_db()
     connection = sqlite3.connect(str(db_path))
     connection.execute("PRAGMA foreign_keys = ON")
+    # these tests are about migrations 11-13, which ran before the dual-write triggers existed
+    for (name,) in connection.execute("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_entrant_%'").fetchall():
+        connection.execute(f"DROP TRIGGER {name}")
     yield connection
     connection.close()
 
