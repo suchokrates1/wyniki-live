@@ -654,7 +654,7 @@ export default async function run() {
         throw new Error(`Match ${entry.id} (${entry.day_date} ${entry.scheduled_time} court ${entry.court_id}) is not on the board. Same court that day: ${JSON.stringify(rows.map((row) => [row.id, row.scheduled_time, row.status, row.match_id]))}; UI: ${JSON.stringify(ui)}`);
       }
       await block(entry.id).scrollIntoViewIfNeeded();
-      await block(entry.id).click();
+      await block(entry.id).dblclick();
       await inspector.getByRole('button', { name: 'Dodaj wynik' }).click();
       const dialog = modal();
       await dialog.waitFor({ state: 'visible' });
