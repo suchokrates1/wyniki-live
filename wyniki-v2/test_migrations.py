@@ -121,7 +121,13 @@ def test_a_production_shaped_database_keeps_its_rows_through_the_rebuild(tmp_pat
         INSERT INTO players (id, tournament_id, name, list_name) VALUES (41, 99, 'Gone Player', 'default');
         INSERT INTO matches (id, court_id, player1_name, player2_name, status, tournament_id)
             VALUES (7, 'k1', 'Anna Nowak', 'Ewa Lis', 'finished', 5), (8, 'k1', 'A', 'B', 'finished', 99);
-        INSERT INTO match_statistics (match_id, player1_aces) VALUES (7, 3);
+        INSERT INTO match_statistics (match_id, player1_aces) VALUES (7, 3), (555, 1);
+        INSERT INTO tournament_schedule (id, tournament_id, day_date, player1_name, player2_name, sort_order,
+            status, source_type) VALUES (12, 99, '2026-01-01', 'X', 'Y', 0, 'draft', 'manual');
+        INSERT INTO match_history (id, kort_id, ended_ts, duration_seconds, set1_a, set1_b, set2_a, set2_b)
+            VALUES (3, 'k1', '2026-01-01', 60, 6, 2, 4, 6);
+        INSERT INTO match_history (id, kort_id, ended_ts, duration_seconds, score_a, set1_a)
+            VALUES (4, 'k1', '2026-01-01', 60, '["6"]', 1);
         INSERT INTO tournament_schedule (id, tournament_id, day_date, player1_name, player2_name, sort_order,
             status, source_type, match_id) VALUES (11, 5, '2026-12-05', 'Anna Nowak', 'Ewa Lis', 0, 'done', 'manual', 7);
         INSERT INTO bracket_groups (id, tournament_id, name) VALUES (1, 5, 'A'), (2, 99, 'Old');
@@ -155,6 +161,9 @@ def test_a_production_shaped_database_keeps_its_rows_through_the_rebuild(tmp_pat
         assert q("SELECT COUNT(*) FROM matches WHERE tournament_id = 5") == [(0,)]
         detail = dict(q("SELECT name, detail FROM schema_migrations"))
         assert detail["delete_rows_of_deleted_tournaments"] == (
-            "bracket_group_players 1, bracket_groups 1, bracket_knockout 1, players 1, matches 1")
+            "bracket_group_players 1, bracket_groups 1, bracket_knockout 1, players.tournament_id 1, "
+            "matches.tournament_id 1, match_statistics.match_id 1, tournament_schedule.tournament_id 1")
+        assert q("SELECT score_a, score_b FROM match_history WHERE id = 3") == [("[6,4,0]", "[2,6,0]")]
+        assert q("SELECT score_a FROM match_history WHERE id = 4") == [('["6"]',)]
     finally:
         conn.close()

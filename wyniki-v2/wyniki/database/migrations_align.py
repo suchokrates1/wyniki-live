@@ -46,10 +46,13 @@ def _count(cursor: sqlite3.Cursor, sql: str) -> int:
 
 
 def delete_rows_of_deleted_tournaments(cursor: sqlite3.Cursor) -> str:
-    """Rows left behind by tournaments deleted before foreign keys were on.
+    """Rows left behind by parents deleted before foreign keys were on.
 
-    Groups and knockout slots go with their group rows. A match keeps its result and only loses
-    the dangling tournament number, so the new key to tournaments can be added.
+    Groups and knockout slots of a deleted tournament go with their group rows. Then every
+    foreign key the rebuilt tables get from baseline_schema is made true: a row whose parent is
+    gone is deleted when the column may not be empty, otherwise the column is cleared (a match
+    keeps its result and only loses the dangling tournament number). Migration 7 checks the keys
+    after the rebuild and would refuse to start on any row left pointing nowhere.
     """
     gone = "NOT IN (SELECT id FROM tournaments)"
     counts = {
@@ -57,11 +60,42 @@ def delete_rows_of_deleted_tournaments(cursor: sqlite3.Cursor) -> str:
                                                 f"(SELECT id FROM bracket_groups WHERE tournament_id {gone})"),
         "bracket_groups": _count(cursor, f"DELETE FROM bracket_groups WHERE tournament_id {gone}"),
         "bracket_knockout": _count(cursor, f"DELETE FROM bracket_knockout WHERE tournament_id {gone}"),
-        "players": _count(cursor, f"DELETE FROM players WHERE tournament_id IS NOT NULL AND tournament_id {gone}"),
-        "matches": _count(cursor, "UPDATE matches SET tournament_id = NULL "
-                                  f"WHERE tournament_id IS NOT NULL AND tournament_id {gone}"),
     }
+    wanted, _, _ = _baseline_definitions()
+    cursor.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+    present = {row[0] for row in cursor.fetchall()}
+    for table in REBUILT_TABLES:
+        if table not in present:
+            continue
+        cursor.execute(f'PRAGMA table_info("{table}")')
+        columns = {row[1] for row in cursor.fetchall()}
+        for column, parent, parent_column, _ in wanted[table]["foreign_keys"]:
+            if column not in columns or parent not in present:
+                continue
+            orphan = (f'"{column}" IS NOT NULL AND "{column}" NOT IN '
+                      f'(SELECT "{parent_column}" FROM "{parent}" WHERE "{parent_column}" IS NOT NULL)')
+            if wanted[table]["columns"][column][1]:
+                count = _count(cursor, f'DELETE FROM "{table}" WHERE {orphan}')
+            else:
+                count = _count(cursor, f'UPDATE "{table}" SET "{column}" = NULL WHERE {orphan}')
+            key = f"{table}.{column}"
+            counts[key] = counts.get(key, 0) + count
     return ", ".join(f"{table} {count}" for table, count in counts.items() if count) or "none"
+
+
+def _backfill_match_history_scores(cursor: sqlite3.Cursor) -> int:
+    """Rows still scored only in the per-set columns get score_a/score_b, as history.py reads them."""
+    cursor.execute("PRAGMA table_info(match_history)")
+    columns = {row[1] for row in cursor.fetchall()}
+    legacy = ("set1_a", "set2_a", "tie_a", "set1_b", "set2_b", "tie_b")
+    if not set(legacy) <= columns:
+        return 0
+    return _count(cursor, """
+        UPDATE match_history
+        SET score_a = json_array(COALESCE(set1_a, 0), COALESCE(set2_a, 0), COALESCE(tie_a, 0)),
+            score_b = json_array(COALESCE(set1_b, 0), COALESCE(set2_b, 0), COALESCE(tie_b, 0))
+        WHERE score_a IS NULL
+    """)
 
 
 def _baseline_definitions() -> tuple[dict[str, Any], dict[str, str], dict[str, list[str]]]:
@@ -132,6 +166,8 @@ def rebuild_tables_to_baseline(cursor: sqlite3.Cursor) -> str:
     present = {row[0] for row in cursor.fetchall()}
     have = describe(cursor.connection)
     done = []
+    if "match_history" in present and (backfilled := _backfill_match_history_scores(cursor)):
+        done.append(f"match_history scores backfilled {backfilled}")
     for table in REBUILT_TABLES:
         if table not in present or have.get(table) == wanted.get(table):
             continue
