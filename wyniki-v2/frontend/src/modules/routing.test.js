@@ -41,3 +41,27 @@ test('the live bracket keeps its category; other pages drop the pin from the add
   applyHashRoute(plain, '#live%2Fbracket');
   assert.equal(plain.bracketPinName, '');
 });
+
+test('a link to a court opens the live scores and asks for that court to be shown', () => {
+  const reveals = [];
+  const app = fakeApp({ revealPendingTarget() { reveals.push(this._pendingReveal); } });
+  applyHashRoute(app, '#live/court/kort-2');
+  assert.equal(app.activeTab, 'live');
+  assert.equal(app.liveSubTab, 'scores');
+  assert.ok(app.calls.includes('fetchInitialData'));
+  assert.deepEqual(reveals, [{ kind: 'court', id: 'kort-2' }]);
+});
+
+test('a link to a result opens the history, live or of a past tournament, on that match', () => {
+  const live = fakeApp({ revealPendingTarget() {} });
+  applyHashRoute(live, '#live/history/412');
+  assert.equal(live.liveSubTab, 'history');
+  assert.ok(live.calls.includes('fetchHistory'));
+  assert.deepEqual(live._pendingReveal, { kind: 'match', id: '412' });
+
+  const past = fakeApp({ revealPendingTarget() {} });
+  applyHashRoute(past, '#tournaments/31/matches/77');
+  assert.equal(past.selectedTournamentId, '31');
+  assert.equal(past.historySubTab, 'matches');
+  assert.deepEqual(past._pendingReveal, { kind: 'match', id: '77' });
+});

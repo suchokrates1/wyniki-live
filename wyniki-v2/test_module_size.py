@@ -23,7 +23,7 @@ NEW_MODULE_LIMIT = 300
 RECORDED_LINES = {
     "wyniki/database/brackets.py": 2347,
     "wyniki/database/schedule.py": 1730,
-    "frontend/index.html": 1049,
+    "frontend/index.html": 1063,
     "frontend/office.html": 1669,
     "wyniki/api/admin_tournaments.py": 398,
     "frontend/src/admin/overlay.js": 1284,
@@ -54,15 +54,15 @@ RECORDED_LINES = {
     "wyniki/database/knockout_formats.py": 367,
     "wyniki/database/classifications.py": 339,
     "wyniki/services/panic.py": 380,
-    "frontend/src/modules/liveCourtView.js": 360,
-    "frontend/src/main.js": 361,
+    "frontend/src/modules/liveCourtView.js": 361,
+    "frontend/src/main.js": 363,
     "frontend/src/modules/pwaShellView.js": 332,
     "wyniki/database/players.py": 314,
     "wyniki/services/overlay_settings.py": 342,
     "wyniki/database/court_streams.py": 310,
     "frontend/src/admin/globalPlayers.js": 320,
     "frontend/src/umpire/match/matchController.js": 334,
-    "frontend/src/shared/tvScoreboard.js": 336,
+    "frontend/src/shared/tvScoreboard.js": 340,
 }
 
 

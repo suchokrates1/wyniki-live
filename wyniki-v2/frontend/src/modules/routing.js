@@ -33,7 +33,10 @@ export function applyHashRoute(app, rawHash = location.hash) {
     app.fetchTournaments();
     if (parts[1]) {
       app.selectedTournamentId = parts[1];
-      if (parts[2] === 'matches') app.historySubTab = 'matches';
+      if (parts[2] === 'matches') {
+        app.historySubTab = 'matches';
+        if (parts[3]) app._pendingReveal = { kind: 'match', id: parts[3] };
+      }
       else if (parts[2] === 'schedule') app.historySubTab = 'schedule';
       else {
         app.historySubTab = 'bracket';
@@ -75,8 +78,14 @@ export function applyHashRoute(app, rawHash = location.hash) {
     app.activeTab = 'live';
     app.selectedPlayerId = null;
     app.selectedTournamentId = '';
-    if (parts[1]) app.liveSubTab = parts[1];
-    else app.liveSubTab = 'scores';
+    // "live/court/<id>" opens the scores on that court, "live/history/<match id>" that result
+    if (parts[1] === 'court') {
+      app.liveSubTab = 'scores';
+      if (parts[2]) app._pendingReveal = { kind: 'court', id: parts.slice(2).join('/') };
+    } else if (parts[1]) {
+      app.liveSubTab = parts[1];
+      if (parts[1] === 'history' && parts[2]) app._pendingReveal = { kind: 'match', id: parts[2] };
+    } else app.liveSubTab = 'scores';
     if (app.liveSubTab === 'bracket' && parts[2]) app._pendingCategory = parts.slice(2).join('/');
     if (app.liveSubTab === 'bracket') app.fetchBracket();
     else if (app.liveSubTab === 'schedule') app.fetchSchedule();
@@ -85,6 +94,7 @@ export function applyHashRoute(app, rawHash = location.hash) {
   }
 
   app._navigating = false;
+  if (app._pendingReveal) app.revealPendingTarget?.();
 }
 
 function bracketSuffix(category, pin) {

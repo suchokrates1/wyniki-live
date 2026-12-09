@@ -88,6 +88,7 @@ from .schedule import (
     clear_removed_fixtures,
 )
 
+from .bracket_players import fetch_player_directory
 from .brackets import (
     detect_bracket_context,
     _split_bracket_label,

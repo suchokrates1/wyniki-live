@@ -61,6 +61,7 @@
 .pfv-match__meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; font-size: 0.8rem; color: var(--bt-muted); }
 .pfv-match__meta .is-won { color: var(--bt-win-text); }
 .pfv-match__meta .is-lost { color: var(--bt-loss-text); }
+.pfv-match__link { margin-left: auto; font-weight: 600; color: var(--bt-text, inherit); }
 
 .pfv-card { padding: 16px 18px; border-radius: 16px; background: var(--bt-surface); border: 1px solid var(--bt-border); }
 .pfv-card h3 { margin: 0 0 8px; font-size: 1.1rem; font-weight: 800; }

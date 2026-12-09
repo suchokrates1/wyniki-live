@@ -2538,3 +2538,41 @@ button.hm-cat-badge:focus-visible {
   min-height: 36px; padding: 0 8px; border-radius: 8px;
   border: 1px solid var(--line); background: transparent; color: var(--text);
 }
+
+/* ============================================================
+   Links between views: names to profiles, a match to its court or result.
+   A name link stays visibly a link (many viewers see poorly: not by colour alone),
+   quiet until hovered.
+   ============================================================ */
+.name-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in srgb, currentColor 65%, transparent);
+  text-underline-offset: 3px;
+}
+.name-link:hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+
+a.sb-name--link { color: #fff; text-decoration: underline dotted rgba(255, 255, 255, .45); text-decoration-thickness: 2px; text-underline-offset: .18em; cursor: pointer; }
+a.sb-name--link:hover { text-decoration-style: solid; text-decoration-color: #fff; }
+
+.schedule-status--link { text-decoration: none; cursor: pointer; gap: .35em; }
+.schedule-status--link:hover { border-color: currentColor; }
+.schedule-status__go { font-weight: 600; }
+
+/* where a link lands stays clear of the sticky header and tab bar */
+.court-tv, .rsv-item[data-match-id] { scroll-margin-top: 96px; }
+
+/* links for screen readers and the keyboard; a wrapper that takes no place in a grid */
+.cross-links { display: contents; }
+.schedule-card { position: relative; }
+.sr-only.sr-only--focusable:focus,
+.sr-only.sr-only--focusable:focus-visible {
+  position: absolute !important;
+  top: 6px; left: 6px; z-index: 5;
+  width: auto; height: auto; margin: 0; clip: auto; overflow: visible; white-space: normal;
+  padding: 8px 12px; border-radius: 8px;
+  background: var(--card, #fff); color: var(--text);
+  outline: 3px solid var(--focus); outline-offset: 2px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .18);
+}

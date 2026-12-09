@@ -155,10 +155,12 @@ The umpire app's calls are explained in more detail in [UMPIRE_API.md](UMPIRE_AP
 | GET | `/api/tournament/<int:tid>/bracket` | Full bracket for a specific tournament. |
 | GET | `/api/tournament/<int:tid>/history` | Match history for a specific tournament. |
 | GET | `/api/tournament/<int:tid>/info` | Quick info banner for a specific tournament. |
+| GET | `/api/tournament/<int:tid>/players` | Name -> player_id, global_player_id and country for a specific tournament. |
 | GET | `/api/tournament/<int:tid>/schedule` | Public schedule for a specific tournament. |
 | GET | `/api/tournament/bracket` | Full bracket for a requested tournament or the first active one. |
 | GET | `/api/tournament/info` | Quick info banner for the active tournament. |
 | GET | `/api/tournament/list` | List all tournaments for public tournament browsing. |
+| GET | `/api/tournament/players` | Name -> player_id, global_player_id and country for the active tournament, to link names to profiles. |
 | GET | `/api/tournament/schedule` | Public schedule for a requested tournament or the first active one. |
 
 ## courts

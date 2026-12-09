@@ -81,3 +81,14 @@ test('the profile view: tiles, her row first and unlinked, the opponent linked',
   assert.equal(first.rows[1].won, true);
   assert.deepEqual(first.rows[0].games.map((game) => `${game.v}${game.tb ? `(${game.tb})` : ''}`), ['4(3)', '4(1)']);
 });
+
+test('a match with a record on the tablet opens its result and statistics; one without has no link', () => {
+  const base = sudol.tournaments[0];
+  const view = buildProfileView({
+    ...sudol,
+    tournaments: [{ ...base, tournament_id: 31, matches: [{ ...base.matches[0], match_id: 412 }, { ...base.matches[0], match_id: null }] }],
+  });
+  const [linked, plain] = view.tournaments[0].matches;
+  assert.equal(linked.href, '#tournaments/31/matches/412');
+  assert.equal(plain.href, '');
+});
