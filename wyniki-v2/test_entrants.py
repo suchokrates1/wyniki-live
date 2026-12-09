@@ -302,3 +302,26 @@ def test_a_pair_reuses_a_category_of_that_name_and_gets_a_start_number(conn):
     assert conn.execute("SELECT is_doubles FROM tournament_categories WHERE id = ?", (existing,)).fetchone()[0] == 1
     assert conn.execute("SELECT start_number FROM category_start_numbers WHERE kind = 'team' AND competitor_id = ?",
                         (team[0],)).fetchone()[0] == 1
+
+
+def test_the_app_start_leaves_the_entrants_table_to_the_migration(tmp_path, monkeypatch):
+    """create_all() runs before the migrations; a mapped entrants table would lose its keys."""
+    db_path = tmp_path / "app-start.sqlite3"
+    monkeypatch.setenv("DATABASE_PATH", str(db_path))
+    from wyniki.config import settings
+
+    settings.database_path = str(db_path)
+    from app import create_app
+
+    create_app()
+    connection = sqlite3.connect(str(db_path))
+    try:
+        ddl = connection.execute("SELECT sql FROM sqlite_master WHERE name = 'entrants'").fetchone()[0]
+        keys = {(row[2], row[3], row[6]) for row in connection.execute("PRAGMA foreign_key_list(entrants)")}
+        match_keys = {(row[2], row[3], row[6]) for row in connection.execute("PRAGMA foreign_key_list(matches)")}
+    finally:
+        connection.close()
+    assert "CHECK" in ddl
+    assert ("tournament_teams", "team_id", "CASCADE") in keys
+    assert ("players", "player_id", "CASCADE") in keys
+    assert ("entrants", "entrant1_id", "SET NULL") in match_keys
