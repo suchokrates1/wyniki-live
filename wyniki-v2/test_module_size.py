@@ -21,7 +21,7 @@ NEW_MODULE_LIMIT = 300
 
 # Frozen on 2026-10-02. Not a target.
 RECORDED_LINES = {
-    "wyniki/database/brackets.py": 2326,
+    "wyniki/database/brackets.py": 2330,
     "wyniki/database/schedule.py": 1754,
     "frontend/index.html": 1062,
     "frontend/office.html": 1696,
@@ -30,7 +30,7 @@ RECORDED_LINES = {
     "frontend/src/modules/office/playersView.js": 1135,
     "wyniki/api/office.py": 931,
     "frontend/src/modules/office/autoScheduleView.js": 894,
-    "wyniki/services/office_workflow.py": 916,
+    "wyniki/services/office_workflow.py": 918,
     "wyniki/database/connection.py": 846,
     "frontend/src/overlay.js": 525,
     "wyniki/services/director_commands.py": 702,

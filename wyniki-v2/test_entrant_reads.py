@@ -115,3 +115,36 @@ def test_a_winner_on_neither_side_moves_nobody(conn):
     assert advance_knockout(mid, 50) is False
     assert conn.execute("SELECT winner_name FROM bracket_knockout WHERE id = ?", (semi,)).fetchone()[0] is None
     assert _final(conn)[0] is None
+
+
+def _decided_semifinal(conn):
+    """Adam beat Jan in the semifinal, the tablet spelling both differently; Adam is in the final."""
+    from wyniki.database.brackets import advance_knockout
+
+    jan, adam = _entrant(conn, "Jan Nowak"), _entrant(conn, "Adam Lis")
+    semi = _semifinal(conn)
+    mid = _finish(conn, "J. Nowak", "A. Lis", "A. Lis", entrant1_id=jan, entrant2_id=adam, winner_entrant_id=adam)
+    assert advance_knockout(mid, 50) is True
+    return jan, adam, semi, mid
+
+
+def test_a_correction_finds_its_slot_by_id_and_swaps_the_finalist(conn):
+    from wyniki.database.brackets import correct_knockout_result, knockout_correction_blocker
+
+    jan, _, semi, mid = _decided_semifinal(conn)
+    assert knockout_correction_blocker(50, "J. Nowak", "A. Lis", "B2 — Półfinał", "J. Nowak", mid) is None
+    conn.execute("UPDATE matches SET winner_name = 'J. Nowak', winner_entrant_id = ? WHERE id = ?", (jan, mid))
+
+    assert correct_knockout_result(mid, 50, "A. Lis") is True
+    assert conn.execute("SELECT winner_name FROM bracket_knockout WHERE id = ?", (semi,)).fetchone()[0] == "Jan Nowak"
+    assert _final(conn) == ("Jan Nowak", jan), "the finalist is swapped, in the bracket's spelling"
+
+
+def test_a_played_final_blocks_the_correction_whatever_the_spelling(conn):
+    from wyniki.database.brackets import knockout_correction_blocker
+
+    _, _, _, mid = _decided_semifinal(conn)
+    conn.execute("UPDATE bracket_knockout SET player2_name = 'Ola Mak', winner_name = 'Adam Lis' WHERE phase = 'B2 — Finał'")
+
+    assert knockout_correction_blocker(50, "J. Nowak", "A. Lis", "B2 — Półfinał", "J. Nowak", mid) == "B2 — Finał"
+    assert knockout_correction_blocker(50, "J. Nowak", "A. Lis", "B2 — Półfinał", "A. Lis", mid) is None, "same winner"

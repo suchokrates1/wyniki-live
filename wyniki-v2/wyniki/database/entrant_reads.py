@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable
+from typing import Any
 
 from ..config import logger
 
@@ -22,16 +23,18 @@ def mismatch(area: str, **fields: object) -> None:
     logger.warning("entrant_read_mismatch", area=area, **fields)
 
 
-def open_knockout_slots(cursor: sqlite3.Cursor, tournament_id: int, phase: str) -> list[sqlite3.Row]:
-    """Undecided slots with both sides named, the match's own phase first."""
+def knockout_slots(cursor: sqlite3.Cursor, tournament_id: int, phase: str, *, decided: bool = False) -> list[sqlite3.Row]:
+    """Slots with both sides named, the match's own phase first: the undecided ones, or with
+    `decided` all of them, decided first (a correction looks for the slot it once decided)."""
+    where, order = ("", "CASE WHEN winner_name IS NULL THEN 1 ELSE 0 END,") if decided else ("AND winner_name IS NULL", "")
     cursor.execute(
-        """
-        SELECT id, phase, position, winner_to, loser_to, player1_name, player2_name,
+        f"""
+        SELECT id, phase, position, winner_name, winner_to, loser_to, player1_name, player2_name,
                entrant1_id, entrant2_id
         FROM bracket_knockout
-        WHERE tournament_id = ? AND winner_name IS NULL
+        WHERE tournament_id = ? {where}
           AND player1_name IS NOT NULL AND player2_name IS NOT NULL
-        ORDER BY CASE WHEN phase = ? THEN 0 ELSE 1 END, id
+        ORDER BY CASE WHEN phase = ? THEN 0 ELSE 1 END, {order} id
         """,
         (tournament_id, phase),
     )
@@ -53,11 +56,7 @@ def _by_names(slots: list[sqlite3.Row], p1: str, p2: str, same: SameSide) -> sql
     return None
 
 
-def knockout_slot_for(
-    cursor: sqlite3.Cursor, tournament_id: int, match: sqlite3.Row, same: SameSide,
-) -> sqlite3.Row | None:
-    """The open slot this finished match was played in, or None."""
-    slots = open_knockout_slots(cursor, tournament_id, match["phase"] or "")
+def _pick(slots: list[sqlite3.Row], match: Any, same: SameSide, area: str) -> sqlite3.Row | None:
     by_ids = _by_ids(slots, match["entrant1_id"], match["entrant2_id"])
     by_names = _by_names(slots, match["player1_name"], match["player2_name"], same)
     if by_ids is not None and by_names is not None and by_ids["id"] == by_names["id"]:
@@ -65,14 +64,48 @@ def knockout_slot_for(
     known = bool(match["entrant1_id"] and match["entrant2_id"])
     if by_ids is None and by_names is not None and known and by_names["entrant1_id"] and by_names["entrant2_id"]:
         # the slot the names point at holds two other entrants: the ids say it is not this match's
-        mismatch("knockout_slot", match_id=match["id"], tournament_id=tournament_id, by_ids=None, by_names=by_names["id"])
+        mismatch(area, match_id=match["id"], by_ids=None, by_names=by_names["id"])
         return None
     if by_ids is not None or (known and by_names is not None):
-        mismatch("knockout_slot", match_id=match["id"], tournament_id=tournament_id,
+        mismatch(area, match_id=match["id"],
                  by_ids=by_ids["id"] if by_ids is not None else None,
                  by_names=by_names["id"] if by_names is not None else None)
     # names only where the ids cannot tell: the match or the slot has none
     return by_ids if by_ids is not None else by_names
+
+
+def knockout_slot_for(
+    cursor: sqlite3.Cursor, tournament_id: int, match: sqlite3.Row, same: SameSide,
+) -> sqlite3.Row | None:
+    """The open slot this finished match was played in, or None."""
+    return _pick(knockout_slots(cursor, tournament_id, match["phase"] or ""), match, same, "knockout_slot")
+
+
+def match_sides(cursor: sqlite3.Cursor, match_id: int | None, player1: str, player2: str) -> dict[str, Any]:
+    """The two sides of a match as given, with their entrant ids when the match row has them."""
+    ids = cursor.execute("SELECT entrant1_id, entrant2_id FROM matches WHERE id = ?", (match_id,)).fetchone() if match_id else None
+    return {"id": match_id, "player1_name": player1, "player2_name": player2,
+            "entrant1_id": ids[0] if ids else None, "entrant2_id": ids[1] if ids else None}
+
+
+def decided_knockout_slot(
+    cursor: sqlite3.Cursor, tournament_id: int, match: Any, phase: str | None, same: SameSide,
+) -> sqlite3.Row | None:
+    """The slot a corrected match was played in, decided or not (a correction, or its check)."""
+    return _pick(knockout_slots(cursor, tournament_id, phase or "", decided=True), match, same, "knockout_correction")
+
+
+def slot_side(slot: sqlite3.Row, name: str | None, same: SameSide, match: Any = None) -> int | None:
+    """1 or 2: the side of the slot this name stands for: the slot's own spelling, then the
+    entrant of the match side with this name, then the name match."""
+    for side, column in ((1, "player1_name"), (2, "player2_name")):
+        if name and name == slot[column]:
+            return side
+    for index in (1, 2):
+        entrant = match[f"entrant{index}_id"] if match is not None and name == match[f"player{index}_name"] else None
+        if entrant and entrant in (slot["entrant1_id"], slot["entrant2_id"]):
+            return 1 if entrant == slot["entrant1_id"] else 2
+    return 1 if same(name, slot["player1_name"]) else 2 if same(name, slot["player2_name"]) else None
 
 
 def winning_side(slot: sqlite3.Row, match: sqlite3.Row, winner: str, same: SameSide) -> int | None:
@@ -88,3 +121,50 @@ def winning_side(slot: sqlite3.Row, match: sqlite3.Row, winner: str, same: SameS
         mismatch("knockout_winner", match_id=match["id"], slot_id=slot["id"], by_id=by_id, by_names=by_names)
     return by_id
 
+
+
+# Area 2, the group table: which finished matches a group's table counts.
+
+def group_members(cursor: sqlite3.Cursor, group_id: int) -> list[tuple[str, int | None]]:
+    cursor.execute("SELECT player_name, entrant_id FROM bracket_group_players WHERE group_id = ?", (group_id,))
+    return [(row[0], row[1]) for row in cursor.fetchall()]
+
+
+def group_matches(
+    cursor: sqlite3.Cursor, tournament_id: int, group_id: int, members: list[tuple[str, int | None]],
+    phases: tuple[str, str], by_names: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """The group's finished matches by its members' entrant ids, named as the group names them.
+
+    `by_names` is what the old surname match found: it is returned unchanged when a member has no
+    entrant id, and compared otherwise (a difference is logged, the ids win)."""
+    names = {entrant: name for name, entrant in members if entrant}
+    if len(members) < 2 or len(names) != len(members):
+        return by_names
+    marks = ",".join("?" * len(names))
+    cursor.execute(
+        f"""
+        SELECT id, player1_name, player2_name, player1_sets, player2_sets, sets_history, created_at,
+               winner_name, finish_reason, result_note, entrant1_id, entrant2_id, winner_entrant_id
+        FROM matches
+        WHERE status = 'finished' AND COALESCE(finish_reason, 'normal') != 'test'
+          AND tournament_id = ? AND phase IN (?, ?)
+          AND entrant1_id IN ({marks}) AND entrant2_id IN ({marks}) AND entrant1_id <> entrant2_id
+        ORDER BY created_at, id
+        """,
+        (tournament_id, *phases, *names, *names),
+    )
+    found = []
+    for row in cursor.fetchall():
+        match = dict(row)
+        sent = {match["player1_name"]: match["entrant1_id"], match["player2_name"]: match["entrant2_id"]}
+        winner = match.pop("winner_entrant_id") or sent.get(match["winner_name"])
+        match["player1_name"], match["player2_name"] = names[match.pop("entrant1_id")], names[match.pop("entrant2_id")]
+        if winner in names:
+            match["winner_name"] = names[winner]
+        found.append(match)
+    old = {int(row["id"]) for row in by_names}
+    new = {int(row["id"]) for row in found}
+    if old != new:
+        mismatch("group_matches", group_id=group_id, by_ids_only=sorted(new - old), by_names_only=sorted(old - new))
+    return found

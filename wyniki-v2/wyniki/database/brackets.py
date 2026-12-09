@@ -7,7 +7,9 @@ from typing import Any
 from ..config import logger
 
 from .bracket_players import bracket_player_directory
-from .entrant_reads import knockout_slot_for, winning_side
+from .entrant_reads import (
+    decided_knockout_slot, group_matches, group_members, knockout_slot_for, match_sides, slot_side, winning_side,
+)
 from .entry_lists import categories_awaiting_draw
 from .tournament_titles import title_fields_with
 from .connection import db_conn, fetch_app_settings
@@ -1583,34 +1585,28 @@ def _knockout_slot_targets(cursor, tournament_id: int, slot) -> list[tuple]:
     return targets
 
 
-def _find_decided_knockout_slot(cursor, tournament_id: int, player1: str, player2: str, phase: str | None):
-    cursor.execute(
-        """
-        SELECT id, phase, position, winner_name, winner_to, loser_to FROM bracket_knockout
-        WHERE tournament_id = ?
-          AND ((player1_name = ? AND player2_name = ?) OR (player1_name = ? AND player2_name = ?))
-        ORDER BY CASE WHEN phase = ? THEN 0 ELSE 1 END, CASE WHEN winner_name IS NULL THEN 1 ELSE 0 END, id
-        """,
-        (tournament_id, player1, player2, player2, player1, phase or ""),
-    )
-    return cursor.fetchone()
-
-
 def knockout_correction_blocker(
     tournament_id: int,
     player1: str,
     player2: str,
     phase: str | None,
     new_winner: str,
+    match_id: int | None = None,
 ) -> str | None:
     """Phase of an already played later match that a changed winner would invalidate, if any."""
     with db_conn() as conn:
         cursor = conn.cursor()
-        slot = _find_decided_knockout_slot(cursor, tournament_id, player1, player2, phase)
-        if not slot or not slot["winner_name"] or slot["winner_name"] == new_winner:
+        match = match_sides(cursor, match_id, player1, player2)
+        slot = decided_knockout_slot(cursor, tournament_id, match, phase, same_competitor_label)
+        if not slot or not slot["winner_name"]:
             return None
+        old_side = slot_side(slot, slot["winner_name"], same_competitor_label)
+        new_side = slot_side(slot, new_winner, same_competitor_label, match)
+        if slot["winner_name"] == new_winner or (new_side is not None and new_side == old_side):
+            return None
+        # in the bracket's own spelling: that is what the later slots hold
         old_winner = slot["winner_name"]
-        old_loser = player2 if old_winner == player1 else player1
+        old_loser = slot["player2_name"] if old_side == 1 else slot["player1_name"]
         for row, side, role in _knockout_slot_targets(cursor, tournament_id, slot):
             seated = row["player1_name"] if side == 1 else row["player2_name"]
             moved = old_winner if role == "winner" else old_loser
@@ -1633,17 +1629,26 @@ def correct_knockout_result(match_id: int, tournament_id: int, previous_winner: 
             if not winner:
                 logger.warning("knockout_match_without_winner", match_id=match_id, tournament_id=tournament_id)
                 return False
-            loser = p2 if winner == p1 else p1
             sets_history = json.loads(match["sets_history"]) if match["sets_history"] else []
             score_summary = " ".join(
                 f"{s.get('player1_games', 0)}:{s.get('player2_games', 0)}"
                 for s in sets_history
                 if s.get("player1_games", 0) or s.get("player2_games", 0) or s.get("tiebreak_loser_points") is not None
             )
-            slot = _find_decided_knockout_slot(cursor, tournament_id, p1, p2, match["phase"])
+            slot = decided_knockout_slot(cursor, tournament_id, match, match["phase"], same_competitor_label)
             if not slot:
                 return False
+            won = winning_side(slot, match, winner, same_competitor_label)
+            if not won:
+                logger.warning("knockout_winner_not_in_slot", match_id=match_id, slot_id=slot["id"])
+                return False
+            # from here on the bracket's own spelling, as advance_knockout wrote it into later slots
+            p1, p2 = slot["player1_name"], slot["player2_name"]
+            winner, loser = (p1, p2) if won == 1 else (p2, p1)
             old_winner = slot["winner_name"] or previous_winner
+            old_side = slot_side(slot, old_winner, same_competitor_label, match)
+            if old_side:
+                old_winner = p1 if old_side == 1 else p2
             cursor.execute(
                 "UPDATE bracket_knockout SET winner_name = ?, score_summary = ?, finish_reason = ?, result_note = ? WHERE id = ?",
                 (winner, score_summary, match["finish_reason"] or "normal", match["result_note"], slot["id"]),
@@ -2230,12 +2235,11 @@ def get_full_bracket(tournament_id: int) -> dict:
 
             groups_data = []
             for g in group_rows:
-                cursor.execute(
-                    "SELECT player_name FROM bracket_group_players WHERE group_id = ?",
-                    (g["id"],)
-                )
-                player_names = [r["player_name"] for r in cursor.fetchall()]
-                matches = _find_group_matches(cursor, player_names, start_date, end_date, tournament_id)
+                members = group_members(cursor, g["id"])
+                player_names = [name for name, _ in members]
+                matches = group_matches(
+                    cursor, tournament_id, g["id"], members, (GROUP_PHASE, GROUP_REMATCH_PHASE),
+                    _find_group_matches(cursor, player_names, start_date, end_date, tournament_id))
                 standings, match_results = _compute_standings(player_names, matches, t["table_order"])
                 play_format = g["play_format"] if "play_format" in g.keys() else DEFAULT_PLAY_FORMAT
                 groups_data.append({
