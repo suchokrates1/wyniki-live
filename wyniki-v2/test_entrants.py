@@ -209,3 +209,18 @@ def _entrant_of_player_or_shared(conn, player_id):
         "SELECT e.id FROM entrants e JOIN players p ON p.id = e.player_id WHERE e.tournament_id = ? AND p.category = ?",
         (tid, category)).fetchall()
     return rows[0][0] if len(rows) == 1 else None
+
+
+def test_the_grouped_row_is_kept_even_without_a_category(conn):
+    from wyniki.database.entrants import fill_entrants
+
+    tid = _tournament(conn)
+    category = conn.execute("INSERT INTO tournament_categories (tournament_id, label) VALUES (?, 'B2 Women')", (tid,)).lastrowid
+    _player(conn, tid, "Ewa Lis", category="B2")
+    blank = _player(conn, tid, "Ewa Lis", category="")
+    group = conn.execute("INSERT INTO bracket_groups (tournament_id, name, tournament_category_id) VALUES (?, 'A', ?)",
+                         (tid, category)).lastrowid
+    conn.execute("INSERT INTO bracket_group_players (group_id, player_id, player_name) VALUES (?, ?, 'Ewa Lis')", (group, blank))
+    fill_entrants(conn.cursor())
+
+    assert conn.execute("SELECT player_id, category_id FROM entrants WHERE tournament_id = ?", (tid,)).fetchall() == [(blank, category)]

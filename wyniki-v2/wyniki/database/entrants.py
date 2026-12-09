@@ -164,10 +164,12 @@ def _player_entrants(cursor: sqlite3.Cursor, tournament_id: int, roster: _Roster
     made = 0
     for same_person in people.values():
         for bucket in _buckets(same_person):
-            kept = bucket[0]  # rows come in group-first, then oldest-first order
+            bucket.sort(key=lambda row: (-int(row[6] or 0), row[0]))  # the row a group points at, else the oldest
+            kept = bucket[0]
+            category_id = next((row[5] for row in bucket if row[5] is not None), None)
             cursor.execute(
                 "INSERT INTO entrants (tournament_id, category_id, player_id, display_name) VALUES (?, ?, ?, ?)",
-                (tournament_id, kept[5], kept[0], str(kept[1] or f"{kept[2] or ''} {kept[3] or ''}").strip()))
+                (tournament_id, category_id, kept[0], str(kept[1] or f"{kept[2] or ''} {kept[3] or ''}").strip()))
             entrant_id = int(cursor.lastrowid or 0)
             made += 1
             for row in bucket:
