@@ -77,3 +77,19 @@ def test_a_plan_row_without_ids_is_still_found_by_name(conn):
     mid = _match(conn, "Jan Nowak", "Gość Spoza Listy")
 
     assert _link(mid, "Jan Nowak", "Gość Spoza Listy")["id"] == plan
+
+
+def test_the_row_whose_ids_match_wins_over_a_row_matched_by_name(conn, monkeypatch):
+    from wyniki.database import entrant_reads
+
+    logged = []
+    monkeypatch.setattr(entrant_reads, "mismatch", lambda area, **fields: logged.append(area))
+    jan, adam = _entrant(conn, "Jan Nowak"), _entrant(conn, "Adam Lis")
+    # an older row placed on a court, its ids missing; the pair's own row is unplaced
+    stale = _plan(conn, "Jan Nowak", "Adam Lis")
+    conn.execute("UPDATE tournament_schedule SET entrant1_id = NULL, court_id = 'c1', scheduled_time = '10:00' WHERE id = ?", (stale,))
+    own = _plan(conn, "Jan Nowak", "Adam Lis")
+    mid = _match(conn, "Jan Nowak", "Adam Lis", entrant1_id=jan, entrant2_id=adam)
+
+    assert _link(mid, "Jan Nowak", "Adam Lis")["id"] == own
+    assert logged == ["schedule_link"], "the names alone would have taken the placed row"

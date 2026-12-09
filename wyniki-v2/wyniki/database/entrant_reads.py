@@ -180,6 +180,8 @@ def group_matches(
 
 # Area 3, linking a match to its row in the plan.
 
+IDS_FIRST = "CASE WHEN entrant1_id IS NOT NULL AND entrant2_id IS NOT NULL THEN 0 ELSE 1 END"
+
 def schedule_pair(
     cursor: sqlite3.Cursor, match_id: int, name_clause: str, name_params: tuple[Any, ...],
 ) -> tuple[str, tuple[Any, ...]]:

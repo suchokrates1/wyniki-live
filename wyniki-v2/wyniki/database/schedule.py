@@ -14,7 +14,7 @@ from ..services.teams import (
 from ..services.match_result import resolve_match_winner
 
 from .connection import _utc_now, db_conn, fetch_app_settings, upsert_app_settings
-from .entrant_reads import compare_pick, schedule_pair
+from .entrant_reads import IDS_FIRST, compare_pick, schedule_pair
 from .errors import StorageError
 from .courts import fetch_courts_for_tournament
 from .tournaments import fetch_tournament
@@ -1038,8 +1038,10 @@ def link_schedule_to_match(
                     id
                 LIMIT 1
             """
+            # a row both of whose ids match goes before a row matched only by its names
+            ranked = order_by if pair_clause == name_clause else order_by.replace("ORDER BY", f"ORDER BY {IDS_FIRST},", 1)
             cursor.execute(
-                f"SELECT id, match_id FROM tournament_schedule WHERE {' AND '.join(filters)} {order_by}",
+                f"SELECT id, match_id FROM tournament_schedule WHERE {' AND '.join(filters)} {ranked}",
                 params,
             )
             row = cursor.fetchone()
@@ -1055,7 +1057,7 @@ def link_schedule_to_match(
                 occupied_filters.append("match_id IS NOT NULL AND match_id != ?")
                 occupied_params.append(match_id)
                 cursor.execute(
-                    f"SELECT id, match_id FROM tournament_schedule WHERE {' AND '.join(occupied_filters)} {order_by}",
+                    f"SELECT id, match_id FROM tournament_schedule WHERE {' AND '.join(occupied_filters)} {ranked}",
                     occupied_params,
                 )
                 occupied = cursor.fetchone()
