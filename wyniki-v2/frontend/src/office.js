@@ -16,6 +16,7 @@ import { createOfficePathView } from './modules/office/officePathView.js';
 import { createOfficeDrawsView } from './modules/office/drawsView.js';
 import officeDrawsPanelHtml from './modules/office/drawsPanel.html?raw';
 import { createOfficeSelectivePlanView } from './modules/office/selectivePlanView.js';
+import { createOfficePlanningPopoverView } from './modules/office/planningPopoverView.js';
 import officeSelectivePlanHtml from './modules/office/selectivePlanModal.html?raw';
 import { createOfficeScheduleNotesView } from './modules/office/scheduleNotesView.js';
 import { createOfficeKnockoutBoardView } from './modules/office/knockoutBoardView.js';
@@ -45,6 +46,7 @@ Alpine.data('officeApp', () => mergeAdminModules(
   createOfficeMatchesView(),
   createOfficeAutoScheduleView(),
   createOfficeSelectivePlanView(),
+  createOfficePlanningPopoverView(),
   createOfficeForecastView(),
   createOfficeScheduleView(),
   createOfficePlayersView(),

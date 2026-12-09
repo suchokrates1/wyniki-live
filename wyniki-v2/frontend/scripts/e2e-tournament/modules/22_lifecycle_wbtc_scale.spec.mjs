@@ -22,6 +22,12 @@ import {
 } from '../fixtures.js';
 import { OfficeLoginPage } from '../pages/officeLogin.js';
 
+// the planning toolbar keeps its rarer actions in the "Więcej" menu
+async function openPlanningMenu(page) {
+  const more = page.locator('[data-tour="planning-more"]');
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+}
+
 const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:18087';
 const KEEP = process.env.E2E_KEEP === '1';
 const STRUCTURE = JSON.parse(readFileSync(new URL('../data/wbtc2026-structure.json', import.meta.url), 'utf-8'));
@@ -311,9 +317,10 @@ export default async function run() {
       const isOn = await pill.evaluate((node) => node.className.includes('border-emerald-500'));
       if (isOn !== b1Target.has(courtIds[index])) await pill.click();
     }
-    await page.locator('.office-toolbar select').selectOption('group');
-    await page.locator('.office-daybar input[type="time"]').nth(0).fill('09:00');
-    await page.locator('.office-daybar input[type="time"]').nth(1).fill('18:00');
+    await openPlanningMenu(page);
+    await page.locator('#office-planning-menu select').selectOption('group');
+    await page.locator('[data-tour="day-hours"] input[type="time"]').nth(0).fill('09:00');
+    await page.locator('[data-tour="day-hours"] input[type="time"]').nth(1).fill('18:00');
 
     // ——— whole group phase across the days ———
     await page.getByRole('button', { name: 'Rozstaw fazę grupową' }).click();
@@ -367,7 +374,7 @@ export default async function run() {
           uiKinds.add(result.kind);
           const block = page.locator(`[data-schedule-entry][data-schedule-id="${entry.id}"]`);
           await block.scrollIntoViewIfNeeded();
-          await block.click();
+          await block.dblclick();
           await page.locator('.office-inspector').getByRole('button', { name: 'Dodaj wynik' }).click();
           const dialog = modal();
           await dialog.waitFor({ state: 'visible' });
@@ -498,7 +505,8 @@ export default async function run() {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.office-rail', { state: 'visible' });
     await openView('Terminarz');
-    await page.locator('.office-toolbar select').selectOption('knockout');
+    await openPlanningMenu(page);
+    await page.locator('#office-planning-menu select').selectOption('knockout');
     await page.getByRole('button', { name: 'Rozstaw fazę pucharową' }).click();
     await page.getByRole('button', { name: 'Zatwierdź terminarz' }).click();
     const koRows = await waitUntil('knockout placed', async () => {
@@ -585,8 +593,9 @@ export default async function run() {
           const dialog = modal();
           for (let attempt = 1; ; attempt += 1) {
             await block.scrollIntoViewIfNeeded();
+            const shown = await page.evaluate(() => Alpine.$data(document.body).planningPopoverShown());
             const openId = await page.evaluate(() => Alpine.$data(document.body).planningOpenCardId);
-            if (String(openId) !== String(entry.id)) await block.click();
+            if (!shown || String(openId) !== String(entry.id)) await block.dblclick();
             await page.locator('.office-inspector').getByRole('button', { name: 'Dodaj wynik' }).click();
             await dialog.waitFor({ state: 'visible' });
             const form = await page.evaluate(() => {

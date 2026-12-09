@@ -55,7 +55,7 @@
       </fieldset>
 
       <p class="mt-3 text-sm font-semibold text-red-700" role="alert" x-show="selectivePlanError" x-text="selectivePlanError"></p>
-      <div class="mt-5 flex items-center justify-end gap-2 flex-wrap">
+      <div class="mt-5 flex items-center justify-end gap-2 flex-wrap office-modal__foot">
         <span class="office-hint mr-auto" x-text="ot('planning.selectiveMatches', { count: selectivePlanMatchCount() })"></span>
         <button type="button" class="btn btn-ghost" @click="closeSelectivePlan()" x-text="ot('modals.cancel')"></button>
         <button type="button" class="btn office-btn-primary" data-selective-submit :class="{'is-busy': autoLoading}" :aria-disabled="autoLoading" @click="submitSelectivePlan()" x-text="ot('planning.selectiveSubmit')"></button>

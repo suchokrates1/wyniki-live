@@ -18,6 +18,12 @@ import {
 } from '../fixtures.js';
 import { OfficeLoginPage } from '../pages/officeLogin.js';
 
+// the planning toolbar keeps its rarer actions in the "Więcej" menu
+async function openPlanningMenu(page) {
+  const more = page.locator('[data-tour="planning-more"]');
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+}
+
 const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:18087';
 const KEEP = process.env.E2E_KEEP === '1';
 
@@ -361,6 +367,7 @@ export default async function run() {
     markStep('matches');
     // ——— matches ———
     await openView('Terminarz');
+    await openPlanningMenu(page);
     await page.getByRole('button', { name: 'Generuj mecze' }).click();
     const groupEntries = await waitUntil('24 group matches', async () => {
       const rows = ((await planning()).schedule || []).filter((entry) => entry.source_type === 'group');
@@ -369,8 +376,8 @@ export default async function run() {
     log(`Generated ${groupEntries.length} group matches`);
 
     // nothing placed yet: the empty board already covers the whole day, to its end hour
-    await page.locator('.office-daybar input[type="time"]').nth(0).fill('09:00');
-    await page.locator('.office-daybar input[type="time"]').nth(1).fill('21:00');
+    await page.locator('[data-tour="day-hours"] input[type="time"]').nth(0).fill('09:00');
+    await page.locator('[data-tour="day-hours"] input[type="time"]').nth(1).fill('21:00');
     const emptyBoard = await waitUntil('empty board 09:00–21:00', async () => {
       const state = await page.evaluate(() => {
         const cells = [...document.querySelectorAll('[data-cell]')].map((node) => node.getAttribute('data-cell').split('|')[1]);
@@ -402,21 +409,22 @@ export default async function run() {
       return h * 60 + m + minutes > eh * 60 + em;
     };
     await selectDay(day1);
-    await page.locator('.office-toolbar select').selectOption('group');
-    await page.locator('.office-daybar input[type="time"]').nth(0).fill('09:00');
-    await page.locator('.office-daybar input[type="time"]').nth(1).fill('13:00');
+    await openPlanningMenu(page);
+    await page.locator('#office-planning-menu select').selectOption('group');
+    await page.locator('[data-tour="day-hours"] input[type="time"]').nth(0).fill('09:00');
+    await page.locator('[data-tour="day-hours"] input[type="time"]').nth(1).fill('13:00');
     await page.getByRole('button', { name: 'Rozstaw ten dzień' }).click();
     // a block of the proposal opens the inspector; moving it there moves it on the board
     const proposed = page.locator('[data-schedule-entry][data-minutes]').first();
     await proposed.waitFor({ state: 'visible', timeout: 15000 });
     const proposedId = await proposed.getAttribute('data-schedule-id');
-    await proposed.click();
+    await proposed.dblclick();
     const previewInspector = page.locator('.office-inspector');
     await previewInspector.locator('.office-inspector__preview').waitFor({ state: 'visible', timeout: 5000 });
     const proposedTime = await previewInspector.locator('input[type="time"]').inputValue();
     if (!/^[0-9]{2}:[0-9]{2}$/.test(proposedTime)) throw new Error(`Proposal inspector shows no time: "${proposedTime}"`);
     if (await previewInspector.getByRole('button', { name: 'Zapisz', exact: true }).isVisible()) throw new Error('Saving a single match must wait for the approved proposal');
-    await proposed.click();
+    await page.keyboard.press('Escape');
     log(`Proposal block ${proposedId} at ${proposedTime} opens the inspector (hint shown, saving hidden until approval)`);
     await page.getByRole('button', { name: 'Zatwierdź terminarz' }).click();
     const day1Placed = await waitUntil('day 1 placements', async () => {
@@ -520,7 +528,7 @@ export default async function run() {
 
     markStep('board drawn to scale');
     // the board runs from the day's start to its end hour, and a match is as tall as it lasts
-    await page.locator('.office-daybar input[type="time"]').nth(1).fill('21:00');
+    await page.locator('[data-tour="day-hours"] input[type="time"]').nth(1).fill('21:00');
     const board = await waitUntil('board to 21:00', async () => {
       const state = await page.evaluate(() => {
         const cells = [...document.querySelectorAll('[data-cell]')].map((node) => node.getAttribute('data-cell').split('|')[1]);
@@ -542,7 +550,7 @@ export default async function run() {
     if (!drawerBox || drawerBox.y + drawerBox.height > board.viewport + 1 || drawerBox.y > board.viewport) throw new Error(`The unassigned drawer should stay at the bottom of the screen: ${JSON.stringify(drawerBox)}`);
     await page.screenshot({ path: 'test-results/office-board-scale.png' });
     log(`Board 09:00–21:00 in 15-minute rows of ${board.tick}px; ${minutesSeen.join(' and ')}-minute matches proportional; drawer stays at the bottom`);
-    await page.locator('.office-daybar input[type="time"]').nth(1).fill('13:00');
+    await page.locator('[data-tour="day-hours"] input[type="time"]').nth(1).fill('13:00');
 
     markStep('publish');
     const day2PlacedNow = ((await planning()).schedule || []).filter((entry) => entry.day_date === day2 && isPlaced(entry));
@@ -571,7 +579,7 @@ export default async function run() {
     await selectDay(day1);
     const edited = ((await planning()).schedule || []).find((entry) => entry.day_date === day1 && isPlaced(entry) && entry.source_type === 'group');
     await block(edited.id).scrollIntoViewIfNeeded();
-    await block(edited.id).click();
+    await block(edited.id).dblclick();
     const inspector = page.locator('.office-inspector');
     const courts = await inspector.locator('select').nth(0).locator('option').evaluateAll((options) => options.map((option) => option.value).filter(Boolean));
     const newCourt = courts.find((court) => String(court) !== String(edited.court_id));
@@ -806,8 +814,10 @@ export default async function run() {
     // ——— rematches for one B2 K group ———
     await openView('Terminarz');
     const b2Group = ((await planning()).groups || []).find((group) => Number(group.tournament_category_id) === Number(catB2.id));
+    await openPlanningMenu(page);
     await page.getByRole('button', { name: 'Rewanże…' }).click();
     await page.locator('label').filter({ hasText: b2Group.name }).locator('input[type="checkbox"]').check();
+    await openPlanningMenu(page);
     await page.getByRole('button', { name: 'Generuj rewanże' }).click();
     const rematches = await waitUntil('rematch entries', async () => {
       const found = (await schedule()).filter((entry) => entry.source_type === 'group_rematch' && Number(entry.bracket_group_id) === Number(b2Group.id));
@@ -860,6 +870,7 @@ export default async function run() {
     if (await page.locator('[data-unassigned-entry]').count()) throw new Error('Drawer is not empty after deleting everything');
     log(`"Usuń wszystkie": ${unplacedBefore.length} deleted (manual, rematches and generated) and still gone after a reload`);
 
+    await openPlanningMenu(page);
     await page.getByRole('button', { name: 'Generuj mecze' }).click();
     const regenerated = await waitUntil('fixtures regenerated', async () => {
       const rows = openUnplaced(await schedule()).filter((entry) => entry.source_type !== 'group_rematch');

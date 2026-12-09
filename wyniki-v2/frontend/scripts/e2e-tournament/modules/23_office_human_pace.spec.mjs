@@ -207,7 +207,7 @@ export default async function run() {
     await openView('Terminarz');
     const block = page.locator(`[data-schedule-entry][data-schedule-id="${entry.id}"]`);
     await block.waitFor({ state: 'visible', timeout: 15000 });
-    await block.click();
+    await block.dblclick();
     const inspector = page.locator('.office-inspector');
     await inspector.locator('input[type="time"]').fill('15:30');
     await inspector.locator('input[type="time"]').dispatchEvent('input');

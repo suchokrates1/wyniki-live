@@ -9,6 +9,12 @@ import {
 import { OfficeLoginPage } from '../pages/officeLogin.js';
 import { OfficeSchedulePage } from '../pages/officeSchedule.js';
 
+// the planning toolbar keeps its rarer actions in the "Więcej" menu
+async function openPlanningMenu(page) {
+  const more = page.locator('[data-tour="planning-more"]');
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+}
+
 const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:18087';
 
 export default async function run() {
@@ -29,6 +35,7 @@ export default async function run() {
     const schedulePage = new OfficeSchedulePage(page);
     await schedulePage.navigateToTab();
     await schedulePage.waitForEntries();
+    await openPlanningMenu(page);
     await page.getByRole('button', { name: /Generuj mecze/i }).waitFor({ state: 'visible', timeout: 10000 });
     await page.getByRole('button', { name: /Generuj rewanże/i }).waitFor({ state: 'visible', timeout: 5000 });
     await page.getByRole('button', { name: /Opublikuj wszystkie/i }).waitFor({ state: 'visible', timeout: 5000 });
@@ -38,7 +45,7 @@ export default async function run() {
     if (!body.includes('zakres') || !body.includes('koniec')) {
       throw new Error('Schedule step 2 missing Zakres control');
     }
-    if (!(await page.locator('.office-daybar').isVisible())) {
+    if (!(await page.locator('[data-tour="day-hours"]').isVisible())) {
       throw new Error('Schedule day header missing');
     }
     const courtHeader = await page.locator('.office-timetable__court').first().innerText();

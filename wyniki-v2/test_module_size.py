@@ -24,7 +24,7 @@ RECORDED_LINES = {
     "wyniki/database/brackets.py": 2347,
     "wyniki/database/schedule.py": 1745,
     "frontend/index.html": 1061,
-    "frontend/office.html": 1673,
+    "frontend/office.html": 1691,
     "wyniki/api/admin_tournaments.py": 398,
     "frontend/src/admin/overlay.js": 1284,
     "frontend/src/modules/office/playersView.js": 1135,
