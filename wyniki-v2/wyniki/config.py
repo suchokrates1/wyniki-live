@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     # Logging
     log_level: str = "INFO"
     log_format: str = "json"  # "json" or "console"
+    # A folder on its own volume: the app's log is also written there, so a deploy (which
+    # replaces the container and with it `docker logs`) does not lose a tournament's log.
+    log_dir: str = ""
     
     # Public-site features still being tried out, comma separated (e.g. "court-next").
     # Set per stack in compose; production leaves it empty.
@@ -137,6 +140,35 @@ def setup_logging():
         format="%(message)s",
         level=log_level,
     )
+    if settings.log_dir:
+        add_log_file(settings.log_dir)
+
+
+LOG_FILE_NAME = "wyniki.log"
+LOG_FILE_BYTES = 20 * 1024 * 1024
+LOG_FILE_COUNT = 30  # 600 MB at most: several tournaments back
+
+
+def add_log_file(folder: str) -> logging.Handler | None:
+    """Also write the log to folder/wyniki.log, rotated. One gunicorn worker writes it,
+    so rotation is safe. A folder that cannot be written only costs the copy."""
+    from logging.handlers import RotatingFileHandler
+    from pathlib import Path
+
+    root = logging.getLogger()
+    path = Path(folder) / LOG_FILE_NAME
+    for handler in root.handlers:
+        if isinstance(handler, RotatingFileHandler) and Path(handler.baseFilename) == path.resolve():
+            return handler
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handler = RotatingFileHandler(path, maxBytes=LOG_FILE_BYTES, backupCount=LOG_FILE_COUNT, encoding="utf-8")
+    except OSError as exc:
+        logging.getLogger(__name__).warning("log_file_unavailable %s: %s", path, exc)
+        return None
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    root.addHandler(handler)
+    return handler
 
 
 # Initialize logging

@@ -9,6 +9,8 @@ services:
       - "8087:8080"
     volumes:
       - wyniki_data:/data
+      # the app's log, kept across deploys (see LOG_DIR); not in the data backups
+      - wyniki_logs:/logs
     environment:
       # Flask
       # No default: the app refuses to start without a real key in the host's .env.
@@ -30,6 +32,7 @@ services:
       # Logging
       - LOG_LEVEL=INFO
       - LOG_FORMAT=json
+      - LOG_DIR=/logs
       # Public-site features, comma separated (e.g. court-next); set in the host's .env, off by default
       - PUBLIC_FEATURES=${PUBLIC_FEATURES:-}
 
@@ -74,6 +77,8 @@ volumes:
   wyniki_data:
     external: true
     name: count_wyniki_data
+  wyniki_logs:
+    name: count_wyniki_logs
 
 networks:
   proxy:
