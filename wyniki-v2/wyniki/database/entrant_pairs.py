@@ -15,6 +15,7 @@ from typing import Any
 
 from .entrants import SIDES, _Roster, is_placeholder
 from .phase_labels import category_signature, split_phase
+from .teams import assign_team_start_number
 
 PAIR = " / "
 
@@ -88,10 +89,14 @@ def create_pair_entrants(cursor: sqlite3.Cursor) -> str:
 
 
 def _category(cursor: sqlite3.Cursor, tournament_id: int, signature: tuple, texts: Counter) -> tuple[int, int]:
-    for category_id, label in cursor.execute(
-        "SELECT id, label FROM tournament_categories WHERE tournament_id = ? AND is_doubles = 1", (tournament_id,)
+    # any category whose label names the same one, flagged as doubles or not: labels are unique
+    # per tournament, so a new row with a label already there would stop the migration
+    for category_id, label, is_doubles in cursor.execute(
+        "SELECT id, label, is_doubles FROM tournament_categories WHERE tournament_id = ?", (tournament_id,)
     ).fetchall():
         if category_signature(label) == signature:
+            if not is_doubles:
+                cursor.execute("UPDATE tournament_categories SET is_doubles = 1 WHERE id = ?", (category_id,))
             return int(category_id), 0
     # the spelling used most often, e.g. "B3/B4 Women Doubles" over "B4 - B3 WOMEN DOUBLES"
     label = texts.most_common(1)[0][0]
@@ -117,6 +122,7 @@ def _team(cursor: sqlite3.Cursor, tournament_id: int, category_id: int, key: tup
             "INSERT INTO tournament_teams (tournament_id, category_id, player1_id, player2_id, display_name, pair_key) "
             "VALUES (?, ?, ?, ?, ?, ?)", (tournament_id, category_id, key[0], key[1], display_name, pair_key))
         team_id = int(cursor.lastrowid or 0)
+        assign_team_start_number(cursor, tournament_id, category_id, team_id)  # as the office does
     entrant = cursor.execute("SELECT id FROM entrants WHERE team_id = ?", (team_id,)).fetchone()
     if entrant:
         return int(entrant[0])

@@ -281,3 +281,24 @@ def test_the_grouped_row_is_kept_even_without_a_category(conn):
     fill_entrants(conn.cursor())
 
     assert conn.execute("SELECT player_id, category_id FROM entrants WHERE tournament_id = ?", (tid,)).fetchall() == [(blank, category)]
+
+
+def test_a_pair_reuses_a_category_of_that_name_and_gets_a_start_number(conn):
+    from wyniki.database.entrant_pairs import create_pair_entrants
+    from wyniki.database.entrants import fill_entrants
+
+    tid = _tournament(conn)
+    existing = conn.execute("INSERT INTO tournament_categories (tournament_id, label, is_doubles) "
+                            "VALUES (?, 'B1 Men Doubles', 0)", (tid,)).lastrowid  # not flagged
+    _player(conn, tid, "Jan Nowak", "B1")
+    _player(conn, tid, "Adam Lis", "B1")
+    conn.execute("INSERT INTO matches (court_id, tournament_id, player1_name, player2_name, phase, status) "
+                 "VALUES ('c1', ?, 'Jan Nowak / Adam Lis', 'x', 'B1 Men Doubles — Finał', 'finished')", (tid,))
+    fill_entrants(conn.cursor())
+
+    assert create_pair_entrants(conn.cursor()) == "teams 1, doubles categories 0, sides 1"
+    team = conn.execute("SELECT id, category_id FROM tournament_teams WHERE tournament_id = ?", (tid,)).fetchone()
+    assert team[1] == existing
+    assert conn.execute("SELECT is_doubles FROM tournament_categories WHERE id = ?", (existing,)).fetchone()[0] == 1
+    assert conn.execute("SELECT start_number FROM category_start_numbers WHERE kind = 'team' AND competitor_id = ?",
+                        (team[0],)).fetchone()[0] == 1
