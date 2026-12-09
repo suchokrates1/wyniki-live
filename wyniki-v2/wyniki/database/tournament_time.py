@@ -43,7 +43,7 @@ def _zone(name: str) -> ZoneInfo | None:
 def zone_name(value: object) -> str:
     """A valid IANA zone name; anything else becomes the default."""
     name = str(value or "").strip()
-    return name if name and "/" in name and _zone(name) else DEFAULT_ZONE
+    return name if name and _zone(name) else DEFAULT_ZONE
 
 
 def zone(value: object) -> ZoneInfo:

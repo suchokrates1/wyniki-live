@@ -1752,12 +1752,13 @@ def test_website_active_ignores_review_simulation_after_event_ends(full_app_with
 def test_public_homepage_keeps_finished_event_for_a_week_unless_another_is_live(full_app_with_temp_db):
     from datetime import date, timedelta
     from wyniki import database
+    from wyniki.database.tournament_time import today_in, zone
 
     with database.db_conn() as conn:
         conn.execute("UPDATE tournaments SET active = 0")
         conn.commit()
 
-    today = date.today()
+    today = date.fromisoformat(today_in(zone(None)))  # the tournaments' calendar, not the process's
     finished_id = database.insert_tournament(
         "Just Finished Cup",
         (today - timedelta(days=5)).isoformat(),

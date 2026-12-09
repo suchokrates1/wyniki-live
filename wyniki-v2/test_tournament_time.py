@@ -31,6 +31,7 @@ def db(tmp_path, monkeypatch):
 
 def test_an_unknown_zone_becomes_the_default():
     assert tt.zone_name("Australia/Perth") == "Australia/Perth"
+    assert tt.zone_name("UTC") == "UTC"
     for bad in ("", None, "Mars/Olympus", "UTC+2", "../etc/passwd"):
         assert tt.zone_name(bad) == "Europe/Warsaw"
 
