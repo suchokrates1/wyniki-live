@@ -36,6 +36,8 @@ export default {
   fieldCity: "Miestas",
   fieldCountry: "Šalis (kodas, pvz. DE)",
   fieldLanguage: "Turnyro kalba (skelbėjas ir overlay)",
+  fieldTimezone: "Laiko juosta",
+  timezoneHint: "Laikrodis turnyro vietoje: pagal jį skaičiuojami tvarkaraščio laikai, „šiandien“ ir priminimai.",
   fieldTableOrder: "Grupės lentelės tvarka",
   tableOrderHint: "Kai pergalių skaičius vienodas. Nustatykite prieš pirmąjį mačą.",
   tableOrderWinsSetsGames: "Pergalės, setų skirtumas, geimų skirtumas",

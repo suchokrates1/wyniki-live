@@ -148,7 +148,7 @@ from .court_streams import (
     fetch_watch_urls_for_date,
     get_tournament_court_streams,
     save_tournament_court_streams,
-    today_warsaw,
+    today_by_tournament,
 )
 
 from .start_numbers import (

@@ -20,7 +20,7 @@ middle of a pass cannot repeat them.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone, UTC
+from datetime import datetime, timedelta, tzinfo, UTC
 from typing import Any
 from collections.abc import Mapping
 
@@ -28,6 +28,7 @@ import structlog
 
 from ..database import push_subscriptions
 from ..database import reminders as reminders_db
+from ..database import tournament_time
 from . import notification_texts, schedule_forecast, schedule_forecast_views, web_push
 
 logger = structlog.get_logger()
@@ -49,7 +50,7 @@ MAX_REMINDER_MINUTES = 180
 MAX_OVERDUE_MINUTES = 120
 
 
-def _parse_fixture_start(day_date: str, scheduled_time: str, tz: timezone) -> datetime | None:
+def _parse_fixture_start(day_date: str, scheduled_time: str, tz: tzinfo) -> datetime | None:
     try:
         naive = datetime.strptime(f"{day_date} {scheduled_time}", "%Y-%m-%d %H:%M")
     except (TypeError, ValueError):
@@ -57,7 +58,7 @@ def _parse_fixture_start(day_date: str, scheduled_time: str, tz: timezone) -> da
     return naive.replace(tzinfo=tz)
 
 
-def upcoming_fixtures(now: datetime, tz: timezone) -> list[dict[str, Any]]:
+def upcoming_fixtures(now: datetime, tz: tzinfo | None = None) -> list[dict[str, Any]]:
     """Fixtures worth looking at: due soon, or already overdue and not started.
 
     Overdue ones matter most. A match that should have begun half an hour ago,
@@ -68,13 +69,17 @@ def upcoming_fixtures(now: datetime, tz: timezone) -> list[dict[str, Any]]:
     horizon = now + timedelta(minutes=MAX_REMINDER_MINUTES)
     earliest = now - timedelta(minutes=MAX_OVERDUE_MINUTES)
     fixtures = []
+    # Each fixture is the wall clock of its own tournament's venue; `tz` overrides that in tests.
+    zones = {} if tz else tournament_time.zones_by_tournament()
     for row in reminders_db.published_fixtures_with_times():
-        start = _parse_fixture_start(row["day_date"], row["scheduled_time"], tz)
+        venue = tz or zones.get(int(row["tournament_id"] or 0)) or tournament_time.zone(None)
+        start = _parse_fixture_start(row["day_date"], row["scheduled_time"], venue)
         if not start or not (earliest <= start <= horizon):
             continue
         fixtures.append({
             **row,
             "starts_at": start,
+            "venue_tz": venue,
             "minutes_away": int((start - now).total_seconds() // 60),
         })
     return fixtures
@@ -128,7 +133,7 @@ def _send(fixture: Mapping[str, Any], subscribers: list[dict[str, Any]], kind: s
     return web_push.send_to(subscribers, payload)
 
 
-def run_pass(now: datetime | None = None, tz=schedule_forecast.VENUE_TZ) -> dict[str, int]:
+def run_pass(now: datetime | None = None, tz: tzinfo | None = None) -> dict[str, int]:
     """One sweep. Safe to call as often as you like; each fixture fires once per kind."""
     if not web_push.is_enabled():
         return {"reminders": 0, "delays": 0, "earlier": 0}
@@ -174,7 +179,7 @@ def run_pass(now: datetime | None = None, tz=schedule_forecast.VENUE_TZ) -> dict
         kind = "delay" if shown > 0 else "earlier"
         if not push_subscriptions.claim_send(fixture["id"], kind):
             continue
-        new_time = starts_at.astimezone(tz).strftime("%H:%M")
+        new_time = starts_at.astimezone(fixture["venue_tz"]).strftime("%H:%M")
         size = abs(shown)
         sent = _send(
             fixture, followers(fixture, "notify_delay"), kind,

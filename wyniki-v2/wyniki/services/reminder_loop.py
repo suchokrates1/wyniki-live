@@ -18,7 +18,7 @@ import os
 import structlog
 
 from ..config import settings
-from . import match_reminders, schedule_forecast, web_push
+from . import match_reminders, web_push
 
 logger = structlog.get_logger()
 
@@ -29,19 +29,14 @@ PASS_INTERVAL_SECONDS = 60
 _started = False
 
 
-def _tz():
-    # Fixture times are the venue's wall clock. Reading them as UTC sent every
-    # reminder and delay notice an hour late in winter (two in summer).
-    return schedule_forecast.VENUE_TZ
-
-
 def run_forever() -> None:
     import gevent
 
     logger.info("reminder_loop_started", interval_seconds=PASS_INTERVAL_SECONDS)
     while True:
         try:
-            match_reminders.run_pass(tz=_tz())
+            # fixture times are each tournament's wall clock; run_pass reads every zone itself
+            match_reminders.run_pass()
         except Exception as exc:  # noqa: BLE001 - one bad pass must not end them all
             logger.warning("reminder_loop_pass_failed", error=str(exc), exc_info=True)
         gevent.sleep(PASS_INTERVAL_SECONDS)

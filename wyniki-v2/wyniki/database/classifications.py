@@ -12,7 +12,6 @@ the admin reviews the players who played outside their class and decides per pla
 from __future__ import annotations
 
 import re
-from datetime import date
 from typing import Any
 from collections.abc import Iterable
 
@@ -172,7 +171,10 @@ def record_classification_change(
             cursor.execute("SELECT COALESCE(NULLIF(end_date, ''), start_date) FROM tournaments WHERE id = ?", (int(tournament_id),))
             tournament_row = cursor.fetchone()
             effective_date = str(tournament_row[0] or "") if tournament_row else ""
-        effective_date = effective_date or date.today().isoformat()
+        if not effective_date:
+            from .tournament_time import today_in, zone
+
+            effective_date = today_in(zone(None))
         if not rows and before:
             # the class the player had until now becomes the start of the history
             # undated: nobody recorded when it was given

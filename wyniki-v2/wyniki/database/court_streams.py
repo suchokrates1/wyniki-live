@@ -1,22 +1,23 @@
 """Stream URLs per tournament day and court.
 
-The public live board uses today's URL (Europe/Warsaw) for that court, so the
-play link on the court name swaps itself when the calendar day changes.
+The public live board uses today's URL for that court, today on the calendar of the
+court's tournament (its own time zone), so the play link on the court name swaps
+itself when that day changes.
 """
 from __future__ import annotations
 
+import json
 import threading
 from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import urlparse
-from zoneinfo import ZoneInfo
 
 from ..config import logger
 from .connection import _utc_now, db_conn
 from .courts import fetch_courts_for_tournament
+from .tournament_time import today_for, today_in, zones_by_tournament
 from .tournaments import fetch_tournament
 
-WARSAW = ZoneInfo("Europe/Warsaw")
 ALL_COURTS_ID = "__all__"
 NO_STREAM_URL = "__none__"
 MAX_DAYS = 21
@@ -58,11 +59,9 @@ def invalidate_watch_url_cache() -> None:
         _TODAY_URLS["urls"] = {}
 
 
-def today_warsaw(now: datetime | None = None) -> str:
-    stamp = now or datetime.now(WARSAW)
-    if stamp.tzinfo is None:
-        stamp = stamp.replace(tzinfo=WARSAW)
-    return stamp.astimezone(WARSAW).date().isoformat()
+def today_by_tournament(now: datetime | None = None) -> dict[int, str]:
+    """Today for every tournament, each on its own calendar."""
+    return {tid: today_in(tz, now) for tid, tz in zones_by_tournament().items()}
 
 
 def parse_iso_date(raw: Any) -> date | None:
@@ -158,7 +157,7 @@ def get_tournament_court_streams(tournament_id: int) -> dict[str, Any]:
     ordered_days.extend(extras)
     return {
         "days": ordered_days,
-        "today": today_warsaw(),
+        "today": today_for(tournament_id),
         "courts": _court_payload(courts),
         "links": {day: links.get(day, {cid: "" for cid in court_ids}) for day in ordered_days},
         "shared": {day: shared.get(day, "") for day in ordered_days},
@@ -258,8 +257,14 @@ def save_tournament_court_streams(tournament_id: int, payload: Any) -> dict[str,
 
 
 def fetch_watch_urls_for_date(day: str | None = None) -> dict[str, str]:
-    target = day or today_warsaw()
     use_cache = day is None
+    try:
+        todays = {} if day else today_by_tournament()
+    except Exception as exc:
+        logger.error("fetch_watch_urls_error", error=str(exc), day=day)
+        return {}
+    target = day or ",".join(f"{tid}:{d}" for tid, d in sorted(todays.items()))
+    days = [day] if day else sorted(set(todays.values()))
     if use_cache:
         with _CACHE_LOCK:
             if _TODAY_URLS["day"] == target:
@@ -273,13 +278,16 @@ def fetch_watch_urls_for_date(day: str | None = None) -> dict[str, str]:
             cursor = conn.cursor()
             cursor.execute(
                 """
-                SELECT tournament_id, kort_id, url
+                SELECT tournament_id, kort_id, url, stream_date
                 FROM tournament_court_streams
-                WHERE stream_date = ? AND TRIM(COALESCE(url, '')) != ''
+                WHERE stream_date IN (SELECT value FROM json_each(?)) AND TRIM(COALESCE(url, '')) != ''
                 """,
-                (target,),
+                (json.dumps(days),),
             )
             for row in cursor.fetchall():
+                # without a given day, each row counts only on its own tournament's today
+                if not day and todays.get(int(row["tournament_id"] or 0)) != row["stream_date"]:
+                    continue
                 kid = str(row["kort_id"] or "")
                 url = str(row["url"] or "").strip()
                 if not kid or not url:

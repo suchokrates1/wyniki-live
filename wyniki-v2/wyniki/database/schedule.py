@@ -1,7 +1,7 @@
 """Database access layer submodule."""
 import json
 import sqlite3
-from datetime import datetime, UTC
+from datetime import datetime, tzinfo, UTC
 from typing import Any
 
 from ..config import logger
@@ -337,14 +337,21 @@ def fetch_tournament_schedule(tournament_id: int, *, public_only: bool = False) 
         # empty plan means "no fixtures yet", and they would generate or delete on that.
         raise StorageError("fetch_tournament_schedule") from e
 
-def _parse_schedule_reference_datetime(value: str | None = None) -> datetime:
+def _parse_schedule_reference_datetime(value: str | None = None, tz: tzinfo | None = None) -> datetime:
+    """The venue's wall-clock time to compare with the plan. A time with an offset (the
+    tablet sends UTC) is moved into the tournament's zone; a naive one is taken as is."""
+    from .tournament_time import wall_clock_in, zone
+
+    venue = tz or zone(None)
     if value:
         normalized = str(value).strip().replace("Z", "+00:00")
         try:
-            return datetime.fromisoformat(normalized).replace(tzinfo=None)
+            parsed = datetime.fromisoformat(normalized)
         except ValueError:
-            pass
-    return datetime.now().replace(tzinfo=None)
+            parsed = None
+        if parsed is not None:
+            return wall_clock_in(venue, parsed) if parsed.tzinfo else parsed
+    return wall_clock_in(venue)
 
 def find_suggested_schedule_match(
     tournament_id: int,
@@ -355,7 +362,9 @@ def find_suggested_schedule_match(
     """Return the nearest unlinked schedule entry for a court and reference time."""
     if not tournament_id or not court_id:
         return None
-    reference = _parse_schedule_reference_datetime(reference_time)
+    from .tournament_time import tournament_zone
+
+    reference = _parse_schedule_reference_datetime(reference_time, tournament_zone(tournament_id))
     try:
         with db_conn() as conn:
             cursor = conn.cursor()

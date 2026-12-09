@@ -36,6 +36,8 @@ export default {
   fieldCity: "Miasto",
   fieldCountry: "Kraj (kod, np. DE)",
   fieldLanguage: "Język turnieju (lektor i overlay)",
+  fieldTimezone: "Strefa czasowa",
+  timezoneHint: "Zegar w miejscu turnieju: według niego liczą się godziny planu, „dziś” i przypomnienia.",
   fieldTableOrder: "Kolejność w tabeli grupy",
   tableOrderHint: "Przy równej liczbie zwycięstw. Ustal przed pierwszym meczem.",
   tableOrderWinsSetsGames: "Zwycięstwa, różnica setów, różnica gemów",

@@ -21,9 +21,9 @@ from .schedule_forecast import (
     MAX_SHIFT_MINUTES,
     ROUND_TO_MINUTES,
     SHOW_THRESHOLD_MINUTES,
-    VENUE_TZ,
     forecast_day,
 )
+from ..database import tournament_time
 
 logger = structlog.get_logger()
 
@@ -73,6 +73,7 @@ def forecast_for(tournament_id: int, day_date: str, now: datetime | None = None,
             return hit[1]
     now = now or datetime.now(UTC)
     try:
+        venue = tournament_time.tournament_zone(tournament_id)
         fixtures = forecast_db.fixtures_for_day(tournament_id, day_date)
         live = forecast_db.live_matches_on_courts(sorted({f["court_id"] for f in fixtures if f.get("court_id")}))
     except Exception as exc:  # noqa: BLE001 - a forecast is never worth an error page
@@ -90,20 +91,21 @@ def forecast_for(tournament_id: int, day_date: str, now: datetime | None = None,
         except Exception:  # noqa: BLE001
             return None
 
-    result = forecast_day(fixtures, live, now, prior_pace=prior)
+    result = forecast_day(fixtures, live, now, prior_pace=prior, tz=venue)
     if use_cache:
         _DAY_CACHE[key] = (time.time(), result)
     return result
 
 
-def today_in_venue(now: datetime | None = None) -> str:
-    return (now or datetime.now(UTC)).astimezone(VENUE_TZ).date().isoformat()
+def today_in_venue(tournament_id: int, now: datetime | None = None) -> str:
+    """Today on the tournament's own calendar."""
+    return tournament_time.today_for(tournament_id, now)
 
 
 def public_shifts(tournament_id: int, now: datetime | None = None) -> dict[int, dict[str, Any]]:
     """schedule id -> {"estimated_time": "HH:MM", "time_shift_minutes": int} for today,
     only where the shift is worth showing."""
-    forecast = forecast_for(tournament_id, today_in_venue(now), now)
+    forecast = forecast_for(tournament_id, today_in_venue(tournament_id, now), now)
     out = {}
     for sid, item in forecast.items():
         shown = displayed_shift(sid, item["shift"])
@@ -111,7 +113,7 @@ def public_shifts(tournament_id: int, now: datetime | None = None) -> dict[int, 
             continue
         estimated = item["planned"] + timedelta(minutes=shown)
         out[sid] = {
-            "estimated_time": estimated.astimezone(VENUE_TZ).strftime("%H:%M"),
+            "estimated_time": estimated.astimezone(item["planned"].tzinfo).strftime("%H:%M"),
             "time_shift_minutes": shown,
         }
     return out
@@ -132,14 +134,15 @@ def annotate_for_office(tournament_id: int, entries: list[dict[str, Any]]) -> li
     except Exception as exc:  # noqa: BLE001
         logger.warning("office_duration_prediction_failed", error=str(exc), tournament_id=tournament_id)
         predicted = {}
-    forecast = forecast_for(tournament_id, today_in_venue())
+    venue = tournament_time.tournament_zone(tournament_id)
+    forecast = forecast_for(tournament_id, today_in_venue(tournament_id))
     for entry in entries:
         sid = int(entry.get("id") or 0)
         if sid in predicted:
             entry["predicted_minutes"] = predicted[sid]
         item = forecast.get(sid)
         if item:
-            entry["forecast_time"] = item["estimated"].astimezone(VENUE_TZ).strftime("%H:%M")
+            entry["forecast_time"] = item["estimated"].astimezone(venue).strftime("%H:%M")
             entry["forecast_shift"] = item["shift"]
     return entries
 

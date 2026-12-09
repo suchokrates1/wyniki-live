@@ -347,3 +347,20 @@ def test_fixture_times_are_read_as_the_venue_clock_not_utc(push_app, monkeypatch
 
     # 08:40 UTC is 09:40 in Warsaw: twenty minutes before the match.
     assert match_reminders.run_pass(now=datetime(2026, 12, 5, 8, 40, tzinfo=UTC))["reminders"] == 1
+
+
+def test_a_fixture_abroad_is_read_on_its_own_venue_clock(push_app, monkeypatch):
+    """09:20 in Perth is 01:20 UTC. Read as Polish time it would be hours away."""
+    from wyniki import database
+    from wyniki.services import match_reminders, web_push
+
+    tournament_id = database.insert_tournament("Perth Open", "2026-10-03", "2026-10-04", active=True,
+                                               timezone="Australia/Perth")
+    database.upsert_tournament_schedule_entries(tournament_id, [{
+        "day_date": "2026-10-03", "scheduled_time": "09:20", "court_id": "t1-1", "court_label": "1",
+        "player1_name": "Jan Kowalski", "player2_name": "Adam Nowak", "phase": "Grupowa", "status": "planned",
+    }])
+    _subscribe(push_app, "https://fcm.googleapis.com/fcm/send/perth", {"notify_reminder": True}, lead=30)
+    monkeypatch.setattr(web_push, "_send_one", lambda sub, body: 201)
+
+    assert match_reminders.run_pass(now=datetime(2026, 10, 3, 1, 0, tzinfo=UTC))["reminders"] == 1

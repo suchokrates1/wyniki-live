@@ -33,6 +33,8 @@ from zoneinfo import ZoneInfo
 from . import match_pace
 from .teams import split_team_display_name
 
+# The default only: each tournament has its own zone (database/tournament_time.py) and
+# the callers pass it in.
 VENUE_TZ = ZoneInfo("Europe/Warsaw")
 
 # Measured median gap between one match ending and the next starting was 8 min;

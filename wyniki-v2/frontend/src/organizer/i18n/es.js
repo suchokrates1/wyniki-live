@@ -35,6 +35,8 @@ export default {
   fieldCity: "Ciudad",
   fieldCountry: "País (código, p. ej. DE)",
   fieldLanguage: "Idioma del torneo (locutor y overlay)",
+  fieldTimezone: "Zona horaria",
+  timezoneHint: "El reloj de la sede: los horarios, «hoy» y los recordatorios se rigen por él.",
   fieldTableOrder: "Orden de la tabla del grupo",
   tableOrderHint: "Con el mismo número de victorias. Fíjalo antes del primer partido.",
   tableOrderWinsSetsGames: "Victorias, diferencia de sets, diferencia de juegos",

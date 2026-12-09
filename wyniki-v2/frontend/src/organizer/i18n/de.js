@@ -35,6 +35,8 @@ export default {
   fieldCity: "Stadt",
   fieldCountry: "Land (Code, z. B. DE)",
   fieldLanguage: "Turniersprache (Sprecher und Overlay)",
+  fieldTimezone: "Zeitzone",
+  timezoneHint: "Die Uhr am Turnierort: Spielplanzeiten, „heute“ und Erinnerungen richten sich danach.",
   fieldTableOrder: "Reihenfolge in der Gruppentabelle",
   tableOrderHint: "Bei gleicher Zahl an Siegen. Vor dem ersten Spiel festlegen.",
   tableOrderWinsSetsGames: "Siege, Satzdifferenz, Spieldifferenz",
