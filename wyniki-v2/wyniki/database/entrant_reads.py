@@ -109,11 +109,12 @@ def slot_side(slot: sqlite3.Row, name: str | None, same: SameSide, match: Any = 
 
 
 def winning_side(slot: sqlite3.Row, match: sqlite3.Row, winner: str, same: SameSide) -> int | None:
-    """1 or 2: the side of the slot that won, by the winner's entrant id, else by name."""
+    """1 or 2: the side of the slot that won: by the winner's entrant id; without one (a result
+    decided by sets has no winner name to resolve) by the entrant of the match side that won."""
     by_names = 1 if same(winner, slot["player1_name"]) else 2 if same(winner, slot["player2_name"]) else None
     winner_id = match["winner_entrant_id"]
     if not winner_id:
-        return by_names
+        return slot_side(slot, winner, same, match)
     by_id = 1 if winner_id == slot["entrant1_id"] else 2 if winner_id == slot["entrant2_id"] else None
     if by_id is None:
         return by_names
