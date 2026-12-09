@@ -167,3 +167,21 @@ def test_a_production_shaped_database_keeps_its_rows_through_the_rebuild(tmp_pat
         assert q("SELECT score_a FROM match_history WHERE id = 4") == [('["6"]',)]
     finally:
         conn.close()
+
+
+def test_the_scratch_baseline_does_not_log_column_additions(monkeypatch):
+    from wyniki.database import connection, migrations_align
+
+    lines = []
+
+    class Recorder:
+        def info(self, event, **fields):
+            lines.append(fields.get("action"))
+
+        def __getattr__(self, name):
+            return lambda *args, **kwargs: None
+
+    monkeypatch.setattr(connection, "logger", Recorder())
+    migrations_align._baseline_definitions()
+    assert lines == []
+    assert isinstance(connection.logger, Recorder)

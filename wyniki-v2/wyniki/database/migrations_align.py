@@ -99,12 +99,18 @@ def _backfill_match_history_scores(cursor: sqlite3.Cursor) -> int:
 
 
 def _baseline_definitions() -> tuple[dict[str, Any], dict[str, str], dict[str, list[str]]]:
-    """What baseline_schema creates: described tables, CREATE TABLE text and indexes per table."""
-    from .connection import baseline_schema
+    """What baseline_schema creates: described tables, CREATE TABLE text and indexes per table.
+
+    Built in memory with connection's logger muted: its "added_<column>" lines describe the
+    scratch copy, and in the server log they read as if the live database had just changed.
+    """
+    from . import connection
 
     memory = sqlite3.connect(":memory:")
+    live_logger = connection.logger
+    connection.logger = _Silent()
     try:
-        baseline_schema(memory.cursor())
+        connection.baseline_schema(memory.cursor())
         tables = {name: sql for name, sql in memory.execute(
             "SELECT name, sql FROM sqlite_master WHERE type = 'table'")}
         indexes: dict[str, list[str]] = {}
@@ -113,7 +119,13 @@ def _baseline_definitions() -> tuple[dict[str, Any], dict[str, str], dict[str, l
             indexes.setdefault(table, []).append(sql)
         return describe(memory), tables, indexes
     finally:
+        connection.logger = live_logger
         memory.close()
+
+
+class _Silent:
+    def __getattr__(self, name: str) -> Any:
+        return lambda *args, **kwargs: None
 
 
 def _create_as(sql: str, table: str, new_name: str) -> str:
