@@ -1141,7 +1141,7 @@ def save_autoscheduler_config(tournament_id: int, config: dict[str, Any]) -> dic
     current = get_autoscheduler_config(tournament_id)
     allowed = {
         "start_time", "end_time", "b1_court_id", "b1_court_ids", "category_courts",
-        "slot_minutes", "rest_slots",
+        "slot_minutes", "rest_slots", "selective_plan",
     }
     for key in allowed:
         if key in config and config[key] not in (None, ""):
@@ -1199,8 +1199,13 @@ def generate_autoschedule_proposal(
     phases: list[str] | None = None,
     end_time: str | None = None,
     mode: str = "day",
+    categories: list[str] | None = None,
+    category_court_ids: dict[str, list[str]] | None = None,
 ) -> dict[str, Any]:
     """Build a (non-persisted) auto-placement proposal for the tournament schedule.
+
+    ``categories`` limits it to those categories: the rest keep their slots and block them,
+    and the chosen ones fill the gaps. ``category_court_ids`` keeps courts for a category.
 
     mode "day": the selected day's open matches plus everything unassigned, placed between
     start and end time; what does not fit stays unassigned.
@@ -1211,11 +1216,19 @@ def generate_autoschedule_proposal(
     Returns {config, placements, courts, summary}; each placement carries the schedule entry
     plus the proposed court_id/day_date/scheduled_time (court_id None when it did not fit).
     """
-    from ..services import auto_scheduler
+    from ..services import auto_scheduler, selective_schedule
 
     ensure_group_schedule_entries(tournament_id)
 
     config = get_autoscheduler_config(tournament_id)
+    chosen = selective_schedule.normalize_categories(categories)
+    kept_courts = selective_schedule.normalize_category_courts(category_court_ids, config.get("court_ids") or [], chosen)
+    selective = bool(chosen or kept_courts)
+    if selective:
+        config["category_court_ids"] = kept_courts
+        save_autoscheduler_config(tournament_id, {"selective_plan": {
+            "categories": list(categories or []), "category_court_ids": dict(category_court_ids or {}),
+        }})
     window: dict[str, Any] = {}
     if start_time:
         config["start_time"] = str(start_time)
@@ -1264,6 +1277,8 @@ def generate_autoschedule_proposal(
         return source in {"group", "group_rematch"} or "grup" in phase
 
     def _phase_match(entry) -> bool:
+        if not selective_schedule.entry_selected(entry, chosen):
+            return False
         if not wanted:
             return True
         is_group = _is_group_entry(entry)
@@ -1309,7 +1324,7 @@ def generate_autoschedule_proposal(
                 continue
             occupied_by_day.setdefault(str(entry.get("day_date") or ""), []).append(_fixed(entry))
         matches = [_schedule_entry_match_dict(entry) for entry in entries]
-        placements = auto_scheduler.place_matches_across_days(matches, config, days, occupied_by_day)
+        placements = auto_scheduler.place_matches_across_days(matches, config, days, occupied_by_day, fill_gaps=selective)
     else:
         target_day_str = str(target_day).strip()
         entries = [
@@ -1327,7 +1342,7 @@ def generate_autoschedule_proposal(
             and str(entry.get("day_date") or "").strip() == target_day_str
         ]
         matches = [_schedule_entry_match_dict(entry) for entry in entries]
-        placements = auto_scheduler.place_matches(matches, config, target_day_str, occupied)
+        placements = auto_scheduler.place_matches(matches, config, target_day_str, occupied, fill_gaps=selective)
 
     entry_by_id = {int(entry["id"]): entry for entry in entries if entry.get("id")}
     result_placements = []

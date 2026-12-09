@@ -748,6 +748,8 @@ def office_autoschedule_generate(slot: int):
         phases=data.get('phases') if isinstance(data.get('phases'), list) else None,
         end_time=(data.get('end_time') or None),
         mode=(data.get('mode') or 'day'),
+        categories=data.get('categories') if isinstance(data.get('categories'), list) else None,
+        category_court_ids=data.get('category_court_ids') if isinstance(data.get('category_court_ids'), dict) else None,
     )
     return _json_no_cache(proposal)
 

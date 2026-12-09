@@ -22,6 +22,7 @@ export class OfficeSchedulePage {
         return text.includes('Opublikuj')
           || text.includes('Generuj')
           || text.includes('Kort')
+          || Boolean(document.querySelector('[data-tour="auto-plan"]'))
           || document.querySelectorAll('[data-schedule-entry]').length > 0;
       },
       undefined,

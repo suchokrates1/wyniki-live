@@ -60,7 +60,7 @@ export function createOfficeAutoScheduleView() {
       return this.ot('planning.planTournament');
     },
 
-    async autoGenerate(mode = 'day') {
+    async autoGenerate(mode = 'day', extra = {}) {
       if (!this.token) return;
       const selectedDay = this.autoDayDate;
       if (this.autoEndTime && this.autoStartTime && this.autoEndTime <= this.autoStartTime) {
@@ -77,6 +77,7 @@ export function createOfficeAutoScheduleView() {
           b1_court_ids: b1Courts,
           b1_court_id: b1Courts[0] || '',
           day_date: selectedDay,
+          ...extra,
         };
         if (this.autoPhaseScope && this.autoPhaseScope !== 'all') {
           body.phases = [this.autoPhaseScope];
@@ -143,6 +144,10 @@ export function createOfficeAutoScheduleView() {
         }));
       if (!placements.length) {
         this.showToast(this.ot('toast.noPlacements'), 'warning');
+        return;
+      }
+      if (this.autoProposal.some((entry) => this.autoKeptClash(entry))) {
+        this.showToast(this.ot('toast.keptClash'), 'warning');
         return;
       }
       this.autoLoading = true;
@@ -540,13 +545,21 @@ export function createOfficeAutoScheduleView() {
       const day = this.autoDayDate;
       const sortByTime = (a, b) => String(a.scheduled_time || '').localeCompare(String(b.scheduled_time || ''));
       if (this.autoIsPreview()) {
-        return this.autoProposal
+        // matches left out of the proposal stay on the board, so the proposal is seen around them
+        const proposed = new Set(this.autoProposal.map(p => String(this.autoEntryId(p))));
+        const kept = (this.planningSchedule || []).filter(e => !proposed.has(String(this.autoEntryId(e))));
+        return [...this.autoProposal, ...kept]
           .filter(p => String(p.court_id) === String(courtId) && p.day_date === day && p.scheduled_time)
           .sort(sortByTime);
       }
       return (this.planningSchedule || [])
         .filter(e => String(e.court_id) === String(courtId) && e.day_date === day && e.scheduled_time)
         .sort(sortByTime);
+    },
+
+    /** A board match the proposal does not move: shown, not draggable. */
+    autoKeptInPreview(entry) {
+      return this.autoIsPreview() && !Object.prototype.hasOwnProperty.call(entry || {}, 'schedule_id');
     },
 
     autoIsUnplacedEntry(entry) {
@@ -781,6 +794,10 @@ export function createOfficeAutoScheduleView() {
         day_date: day,
         scheduled_time: dropTime,
       };
+      if (this.autoKeptClash(proposal[index])) {
+        this.showToast(this.ot('toast.keptClash'), 'warning');
+        return;
+      }
       this.autoProposal = proposal;
     },
 

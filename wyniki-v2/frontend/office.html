@@ -288,49 +288,69 @@
       <template x-if="activeTab === 'planning'">
       <section class="office-view office-view--schedule" x-transition:enter="office-view-enter" x-transition:enter-start="office-view-enter-from" x-transition:enter-end="office-view-enter-to">
         <div class="office-toolbar">
-          <div class="office-toolbar__quiet">
-            <button type="button" class="office-btn office-btn--ghost" data-tour="generate" @click="generatePlanningSchedule()" x-text="ot('planning.generateMatches')"></button>
-            <button type="button" class="office-btn office-btn--ghost" @click="generatePlanningRematch()" x-text="ot('planning.generateRematch')"></button>
-            <button type="button" class="office-btn office-btn--ghost" :class="{'is-armed': planningRematchOpen}" :aria-expanded="planningRematchOpen" @click="planningRematchOpen = !planningRematchOpen" x-text="ot('planning.rematchesToggle')"></button>
-            <button type="button" class="office-btn office-btn--ghost" :class="{'is-armed': planningManualOpen}" :aria-expanded="planningManualOpen" @click="planningManualOpen = !planningManualOpen" x-text="planningManualOpen ? ot('planning.hideManual') : ot('planning.showManual')"></button>
+          <div class="office-toolbar__day">
+            <div class="office-daybar__tabs" data-tour="day-tabs" role="tablist" :aria-label="ot('planning.daysNav')" x-show="planningTournamentDays().length">
+                  <template x-for="(day, index) in planningTournamentDays()" :key="'planning_day_tab_'+day">
+                    <button type="button"
+                      class="office-daytab"
+                      role="tab"
+                      :aria-selected="autoDayDate === day"
+                      :class="{'is-active': autoDayDate === day}"
+                      @click="selectPlanningDay(day)">
+                      <span x-text="planningDayLabel(day, index)"></span>
+                      <span class="office-daytab__count" x-show="autoIsPreview()" x-text="planningDayProposalCount(day)"></span>
+                    </button>
+                  </template>
+                </div>
+            <div class="office-daybar__hours" data-tour="day-hours">
+              <svg class="office-daybar__clock" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+              <input type="time" class="input input-bordered input-sm" :aria-label="ot('planning.startTime')" :title="ot('planning.startTime')" x-model="autoStartTime" @change="autoSaveDayHours()">
+              <span aria-hidden="true">–</span>
+              <input type="time" class="input input-bordered input-sm" :aria-label="ot('planning.endTime')" :title="ot('planning.endTime')" x-model="autoEndTime" @change="autoSaveDayHours()">
+            </div>
           </div>
 
           <div class="office-toolbar__work">
-            <label class="office-field">
-              <span class="office-kicker" x-text="ot('planning.scope')"></span>
-              <select class="select select-bordered select-sm" x-model="autoPhaseScope">
-                <option value="group" x-text="ot('planning.scopeGroup')"></option>
-                <option value="knockout" x-text="ot('planning.scopeKnockout')"></option>
-                <option value="all" x-text="ot('planning.scopeAll')"></option>
-              </select>
-            </label>
-            <button type="button" class="office-btn office-btn--ghost" :class="{'is-busy': autoLoading}" :aria-disabled="autoLoading" @click="autoGenerate('all')" x-text="autoPlanAllLabel()"></button>
             <button type="button" class="office-btn office-btn--primary" data-tour="auto-plan" :class="{'is-busy': autoLoading}" :aria-disabled="autoLoading" @click="autoGenerate('day')">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18M8 14h3M8 17h5"></path></svg>
               <span x-text="ot('planning.planDay')"></span>
             </button>
+            <button type="button" class="office-btn office-btn--ghost" data-open-selective-plan :class="{'is-busy': autoLoading}" :aria-disabled="autoLoading" @click="openSelectivePlan($event)" x-text="ot('planning.selectiveOpen')"></button>
+            <div class="office-menu" @click.outside="planningMenuOpen = false" @keydown.escape.stop="if (planningMenuOpen) { planningMenuOpen = false; $refs.planningMoreButton.focus() }">
+              <button type="button" class="office-btn office-btn--ghost" x-ref="planningMoreButton" data-tour="planning-more" aria-controls="office-planning-menu" :aria-expanded="planningMenuOpen" @click="planningMenuOpen = !planningMenuOpen">
+                <span x-text="ot('planning.moreActions')"></span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+              </button>
+              <div id="office-planning-menu" class="office-menu__panel" x-show="planningMenuOpen" x-cloak x-transition.opacity.duration.120ms @click="if ($event.target.closest('button')) planningMenuOpen = false">
+                <div class="office-menu__group">
+                  <label class="office-field">
+                    <span class="office-kicker" x-text="ot('planning.scope')"></span>
+                    <select class="select select-bordered select-sm" x-model="autoPhaseScope">
+                      <option value="group" x-text="ot('planning.scopeGroup')"></option>
+                      <option value="knockout" x-text="ot('planning.scopeKnockout')"></option>
+                      <option value="all" x-text="ot('planning.scopeAll')"></option>
+                    </select>
+                  </label>
+                  <button type="button" class="office-menu__item" :class="{'is-busy': autoLoading}" :aria-disabled="autoLoading" @click="autoGenerate('all')" x-text="autoPlanAllLabel()"></button>
+                </div>
+                <div class="office-menu__group">
+                  <button type="button" class="office-menu__item" data-tour="generate" @click="generatePlanningSchedule()" x-text="ot('planning.generateMatches')"></button>
+                  <button type="button" class="office-menu__item" @click="generatePlanningRematch()" x-text="ot('planning.generateRematch')"></button>
+                  <button type="button" class="office-menu__item" :aria-pressed="planningRematchOpen" @click="planningRematchOpen = !planningRematchOpen" x-text="ot('planning.rematchesToggle')"></button>
+                  <button type="button" class="office-menu__item" :aria-pressed="planningManualOpen" @click="planningManualOpen = !planningManualOpen" x-text="planningManualOpen ? ot('planning.hideManual') : ot('planning.showManual')"></button>
+                  <button type="button" class="office-menu__item" data-open-schedule-notes data-tour="notes-open" x-show="!autoIsPreview()" @click="openScheduleNotes({ day: autoDayDate })" x-text="ot('scheduleNotes.openFromSchedule')"></button>
+                </div>
+                <div class="office-menu__group" x-show="planningTournamentDays().length && !autoIsPreview()">
+                  <button type="button" class="office-menu__item office-menu__item--danger" :class="{'is-busy': autoLoading}" :aria-disabled="autoLoading" @click="clearPlanningDay()" x-text="ot('planning.clearDay')"></button>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="office-toolbar__public">
-            <button type="button"
-                    class="office-btn office-btn--ghost"
-                    data-open-schedule-notes
-                    data-tour="notes-open"
-                    x-show="!autoIsPreview()"
-                    @click="openScheduleNotes({ day: autoDayDate })"
-                    x-text="ot('scheduleNotes.openFromSchedule')"></button>
             <button type="button" class="office-btn office-btn--ok" data-tour="publish" :class="{'is-busy': planningPublishing}" :aria-disabled="planningPublishing" @click="openPublishModal()">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg>
               <span x-text="ot('planning.publishAll')"></span>
-            </button>
-            <button type="button"
-                    class="office-btn office-btn--danger office-btn--fill"
-                    x-show="planningTournamentDays().length && !autoIsPreview()"
-                    :class="{'is-busy': autoLoading}"
-                    :aria-disabled="autoLoading"
-                    @click="clearPlanningDay()">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M8 7l.7 12h6.6L16 7"></path></svg>
-              <span x-text="ot('planning.clearDay')"></span>
             </button>
           </div>
         </div>
@@ -356,36 +376,44 @@
               </div>
             </div>
 
-        <div class="office-workspace">
+          <div class="office-panel office-manual" x-show="planningManualOpen" x-cloak>
+            <div class="grid gap-3 lg:grid-cols-6">
+              <input type="date" class="input input-bordered bg-white/90" x-model="planningNewSchedule.day_date">
+              <input type="time" class="input input-bordered bg-white/90" x-model="planningNewSchedule.scheduled_time">
+              <select class="select select-bordered bg-white/90" x-model="planningNewSchedule.court_id">
+                <option value="" x-text="ot('planning.courtQuestion')"></option>
+                <template x-for="court in planningCourts" :key="'office_new_schedule_court_'+court.kort_id">
+                  <option :value="court.kort_id" x-text="court.name || court.kort_id"></option>
+                </template>
+              </select>
+              <input type="text" class="input input-bordered bg-white/90" :placeholder="ot('planning.categoryPlaceholder')" x-model="planningNewSchedule.category_name">
+              <input type="text" class="input input-bordered bg-white/90" :placeholder="ot('planning.phasePlaceholder')" x-model="planningNewSchedule.phase">
+              <select class="select select-bordered bg-white/90" x-model="planningNewSchedule.status">
+                <template x-for="option in scheduleStatusOptions()" :key="'office_new_status_'+option.value">
+                  <option :value="option.value" x-text="option.label"></option>
+                </template>
+              </select>
+              <select class="select select-bordered bg-white/90 lg:col-span-2" x-model="planningNewSchedule.player1_name">
+                <option value="" x-text="planningScheduleCategoryIsDoubles() ? ot('planning.competitor1') : ot('planning.player1')"></option>
+                <template x-for="name in planningScheduleNameOptions()" :key="'office_new_p1_'+name">
+                  <option :value="name" x-text="name"></option>
+                </template>
+              </select>
+              <select class="select select-bordered bg-white/90 lg:col-span-2" x-model="planningNewSchedule.player2_name">
+                <option value="" x-text="planningScheduleCategoryIsDoubles() ? ot('planning.competitor2') : ot('planning.player2')"></option>
+                <template x-for="name in planningScheduleNameOptions()" :key="'office_new_p2_'+name">
+                  <option :value="name" x-text="name"></option>
+                </template>
+              </select>
+              <input type="text" class="input input-bordered bg-white/90" :placeholder="ot('planning.notesPlaceholder')" x-model="planningNewSchedule.notes_public">
+              <button type="button" class="btn office-btn-primary" @click="addPlanningScheduleEntry()" x-text="ot('planning.add')"></button>
+            </div>
+          </div>
+
+        <div class="office-workspace" :class="{'is-side-collapsed': planningDrawerCollapsed}">
           <div class="office-stage">
-            <p class="office-hint" x-show="!autoIsPreview()" x-text="ot('planning.dragHint')"></p>
             <div class="office-board">
-              <div class="office-daybar">
-                <div class="office-daybar__tabs" data-tour="day-tabs" role="tablist" :aria-label="ot('planning.daysNav')" x-show="planningTournamentDays().length">
-                  <template x-for="(day, index) in planningTournamentDays()" :key="'planning_day_tab_'+day">
-                    <button type="button"
-                      class="office-daytab"
-                      role="tab"
-                      :aria-selected="autoDayDate === day"
-                      :class="{'is-active': autoDayDate === day}"
-                      @click="selectPlanningDay(day)">
-                      <span x-text="planningDayLabel(day, index)"></span>
-                      <span class="office-daytab__count" x-show="autoIsPreview()" x-text="planningDayProposalCount(day)"></span>
-                    </button>
-                  </template>
-                </div>
-                <div class="office-daybar__hours" data-tour="day-hours">
-                  <label class="office-field">
-                    <span class="office-kicker" x-text="ot('planning.startTime')"></span>
-                    <input type="time" class="input input-bordered input-sm" x-model="autoStartTime" @change="autoSaveDayHours()">
-                  </label>
-                  <label class="office-field">
-                    <span class="office-kicker" x-text="ot('planning.endTime')"></span>
-                    <input type="time" class="input input-bordered input-sm" x-model="autoEndTime" @change="autoSaveDayHours()">
-                  </label>
-                </div>
-              </div>
-              <div class="office-timetable-wrap" x-effect="animateBoardDay(autoDayDate, $el)">
+              <div class="office-timetable-wrap" x-effect="animateBoardDay(autoDayDate, $el)" @scroll.passive="placePlanningPopover()">
               <div class="office-timetable" :style="officeTimetableStyle()">
                 <div class="office-timetable__corner" style="grid-column: 1; grid-row: 1;"></div>
                 <template x-for="court in autoCourts" :key="'gridh_'+court.kort_id">
@@ -429,10 +457,16 @@
                                autoIsPlaceholder(block.entry) ? 'is-placeholder' : '',
                                planningOpenCardId === autoEntryId(block.entry) ? 'is-selected' : ''
                              ]"
-                             :draggable="!autoLoading"
+                             :draggable="!autoLoading && !autoKeptInPreview(block.entry)"
+                             :data-kept="autoKeptInPreview(block.entry) ? '' : null"
                              @dragstart="onAutoDragStart(block.entry, $event)"
                              @dragend="autoDragId = null; planningDropCell = null"
-                             @click="togglePlanningCard(block.entry)">
+                             tabindex="0"
+                             aria-haspopup="dialog"
+                             @click="selectPlanningCard(block.entry)"
+                             @dblclick="openPlanningPopover(block.entry)"
+                             @keydown.enter.prevent="openPlanningPopover(block.entry)"
+                             @keydown.escape="closePlanningPopover(true)">
                           <span class="sr-only" x-text="block.entry.scheduled_time"></span>
                           <div class="office-block__tag">
                             <span x-text="officeDisplayLabel(block.entry.category_name)"></span>
@@ -451,83 +485,48 @@
               </div>
               </div>
             </div>
-
-        <div class="mt-4">
-
-          <div class="office-panel office-manual" x-show="planningManualOpen" x-cloak>
-            <div class="grid gap-3 lg:grid-cols-6">
-              <input type="date" class="input input-bordered bg-white/90" x-model="planningNewSchedule.day_date">
-              <input type="time" class="input input-bordered bg-white/90" x-model="planningNewSchedule.scheduled_time">
-              <select class="select select-bordered bg-white/90" x-model="planningNewSchedule.court_id">
-                <option value="" x-text="ot('planning.courtQuestion')"></option>
-                <template x-for="court in planningCourts" :key="'office_new_schedule_court_'+court.kort_id">
-                  <option :value="court.kort_id" x-text="court.name || court.kort_id"></option>
-                </template>
-              </select>
-              <input type="text" class="input input-bordered bg-white/90" :placeholder="ot('planning.categoryPlaceholder')" x-model="planningNewSchedule.category_name">
-              <input type="text" class="input input-bordered bg-white/90" :placeholder="ot('planning.phasePlaceholder')" x-model="planningNewSchedule.phase">
-              <select class="select select-bordered bg-white/90" x-model="planningNewSchedule.status">
-                <template x-for="option in scheduleStatusOptions()" :key="'office_new_status_'+option.value">
-                  <option :value="option.value" x-text="option.label"></option>
-                </template>
-              </select>
-              <select class="select select-bordered bg-white/90 lg:col-span-2" x-model="planningNewSchedule.player1_name">
-                <option value="" x-text="planningScheduleCategoryIsDoubles() ? ot('planning.competitor1') : ot('planning.player1')"></option>
-                <template x-for="name in planningScheduleNameOptions()" :key="'office_new_p1_'+name">
-                  <option :value="name" x-text="name"></option>
-                </template>
-              </select>
-              <select class="select select-bordered bg-white/90 lg:col-span-2" x-model="planningNewSchedule.player2_name">
-                <option value="" x-text="planningScheduleCategoryIsDoubles() ? ot('planning.competitor2') : ot('planning.player2')"></option>
-                <template x-for="name in planningScheduleNameOptions()" :key="'office_new_p2_'+name">
-                  <option :value="name" x-text="name"></option>
-                </template>
-              </select>
-              <input type="text" class="input input-bordered bg-white/90" :placeholder="ot('planning.notesPlaceholder')" x-model="planningNewSchedule.notes_public">
-              <button type="button" class="btn office-btn-primary" @click="addPlanningScheduleEntry()" x-text="ot('planning.add')"></button>
-            </div>
           </div>
-        </div>
 
-            <section class="office-drawer" data-tour="drawer"
-                     :class="{'is-collapsed': planningDrawerCollapsed, 'is-dropzone': autoDragId && !autoIsUnplacedEntry(planningDraggedEntry())}"
-                     aria-labelledby="office-drawer-title"
-                     @dragover.prevent
-                     @drop.prevent="onDrawerDrop()">
-              <div class="office-drawer__head">
+          <section class="office-drawer" data-tour="drawer"
+                   :class="{'is-collapsed': planningDrawerCollapsed, 'is-dropzone': autoDragId && !autoIsUnplacedEntry(planningDraggedEntry())}"
+                   aria-labelledby="office-drawer-title"
+                   @dragover.prevent
+                   @drop.prevent="onDrawerDrop()">
+            <div class="office-drawer__head">
+              <button type="button"
+                      class="office-drawer__toggle"
+                      :aria-expanded="!planningDrawerCollapsed"
+                      aria-controls="office-drawer-body"
+                      :aria-label="planningDrawerCollapsed ? ot('planning.drawerExpand') : ot('planning.collapse')"
+                      :title="planningDrawerCollapsed ? ot('planning.drawerExpand') : ot('planning.collapse')"
+                      @click="planningDrawerCollapsed = !planningDrawerCollapsed">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
+              </button>
+              <h2 id="office-drawer-title" class="office-drawer__title" x-text="ot('planning.unassignedShort', { count: autoUnplacedCount() })"></h2>
+              <button type="button"
+                      class="office-drawer__clear"
+                      x-show="autoUnplacedCount() && !planningDrawerCollapsed && !autoIsPreview()"
+                      :class="{'is-busy': autoLoading}"
+                      :aria-disabled="autoLoading"
+                      @click="deleteAllUnassigned()"
+                      x-text="ot('planning.deleteAllUnassigned')"></button>
+            </div>
+            <div class="office-drawer__tabs" role="tablist" :aria-label="ot('planning.category')" x-show="!planningDrawerCollapsed && autoUnplacedCount()">
+              <template x-for="tab in autoUnplacedCategoryTabs()" :key="'drawer_tab_'+tab.key">
                 <button type="button"
-                        class="office-drawer__toggle"
-                        :aria-expanded="!planningDrawerCollapsed"
-                        :aria-label="planningDrawerCollapsed ? ot('planning.drawerExpand') : ot('planning.collapse')"
-                        @click="planningDrawerCollapsed = !planningDrawerCollapsed">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg>
+                        role="tab"
+                        class="office-drawer__tab"
+                        :class="{'is-active': planningDrawerCategoryKey() === tab.key}"
+                        :aria-selected="planningDrawerCategoryKey() === tab.key"
+                        @click="planningDrawerCategory = tab.key">
+                  <span x-text="tab.label"></span>
+                  <span class="office-drawer__count" x-text="tab.count"></span>
                 </button>
-                <h2 id="office-drawer-title" class="office-drawer__title" x-text="ot('planning.unassignedShort', { count: autoUnplacedCount() })"></h2>
-                <div class="office-drawer__tabs" role="tablist" :aria-label="ot('planning.category')" x-show="!planningDrawerCollapsed && autoUnplacedCount()">
-                  <template x-for="tab in autoUnplacedCategoryTabs()" :key="'drawer_tab_'+tab.key">
-                    <button type="button"
-                            role="tab"
-                            class="office-drawer__tab"
-                            :class="{'is-active': planningDrawerCategoryKey() === tab.key}"
-                            :aria-selected="planningDrawerCategoryKey() === tab.key"
-                            @click="planningDrawerCategory = tab.key">
-                      <span x-text="tab.label"></span>
-                      <span class="office-drawer__count" x-text="tab.count"></span>
-                    </button>
-                  </template>
-                </div>
-                <span class="office-drawer__spacer"></span>
-                <span class="office-drawer__hint" x-show="autoDragId && !autoIsUnplacedEntry(planningDraggedEntry())" x-text="ot('planning.drawerDrop')"></span>
-                <button type="button"
-                        class="office-btn office-btn--danger"
-                        x-show="autoUnplacedCount() && !planningDrawerCollapsed"
-                        :class="{'is-busy': autoLoading}"
-                        :aria-disabled="autoLoading"
-                        @click="deleteAllUnassigned()"
-                        x-text="ot('planning.deleteAllUnassigned')"></button>
-              </div>
-              <div class="office-drawer__body" x-show="!planningDrawerCollapsed">
-                <p class="office-hint office-drawer__empty" x-show="!autoUnplacedCount()" x-text="ot('planning.drawerEmpty')"></p>
+              </template>
+            </div>
+            <div class="office-drawer__body" id="office-drawer-body" x-show="!planningDrawerCollapsed">
+              <p class="office-drawer__hint" x-show="autoDragId && !autoIsUnplacedEntry(planningDraggedEntry())" x-text="ot('planning.drawerDrop')"></p>
+              <p class="office-hint office-drawer__empty" x-show="!autoUnplacedCount()" x-text="ot('planning.drawerEmpty')"></p>
                 <div class="office-drawer__cards" role="tabpanel" x-show="autoUnplacedCount()">
                   <template x-for="entry in autoUnplacedForDrawer()" :key="'autounp_'+(entry.schedule_id || entry.id)">
                     <div class="office-drawer__card"
@@ -537,7 +536,12 @@
                          :draggable="!autoLoading"
                          @dragstart="onAutoDragStart(entry, $event)"
                          @dragend="autoDragId = null; planningDropCell = null"
-                         @click="togglePlanningCard(entry)">
+                         tabindex="0"
+                         aria-haspopup="dialog"
+                         @click="selectPlanningCard(entry)"
+                         @dblclick="openPlanningPopover(entry)"
+                         @keydown.enter.self.prevent="openPlanningPopover(entry)"
+                         @keydown.escape="closePlanningPopover(true)">
                       <button type="button"
                               class="office-drawer__remove"
                               :title="ot('planning.removeEntry')"
@@ -559,13 +563,29 @@
                     </div>
                   </template>
                 </div>
-              </div>
-            </section>
-          </div>
+            </div>
+            <p class="office-drawer__foot office-hint" x-show="!planningDrawerCollapsed && !autoIsPreview()" x-text="ot('planning.dragHint')"></p>
+          </section>
 
-          <aside class="office-inspector office-panel" x-effect="trackPlanningInspector(planningOpenCardId, $el)">
-            <div class="office-kicker" x-text="ot('planning.inspectorTitle')"></div>
-            <p class="mt-2 text-sm text-slate-500 office-anim-fade" x-show="!planningOpenCardId && !planningInspectorLeavingId" x-text="ot('planning.inspectorEmpty')"></p>
+          <aside class="office-inspector office-popover"
+                 data-planning-popover
+                 role="dialog"
+                 aria-modal="false"
+                 aria-labelledby="office-popover-title"
+                 :class="'is-' + planningPopoverSide"
+                 :style="planningPopoverStyle"
+                 x-show="planningPopoverShown()"
+                 x-cloak
+                 x-effect="trackPlanningInspector(planningOpenCardId, $el); void planningSchedule; void autoProposal; $nextTick(() => placePlanningPopover())"
+                 @resize.window="placePlanningPopover()"
+                 @click.outside="onPlanningPopoverOutside($event)"
+                 @keydown.escape.stop="closePlanningPopover(true)">
+            <div class="office-popover__head">
+              <div class="office-kicker" id="office-popover-title" x-text="ot('planning.inspectorTitle')"></div>
+              <button type="button" class="office-popover__close" :aria-label="ot('modals.close')" :title="ot('modals.close')" @click="closePlanningPopover(true)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+              </button>
+            </div>
             <template x-for="entry in planningInspectorEntries()" :key="'insp_'+autoEntryId(entry)">
               <div class="mt-3 space-y-2 office-inspector__entry" :class="{'is-leaving': !planningOpenCardId}" @input="planningEditRevision++; planningInspectorDirtyId = autoEntryId(entry)" @change="planningEditRevision++; planningInspectorDirtyId = autoEntryId(entry)">
                 <div class="text-sm font-semibold leading-tight space-y-0.5">
@@ -678,12 +698,17 @@
           </div>
         </div>
 
-        <div class="mt-5 rounded-[16px] border border-slate-200/80 bg-white/65 p-4" data-tour="categories" x-show="tournamentCategories.length && !categorySetupOpen">
+        <div class="mt-5 rounded-[16px] border border-slate-200/80 bg-white/65 p-4" data-tour="categories" x-show="tournamentCategories.length && !categorySetupOpen"
+             x-data="{ catsOpen: null, catsShown() { return this.catsOpen ?? !(planningSchedule || []).length } }">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="office-kicker" x-text="ot('planning.tournamentCategories')"></div>
-            <button type="button" class="text-sm font-semibold text-emerald-700" @click="categorySetupOpen = true" x-text="'+ ' + ot('planning.addCategory')"></button>
+            <div class="flex items-center gap-4">
+              <button type="button" class="text-sm font-semibold text-emerald-700" x-show="catsShown()" @click="categorySetupOpen = true" x-text="'+ ' + ot('planning.addCategory')"></button>
+              <button type="button" class="text-sm font-semibold text-emerald-700" aria-controls="office-categories-list" :aria-expanded="catsShown()" @click="catsOpen = !catsShown()" data-categories-toggle x-text="catsShown() ? ot('planning.collapse') : ot('planning.showCategories')"></button>
+            </div>
           </div>
-          <div class="mt-2 flex flex-wrap gap-2">
+          <p class="office-categories__summary" x-show="!catsShown()" x-text="tournamentCategories.filter(c => c.is_active !== 0).map(c => officeDisplayLabel(c.label) + ' ' + autoCategoryMinutes(c) + ' ' + ot('planning.min')).join(' · ')"></p>
+          <div class="mt-2 flex flex-wrap gap-2" id="office-categories-list" x-show="catsShown()">
             <template x-for="cat in tournamentCategories.filter(c => c.is_active !== 0)" :key="'tcat_'+cat.id">
               <div class="rounded-xl border border-slate-200 bg-white/90 px-3 py-2 text-sm flex items-center gap-2">
                 <span class="font-semibold" x-text="officeDisplayLabel(cat.label)"></span>
@@ -1385,12 +1410,14 @@
           </label>
         </template>
       </fieldset>
-      <div class="mt-6 flex justify-end gap-2">
+      <div class="mt-6 flex justify-end gap-2 office-modal__foot">
         <button type="button" class="btn btn-ghost" @click="closePublishModal()" x-text="ot('modals.cancel')"></button>
         <button type="button" class="btn office-btn-primary" data-publish-confirm :class="{'is-busy': planningPublishing}" :aria-disabled="planningPublishing" @click="confirmPublishSchedule()" x-text="ot('planning.publishConfirm')"></button>
       </div>
     </section>
   </div>
+
+  <div id="office-selective-plan"></div>
 
   <div class="office-modal-backdrop" x-show="planningReplaceModalOpen" x-transition.opacity x-cloak @keydown.escape.window="closePlanningReplaceModal()">
     <section class="office-modal office-panel" @click.away="closePlanningReplaceModal()" role="dialog" aria-modal="true" :aria-label="ot('planning.replaceScheduleModalTitle')">
@@ -1402,7 +1429,7 @@
         </div>
         <button type="button" class="btn btn-sm btn-ghost" @click="closePlanningReplaceModal()" x-text="ot('modals.close')"></button>
       </div>
-      <div class="mt-6 flex justify-end gap-2 flex-wrap">
+      <div class="mt-6 flex justify-end gap-2 flex-wrap office-modal__foot">
         <button type="button" class="btn btn-ghost" data-replace-schedule-keep @click="keepPlanningScheduleAfterGroups()" x-text="ot('planning.replaceScheduleKeep')"></button>
         <button type="button" class="btn office-btn-primary" data-replace-schedule-confirm :class="{'is-busy': planningReplaceApplying}" :aria-disabled="planningReplaceApplying" @click="replacePlanningScheduleAfterGroups()" x-text="ot('planning.replaceScheduleConfirm')"></button>
       </div>
@@ -1554,7 +1581,7 @@
         </div>
       </div>
 
-      <div class="mt-8 flex justify-end gap-3">
+      <div class="mt-8 flex justify-end gap-3 office-modal__foot">
         <button type="button" class="btn btn-ghost" @click="closeAddMatchModal()" x-text="ot('modals.cancel')"></button>
         <button type="button" class="btn office-btn-primary" @click="addOfficeMatchResult()" x-text="ot('modals.saveResult')"></button>
       </div>
@@ -1637,7 +1664,7 @@
         </div>
       </template>
 
-      <div class="mt-8 flex justify-end gap-3">
+      <div class="mt-8 flex justify-end gap-3 office-modal__foot">
         <button type="button" class="btn btn-ghost" @click="closeEditModal()" x-text="ot('modals.cancel')"></button>
         <button type="button" class="btn office-btn-accent" @click="saveOfficeMatchEdit()" x-text="ot('modals.saveCorrection')"></button>
       </div>

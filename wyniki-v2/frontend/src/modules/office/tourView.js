@@ -11,13 +11,13 @@ export const OFFICE_TOUR_STEPS = [
   { id: 'formats', view: 'draws', targets: ['[data-tour="formats"]'] },
   { id: 'formatConfirm', view: 'draws', targets: ['[data-tour="draw-confirm"]'] },
   { id: 'b1Courts', view: 'planning', targets: ['[data-tour="b1-court"]'] },
-  { id: 'generate', view: 'planning', targets: ['[data-tour="generate"]'] },
+  { id: 'generate', view: 'planning', menu: true, targets: ['[data-tour="generate"]', '[data-tour="planning-more"]'] },
   { id: 'hours', view: 'planning', targets: ['[data-tour="day-hours"]'] },
   { id: 'autoPlan', view: 'planning', targets: ['[data-tour="auto-plan"]'] },
   { id: 'days', view: 'planning', targets: ['[data-tour="day-tabs"]'] },
   { id: 'drag', view: 'planning', targets: ['[data-tour="drawer"]'] },
   { id: 'publish', view: 'planning', targets: ['[data-tour="approve"]', '[data-tour="publish"]'] },
-  { id: 'notesOpen', view: 'planning', targets: ['[data-tour="notes-open"]'] },
+  { id: 'notesOpen', view: 'planning', menu: true, targets: ['[data-tour="notes-open"]', '[data-tour="planning-more"]'] },
   { id: 'notes', view: 'quickinfo', targets: ['[data-tour="schedule-notes"]'] },
 ];
 
@@ -88,6 +88,8 @@ export function createOfficeTourView() {
       }
       this.tourIndex = index;
       if (step.view && this.activeTab !== step.view) await this.openOfficeView(step.view, { auto: true });
+      // a control kept in the planning menu: the menu opens with its step
+      if ('planningMenuOpen' in this) this.planningMenuOpen = Boolean(step.menu);
       // views slide in and data may still load: look for the control a few times
       for (let attempt = 0; attempt < 12; attempt += 1) {
         if (this.tourIndex !== index || !this.tourActive) return;
