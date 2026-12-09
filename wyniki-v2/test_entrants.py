@@ -268,3 +268,16 @@ def test_the_manual_list_touches_only_rows_holding_the_exact_text(conn):
     conn.execute("INSERT INTO entrants (tournament_id, player_id, display_name) VALUES (31, 565, 'P')")
     conn.execute("INSERT INTO tournament_schedule (id, tournament_id, day_date, player2_name) VALUES (1094, 31, 'd', 'Someone else')")
     assert resolve_manual_sides(conn.cursor()) == "resolved 0 of 3", "a different name in that row is left alone"
+def test_the_grouped_row_is_kept_even_without_a_category(conn):
+    from wyniki.database.entrants import fill_entrants
+
+    tid = _tournament(conn)
+    category = conn.execute("INSERT INTO tournament_categories (tournament_id, label) VALUES (?, 'B2 Women')", (tid,)).lastrowid
+    _player(conn, tid, "Ewa Lis", category="B2")
+    blank = _player(conn, tid, "Ewa Lis", category="")
+    group = conn.execute("INSERT INTO bracket_groups (tournament_id, name, tournament_category_id) VALUES (?, 'A', ?)",
+                         (tid, category)).lastrowid
+    conn.execute("INSERT INTO bracket_group_players (group_id, player_id, player_name) VALUES (?, ?, 'Ewa Lis')", (group, blank))
+    fill_entrants(conn.cursor())
+
+    assert conn.execute("SELECT player_id, category_id FROM entrants WHERE tournament_id = ?", (tid,)).fetchall() == [(blank, category)]
