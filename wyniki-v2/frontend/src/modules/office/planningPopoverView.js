@@ -73,10 +73,14 @@ export function createOfficePlanningPopoverView() {
       if (returnFocus) this.$nextTick?.(() => this.planningCardElement(id)?.focus({ preventScroll: true }));
     },
 
-    /** A click outside closes the bubble, unless it lands on another match (that one opens). */
+    /**
+     * A click outside closes the bubble, unless it lands on another match (that one opens) or the
+     * match has changes not saved yet: those close only with Escape or "Zamknij".
+     */
     onPlanningPopoverOutside(event) {
       if (!this.planningPopoverShown()) return;
       if (event?.target?.closest?.('[data-schedule-entry], [data-unassigned-entry]')) return;
+      if (this.planningInspectorDirtyId != null && String(this.planningInspectorDirtyId) === String(this.planningOpenCardId)) return;
       this.closePlanningPopover(false);
     },
 

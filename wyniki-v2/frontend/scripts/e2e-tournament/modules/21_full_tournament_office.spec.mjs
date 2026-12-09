@@ -172,7 +172,9 @@ export default async function run() {
       await page.mouse.move(to.x + to.width / 2, to.y + Math.min(to.height / 2, 40), { steps: 12 });
       await page.mouse.up();
     }
-    const nativeFromSource = await source.evaluate((node) => node === window.__dragSource || node.contains(window.__dragSource));
+    // a match dropped elsewhere can be gone from where it was by now: the drag still came from it
+    const nativeFromSource = await source.evaluateAll((nodes) => Boolean(window.__dragSource)
+      && (!nodes.length || nodes.some((node) => node === window.__dragSource || node.contains(window.__dragSource))));
     if (nativeFromSource) {
       dragPaths.native += 1;
       return;
@@ -424,7 +426,8 @@ export default async function run() {
     const proposedTime = await previewInspector.locator('input[type="time"]').inputValue();
     if (!/^[0-9]{2}:[0-9]{2}$/.test(proposedTime)) throw new Error(`Proposal inspector shows no time: "${proposedTime}"`);
     if (await previewInspector.getByRole('button', { name: 'Zapisz', exact: true }).isVisible()) throw new Error('Saving a single match must wait for the approved proposal');
-    await page.keyboard.press('Escape');
+    await previewInspector.getByRole('button', { name: 'Zamknij' }).click();
+    await previewInspector.waitFor({ state: 'hidden', timeout: 5000 });
     log(`Proposal block ${proposedId} at ${proposedTime} opens the inspector (hint shown, saving hidden until approval)`);
     await page.getByRole('button', { name: 'Zatwierdź terminarz' }).click();
     const day1Placed = await waitUntil('day 1 placements', async () => {

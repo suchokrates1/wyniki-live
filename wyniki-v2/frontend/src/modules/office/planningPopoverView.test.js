@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
 
-import { popoverPlacement } from './planningPopoverView.js';
+import { createOfficePlanningPopoverView, popoverPlacement } from './planningPopoverView.js';
 
 const viewport = { width: 1280, height: 720 };
 
@@ -29,4 +29,14 @@ test('a narrow screen keeps the bubble inside its margins', () => {
   const place = popoverPlacement({ left: 10, right: 300, top: 50 }, { width: 320, height: 200 }, { width: 400, height: 700 });
   assert.ok(place.left >= 8);
   assert.ok(place.left + 320 <= 400 - 8 || place.left === 8);
+});
+
+test('a click outside closes the bubble only when nothing is left unsaved', () => {
+  const view = { ...createOfficePlanningPopoverView(), planningOpenCardId: 7, planningPopoverOpen: true, planningInspectorDirtyId: 7 };
+  const outside = { target: { closest: () => null } };
+  view.onPlanningPopoverOutside(outside);
+  assert.equal(view.planningPopoverOpen, true);
+  view.planningInspectorDirtyId = null;
+  view.onPlanningPopoverOutside(outside);
+  assert.equal(view.planningPopoverOpen, false);
 });
