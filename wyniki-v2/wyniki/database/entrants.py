@@ -63,13 +63,17 @@ def create_entrants(cursor: sqlite3.Cursor) -> str:
 # --------------------------------------------------------------------------
 
 # Decided 2026-12-09 (Etap 3 plan, manual list): the end-to-end test match left on production
-# in July, and two abandoned 0:0 warm-ups at III MP entered by surname only. Each is named by id
-# and by what makes it junk, so on any other database the statement touches nothing.
+# in July, and two abandoned 0:0 warm-ups at III MP entered by surname only. Ids are local to a
+# database, so each is also named by the exact moment it was created (to the microsecond) and by
+# what makes it junk: on any other database the statement touches nothing.
 _JUNK_MATCHES = """
     SELECT id FROM matches
-    WHERE (id = 349 AND tournament_id = 2 AND player1_name LIKE '%E2E-20260726%')
-       OR (id IN (229, 230) AND tournament_id = 25 AND status = 'abandoned' AND phase IS NULL
-           AND COALESCE(player1_sets, 0) = 0 AND COALESCE(player2_sets, 0) = 0)
+    WHERE (id = 349 AND tournament_id = 2 AND created_at = '2026-07-26T14:16:24.956170+00:00'
+           AND player1_name LIKE '%E2E-20260726%')
+       OR (tournament_id = 25 AND court_id = 't25-1' AND status = 'abandoned' AND phase IS NULL
+           AND COALESCE(player1_sets, 0) = 0 AND COALESCE(player2_sets, 0) = 0
+           AND ((id = 229 AND created_at = '2026-05-23T07:33:40.028943+00:00')
+             OR (id = 230 AND created_at = '2026-05-23T07:44:12.474546+00:00')))
 """
 
 
@@ -123,9 +127,30 @@ class _Roster:
         return None
 
 
+def _person(row: Any) -> str:
+    """The same person however the name was typed: case, accents and word order ignored."""
+    name = _key(row[1]) or _key(f"{row[2] or ''} {row[3] or ''}")
+    return " ".join(sorted(_fold(name).split()))
+
+
+def _buckets(rows: list) -> list[list]:
+    """Rows of one person split into entries. Rows in the same category are one entry (an
+    import done twice). A row without a category joins only when the person has exactly one
+    category; otherwise it stays an entry of its own, and its name then resolves to nothing."""
+    by_category: dict[str, list] = defaultdict(list)
+    blank: list = []
+    for row in rows:
+        (by_category[row[4]] if row[4] else blank).append(row)
+    if len(by_category) == 1:
+        next(iter(by_category.values())).extend(blank)
+        blank = []
+    elif not by_category and blank:
+        return [blank]
+    return list(by_category.values()) + [[row] for row in blank]
+
+
 def _player_entrants(cursor: sqlite3.Cursor, tournament_id: int, roster: _Roster) -> int:
-    """One entrant per person. A person listed twice in the same category (an import done
-    twice) is one entrant: the row a group already points at, else the oldest."""
+    """One entrant per entry. Of duplicate rows the one a group points at is kept, else the oldest."""
     rows = cursor.execute("""
         SELECT p.id, p.name, p.first_name, p.last_name, COALESCE(p.category, '') AS category,
                (SELECT MIN(g.tournament_category_id) FROM bracket_group_players gp
@@ -133,22 +158,22 @@ def _player_entrants(cursor: sqlite3.Cursor, tournament_id: int, roster: _Roster
                EXISTS (SELECT 1 FROM bracket_group_players gp WHERE gp.player_id = p.id) AS in_group
         FROM players p WHERE p.tournament_id = ? ORDER BY in_group DESC, p.id
     """, (tournament_id,)).fetchall()
-    chosen: dict[str, tuple] = {}
+    people: dict[str, list] = defaultdict(list)
     for row in rows:
-        names = [row[1], f"{row[2] or ''} {row[3] or ''}"]
-        person = _key(row[1]) or _key(names[1])
-        earlier = chosen.get(person)
-        if earlier is not None and (not row[4] or not earlier[4] or row[4] == earlier[4]):
-            roster.player_entrant[row[0]] = roster.player_entrant[earlier[0]]
-            continue
-        chosen.setdefault(person, row)
-        cursor.execute(
-            "INSERT INTO entrants (tournament_id, category_id, player_id, display_name) VALUES (?, ?, ?, ?)",
-            (tournament_id, row[5], row[0], str(row[1] or names[1]).strip()))
-        entrant_id = int(cursor.lastrowid or 0)
-        roster.player_entrant[row[0]] = entrant_id
-        roster.add(entrant_id, names)
-    return len(chosen)
+        people[_person(row)].append(row)
+    made = 0
+    for same_person in people.values():
+        for bucket in _buckets(same_person):
+            kept = bucket[0]  # rows come in group-first, then oldest-first order
+            cursor.execute(
+                "INSERT INTO entrants (tournament_id, category_id, player_id, display_name) VALUES (?, ?, ?, ?)",
+                (tournament_id, kept[5], kept[0], str(kept[1] or f"{kept[2] or ''} {kept[3] or ''}").strip()))
+            entrant_id = int(cursor.lastrowid or 0)
+            made += 1
+            for row in bucket:
+                roster.player_entrant[row[0]] = entrant_id
+                roster.add(entrant_id, [row[1], f"{row[2] or ''} {row[3] or ''}"])
+    return made
 
 
 def _team_entrants(cursor: sqlite3.Cursor, tournament_id: int, roster: _Roster) -> dict[int, int]:

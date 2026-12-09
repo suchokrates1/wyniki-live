@@ -36,10 +36,11 @@ def _player(conn, tid, name, category="B2", first="", last=""):
         (tid, name, category, first, last)).lastrowid
 
 
-def _match(conn, tid, p1, p2, winner=None, mid=None):
+def _match(conn, tid, p1, p2, winner=None, mid=None, created=None):
     return conn.execute(
-        "INSERT INTO matches (id, court_id, tournament_id, player1_name, player2_name, winner_name, status) "
-        "VALUES (?, 'c1', ?, ?, ?, ?, 'finished')", (mid, tid, p1, p2, winner)).lastrowid
+        "INSERT INTO matches (id, court_id, tournament_id, player1_name, player2_name, winner_name, status, created_at) "
+        "VALUES (?, 'c1', ?, ?, ?, ?, 'finished', COALESCE(?, '2026-01-01T00:00:00+00:00'))",
+        (mid, tid, p1, p2, winner, created)).lastrowid
 
 
 def _entrant_of_player(conn, player_id):
@@ -132,14 +133,14 @@ def test_only_the_three_known_junk_matches_are_deleted(conn):
 
     _tournament(conn, 2)
     _tournament(conn, 25)
-    _match(conn, 2, "Ana E2E-20260726-x", "Bo E2E-20260726-x", mid=349)
+    _match(conn, 2, "Ana E2E-20260726-x", "Bo E2E-20260726-x", mid=349, created="2026-07-26T14:16:24.956170+00:00")
     conn.execute("INSERT INTO match_history (kort_id, ended_ts, duration_seconds, match_id) VALUES ('c1', 'x', 1, 349)")
-    for mid in (229, 230):
-        conn.execute("INSERT INTO matches (id, court_id, tournament_id, player1_name, player2_name, status) "
-                     "VALUES (?, 'c1', 25, 'A', 'B', 'abandoned')", (mid,))
+    for mid, created in ((229, "2026-05-23T07:33:40.028943+00:00"), (230, "2026-05-23T07:44:12.474546+00:00")):
+        conn.execute("INSERT INTO matches (id, court_id, tournament_id, player1_name, player2_name, status, created_at) "
+                     "VALUES (?, 't25-1', 25, 'A', 'B', 'abandoned', ?)", (mid, created))
     _match(conn, 25, "Real", "Match", mid=231)
-    conn.execute("INSERT INTO matches (id, court_id, tournament_id, player1_name, player2_name, status, player1_sets) "
-                 "VALUES (228, 'c1', 25, 'A', 'B', 'abandoned', 1)")  # played a set: not junk
+    conn.execute("INSERT INTO matches (id, court_id, tournament_id, player1_name, player2_name, status, player1_sets, created_at) "
+                 "VALUES (228, 't25-1', 25, 'A', 'B', 'abandoned', 1, '2026-05-23T07:33:40.028943+00:00')")  # played a set
 
     assert delete_junk_matches(conn.cursor()) == "deleted 3"
     assert {row[0] for row in conn.execute("SELECT id FROM matches")} == {228, 231}
@@ -156,3 +157,55 @@ def test_deleting_a_player_clears_the_id_but_keeps_the_match(conn):
     fill_entrants(conn.cursor())
     conn.execute("DELETE FROM players WHERE id = ?", (pid,))
     assert conn.execute("SELECT player1_name, entrant1_id FROM matches WHERE id = ?", (mid,)).fetchone() == ("Jan Nowak", None)
+
+
+def test_the_same_ids_on_another_database_are_left_alone(conn):
+    """Ids are local: a match 229 created at another moment is someone's real match."""
+    from wyniki.database.entrants import delete_junk_matches
+
+    _tournament(conn, 25)
+    conn.execute("INSERT INTO matches (id, court_id, tournament_id, player1_name, player2_name, status, created_at) "
+                 "VALUES (229, 't25-1', 25, 'A', 'B', 'abandoned', '2027-03-01T10:00:00+00:00')")
+    assert delete_junk_matches(conn.cursor()) == "none"
+
+
+def test_duplicates_merge_only_within_one_category(conn):
+    from wyniki.database.entrants import fill_entrants
+
+    tid = _tournament(conn)
+    b1 = _player(conn, tid, "Adam Kowalski", category="B1")
+    b3 = _player(conn, tid, "Adam Kowalski", category="B3")
+    b3_again = _player(conn, tid, "Kowalski Adam", category="B3")  # a second import, other word order
+    blank = _player(conn, tid, "Adam Kowalski", category="")  # which of the two? stays its own
+    fill_entrants(conn.cursor())
+
+    entrant = {pid: _entrant_of_player_or_shared(conn, pid) for pid in (b1, b3, b3_again, blank)}
+    assert entrant[b3] == entrant[b3_again]
+    assert len({entrant[b1], entrant[b3], entrant[blank]}) == 3
+
+
+def test_a_row_without_category_joins_the_only_category(conn):
+    from wyniki.database.entrants import fill_entrants
+
+    tid = _tournament(conn)
+    with_category = _player(conn, tid, "Ewa Łyś", category="B2")
+    without = _player(conn, tid, "ewa lys", category="")
+    mid = _match(conn, tid, "Ewa Łyś", "x")
+    fill_entrants(conn.cursor())
+
+    assert conn.execute("SELECT COUNT(*) FROM entrants WHERE tournament_id = ?", (tid,)).fetchone()[0] == 1
+    assert conn.execute("SELECT player_id FROM entrants WHERE tournament_id = ?", (tid,)).fetchone()[0] == with_category
+    assert without != with_category
+    assert conn.execute("SELECT entrant1_id FROM matches WHERE id = ?", (mid,)).fetchone()[0] == _entrant_of_player(conn, with_category)
+
+
+def _entrant_of_player_or_shared(conn, player_id):
+    """The entrant a player row belongs to: its own, or the one of the row it was merged into."""
+    own = conn.execute("SELECT id FROM entrants WHERE player_id = ?", (player_id,)).fetchone()
+    if own:
+        return own[0]
+    name, category, tid = conn.execute("SELECT name, category, tournament_id FROM players WHERE id = ?", (player_id,)).fetchone()
+    rows = conn.execute(
+        "SELECT e.id FROM entrants e JOIN players p ON p.id = e.player_id WHERE e.tournament_id = ? AND p.category = ?",
+        (tid, category)).fetchall()
+    return rows[0][0] if len(rows) == 1 else None
