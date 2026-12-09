@@ -7,6 +7,7 @@ one side only is invisible until a request touches it during a tournament.
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -66,6 +67,35 @@ def test_one_shot_migrations_are_recorded_and_not_repeated(database):
     finally:
         connection.close()
     assert rows == []
+
+
+TEST_DATA = Path(__file__).parent / "test_data"
+
+
+def test_production_schema_migrates_to_the_fresh_one_except_the_listed_drift(database, tmp_path, monkeypatch):
+    from wyniki import database as db
+    from wyniki.config import settings
+    from wyniki.database.schema_snapshot import describe, diff, load_schema_sql
+
+    legacy = tmp_path / "prod.sqlite3"
+    connection = sqlite3.connect(str(legacy))
+    load_schema_sql(connection, (TEST_DATA / "prod_schema_20261209.sql").read_text(encoding="utf-8"))
+    connection.close()
+    monkeypatch.setattr(settings, "database_path", str(legacy))
+    db.init_db()
+
+    fresh, migrated = sqlite3.connect(str(database)), sqlite3.connect(str(legacy))
+    try:
+        found = diff(describe(fresh), describe(migrated))
+    finally:
+        fresh.close()
+        migrated.close()
+    listed = [line for line in (TEST_DATA / "schema_drift_prod_20261209.txt").read_text(encoding="utf-8").splitlines()
+              if line and not line.startswith("#")]
+    assert sorted(found) == sorted(listed), (
+        "The migrated production schema no longer matches the listed drift. "
+        f"New: {sorted(set(found) - set(listed))}; fixed (remove from the list): {sorted(set(listed) - set(found))}"
+    )
 
 
 def test_orm_models_match_the_tables_init_db_creates(database):
