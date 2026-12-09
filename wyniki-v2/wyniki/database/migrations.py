@@ -59,6 +59,15 @@ def _add_tournament_timezone(cursor: sqlite3.Cursor) -> Any:
     return "added" if add_column(cursor, "tournaments", "timezone", "TEXT NOT NULL DEFAULT 'Europe/Warsaw'") else "present"
 
 
+def _entrants(step: str) -> Callable[[sqlite3.Cursor], Any]:
+    def run(cursor: sqlite3.Cursor) -> Any:
+        from . import entrants
+
+        return getattr(entrants, step)(cursor)
+
+    return run
+
+
 def _align(step: str) -> Callable[[sqlite3.Cursor], Any]:
     def run(cursor: sqlite3.Cursor) -> Any:
         from . import migrations_align
@@ -77,6 +86,9 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(6, "delete_rows_of_deleted_tournaments", _align("delete_rows_of_deleted_tournaments")),
     Migration(7, "rebuild_tables_to_baseline", _align("rebuild_tables_to_baseline"), foreign_keys_off=True),
     Migration(8, "add_tournament_timezone", _add_tournament_timezone),
+    Migration(9, "create_entrants", _entrants("create_entrants")),
+    Migration(10, "delete_junk_matches", _entrants("delete_junk_matches")),
+    Migration(11, "fill_entrants", _entrants("fill_entrants")),
 )
 
 
