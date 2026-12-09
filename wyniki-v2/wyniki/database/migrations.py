@@ -68,6 +68,18 @@ def _entrants(step: str) -> Callable[[sqlite3.Cursor], Any]:
     return run
 
 
+def _pairs(cursor: sqlite3.Cursor) -> Any:
+    from .entrant_pairs import create_pair_entrants
+
+    return create_pair_entrants(cursor)
+
+
+def _manual_sides(cursor: sqlite3.Cursor) -> Any:
+    from .entrant_pairs import resolve_manual_sides
+
+    return resolve_manual_sides(cursor)
+
+
 def _align(step: str) -> Callable[[sqlite3.Cursor], Any]:
     def run(cursor: sqlite3.Cursor) -> Any:
         from . import migrations_align
@@ -89,6 +101,8 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(9, "create_entrants", _entrants("create_entrants")),
     Migration(10, "delete_junk_matches", _entrants("delete_junk_matches")),
     Migration(11, "fill_entrants", _entrants("fill_entrants")),
+    Migration(12, "create_pair_entrants", _pairs),
+    Migration(13, "resolve_manual_sides", _manual_sides),
 )
 
 

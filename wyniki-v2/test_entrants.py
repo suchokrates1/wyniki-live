@@ -211,6 +211,63 @@ def _entrant_of_player_or_shared(conn, player_id):
     return rows[0][0] if len(rows) == 1 else None
 
 
+def test_a_pair_played_without_a_team_becomes_one_under_its_doubles_category(conn):
+    from wyniki.database.entrant_pairs import create_pair_entrants
+    from wyniki.database.entrants import fill_entrants, unresolved_sides
+
+    tid = _tournament(conn)
+    a, b = _player(conn, tid, "Jan Nowak", "B3"), _player(conn, tid, "Piotr Lis", "B4")
+    c, d = _player(conn, tid, "Ola Mak", "B1"), _player(conn, tid, "Ewa Lis", "B1")
+    final = conn.execute(
+        "INSERT INTO matches (court_id, tournament_id, player1_name, player2_name, winner_name, phase, status) "
+        "VALUES ('c1', ?, 'Jan Nowak / Piotr Lis', 'Ola Mak / Ewa Lis', 'Piotr Lis / Jan Nowak', "
+        "'B3/B4 Men Doubles — Finał', 'finished')", (tid,)).lastrowid
+    plan = conn.execute(
+        "INSERT INTO tournament_schedule (tournament_id, day_date, player1_name, player2_name, phase) "
+        "VALUES (?, '2026-01-02', 'Piotr Lis / Jan Nowak', 'Ola Mak / Ewa Lis', 'Pucharowa')", (tid,)).lastrowid
+    conn.execute(
+        "INSERT INTO bracket_knockout (tournament_id, phase, player1_name, player2_name) "
+        "VALUES (?, 'B4 - B3 MEN DOUBLES — Finał', 'Jan Nowak / Piotr Lis', 'Ola Mak / Ewa Lis')", (tid,))
+    fill_entrants(conn.cursor())
+    assert len(unresolved_sides(conn.cursor(), tid)) == 7
+
+    create_pair_entrants(conn.cursor())
+
+    category = conn.execute("SELECT id, label, is_doubles FROM tournament_categories WHERE tournament_id = ?", (tid,)).fetchall()
+    assert [(label, doubles) for _id, label, doubles in category] == [("B3/B4 Men Doubles", 1)], "one category, two spellings"
+    team = conn.execute("SELECT e.id FROM entrants e JOIN tournament_teams t ON t.id = e.team_id "
+                        "WHERE t.pair_key = ?", (f"{min(a, b)}:{max(a, b)}",)).fetchone()[0]
+    other = conn.execute("SELECT e.id FROM entrants e JOIN tournament_teams t ON t.id = e.team_id "
+                         "WHERE t.pair_key = ?", (f"{min(c, d)}:{max(c, d)}",)).fetchone()[0]
+    assert conn.execute("SELECT entrant1_id, entrant2_id, winner_entrant_id FROM matches WHERE id = ?",
+                        (final,)).fetchone() == (team, other, team)
+    assert conn.execute("SELECT entrant1_id FROM tournament_schedule WHERE id = ?", (plan,)).fetchone()[0] == team, \
+        "a plan row labelled only 'Pucharowa' takes the pair's category from its other matches"
+    assert unresolved_sides(conn.cursor(), tid) == []
+
+
+def test_a_pair_with_an_unknown_half_stays_listed(conn):
+    from wyniki.database.entrant_pairs import create_pair_entrants
+    from wyniki.database.entrants import fill_entrants, unresolved_sides
+
+    tid = _tournament(conn)
+    _player(conn, tid, "Jan Nowak")
+    conn.execute("INSERT INTO matches (court_id, tournament_id, player1_name, player2_name, phase, status) "
+                 "VALUES ('c1', ?, 'Jan Nowak / Nobody Known', 'x', 'B1 Men Doubles — Finał', 'finished')", (tid,))
+    fill_entrants(conn.cursor())
+    assert create_pair_entrants(conn.cursor()) == "teams 0, doubles categories 0, sides 0"
+    assert ("matches", "player1_name") in {(i["table"], i["column"]) for i in unresolved_sides(conn.cursor(), tid)}
+
+
+def test_the_manual_list_touches_only_rows_holding_the_exact_text(conn):
+    from wyniki.database.entrant_pairs import resolve_manual_sides
+
+    assert resolve_manual_sides(conn.cursor()) == "none", "no such tournament here"
+    conn.execute("INSERT INTO tournaments (id, name, start_date, end_date) VALUES (31, 'W', '2026-08-25', '2026-08-29')")
+    conn.execute("INSERT INTO players (id, tournament_id, name) VALUES (565, 31, 'P')")
+    conn.execute("INSERT INTO entrants (tournament_id, player_id, display_name) VALUES (31, 565, 'P')")
+    conn.execute("INSERT INTO tournament_schedule (id, tournament_id, day_date, player2_name) VALUES (1094, 31, 'd', 'Someone else')")
+    assert resolve_manual_sides(conn.cursor()) == "resolved 0 of 3", "a different name in that row is left alone"
 def test_the_grouped_row_is_kept_even_without_a_category(conn):
     from wyniki.database.entrants import fill_entrants
 
@@ -224,3 +281,47 @@ def test_the_grouped_row_is_kept_even_without_a_category(conn):
     fill_entrants(conn.cursor())
 
     assert conn.execute("SELECT player_id, category_id FROM entrants WHERE tournament_id = ?", (tid,)).fetchall() == [(blank, category)]
+
+
+def test_a_pair_reuses_a_category_of_that_name_and_gets_a_start_number(conn):
+    from wyniki.database.entrant_pairs import create_pair_entrants
+    from wyniki.database.entrants import fill_entrants
+
+    tid = _tournament(conn)
+    existing = conn.execute("INSERT INTO tournament_categories (tournament_id, label, is_doubles) "
+                            "VALUES (?, 'B1 Men Doubles', 0)", (tid,)).lastrowid  # not flagged
+    _player(conn, tid, "Jan Nowak", "B1")
+    _player(conn, tid, "Adam Lis", "B1")
+    conn.execute("INSERT INTO matches (court_id, tournament_id, player1_name, player2_name, phase, status) "
+                 "VALUES ('c1', ?, 'Jan Nowak / Adam Lis', 'x', 'B1 Men Doubles — Finał', 'finished')", (tid,))
+    fill_entrants(conn.cursor())
+
+    assert create_pair_entrants(conn.cursor()) == "teams 1, doubles categories 0, sides 1"
+    team = conn.execute("SELECT id, category_id FROM tournament_teams WHERE tournament_id = ?", (tid,)).fetchone()
+    assert team[1] == existing
+    assert conn.execute("SELECT is_doubles FROM tournament_categories WHERE id = ?", (existing,)).fetchone()[0] == 1
+    assert conn.execute("SELECT start_number FROM category_start_numbers WHERE kind = 'team' AND competitor_id = ?",
+                        (team[0],)).fetchone()[0] == 1
+
+
+def test_the_app_start_leaves_the_entrants_table_to_the_migration(tmp_path, monkeypatch):
+    """create_all() runs before the migrations; a mapped entrants table would lose its keys."""
+    db_path = tmp_path / "app-start.sqlite3"
+    monkeypatch.setenv("DATABASE_PATH", str(db_path))
+    from wyniki.config import settings
+
+    settings.database_path = str(db_path)
+    from app import create_app
+
+    create_app()
+    connection = sqlite3.connect(str(db_path))
+    try:
+        ddl = connection.execute("SELECT sql FROM sqlite_master WHERE name = 'entrants'").fetchone()[0]
+        keys = {(row[2], row[3], row[6]) for row in connection.execute("PRAGMA foreign_key_list(entrants)")}
+        match_keys = {(row[2], row[3], row[6]) for row in connection.execute("PRAGMA foreign_key_list(matches)")}
+    finally:
+        connection.close()
+    assert "CHECK" in ddl
+    assert ("tournament_teams", "team_id", "CASCADE") in keys
+    assert ("players", "player_id", "CASCADE") in keys
+    assert ("entrants", "entrant1_id", "SET NULL") in match_keys

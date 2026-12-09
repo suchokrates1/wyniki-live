@@ -231,19 +231,6 @@ class MatchHistory(db.Model):
         }
 
 
-class Entrant(db.Model):
-    """One competitor's entry in a tournament: a player in singles or a pair in doubles."""
-    __tablename__ = 'entrants'
-
-    id = db.Column(db.Integer, primary_key=True)
-    tournament_id = db.Column(db.Integer, db.ForeignKey('tournaments.id', ondelete='CASCADE'), nullable=False, index=True)
-    category_id = db.Column(db.Integer, nullable=True)  # tournament_categories, not mapped here
-    player_id = db.Column(db.Integer, db.ForeignKey('players.id', ondelete='CASCADE'), nullable=True)
-    team_id = db.Column(db.Integer, nullable=True)  # tournament_teams, not mapped here
-    display_name = db.Column(db.Text, nullable=False)
-    created_at = db.Column(db.String(50), default=utc_now_iso)
-
-
 class Match(db.Model):
     """Active match model from Umpire app."""
     __tablename__ = 'matches'
@@ -259,10 +246,9 @@ class Match(db.Model):
     phase = db.Column(db.String(50), nullable=True)
     client_match_uuid = db.Column(db.String(80), nullable=True, index=True)
     schedule_id = db.Column(db.Integer, nullable=True, index=True)
-    # Stage 3.1: the entrant behind each side (wyniki/database/entrants.py); names stay for display.
-    entrant1_id = db.Column(db.Integer, db.ForeignKey('entrants.id', ondelete='SET NULL'), nullable=True)
-    entrant2_id = db.Column(db.Integer, db.ForeignKey('entrants.id', ondelete='SET NULL'), nullable=True)
-    winner_entrant_id = db.Column(db.Integer, db.ForeignKey('entrants.id', ondelete='SET NULL'), nullable=True)
+    # Stage 3.1 entrant ids (entrant1_id, entrant2_id, winner_entrant_id) are deliberately not mapped:
+    # db.create_all() runs before the migrations, and a mapped column or table would be created
+    # here without the migration's foreign keys and CHECK. Database triggers fill them.
     finish_reason = db.Column(db.String(20), nullable=True, default='normal')
     winner_name = db.Column(db.String(200), nullable=True)
     injured_player_name = db.Column(db.String(200), nullable=True)
@@ -358,8 +344,7 @@ class TournamentSchedule(db.Model):
     source_type = db.Column(db.String(20), nullable=False, default='manual')
     source_ref_id = db.Column(db.Integer, nullable=True)
     match_id = db.Column(db.Integer, nullable=True)
-    entrant1_id = db.Column(db.Integer, db.ForeignKey('entrants.id', ondelete='SET NULL'), nullable=True)
-    entrant2_id = db.Column(db.Integer, db.ForeignKey('entrants.id', ondelete='SET NULL'), nullable=True)
+    # entrant1_id, entrant2_id: not mapped, see Match
     sort_order = db.Column(db.Integer, nullable=False, default=0)
     notes_public = db.Column(db.Text, nullable=True, default='')
     notes_internal = db.Column(db.Text, nullable=True, default='')
