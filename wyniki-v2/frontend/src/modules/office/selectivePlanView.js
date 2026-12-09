@@ -132,6 +132,23 @@ export function createOfficeSelectivePlanView() {
       return index >= 0 && this.planningDayLabel ? this.planningDayLabel(this.autoDayDate, index) : (this.autoDayDate || '');
     },
 
+    /**
+     * The kept match (left out of the proposal) that a proposed match would overlap on its court
+     * and day, or null. A proposal must not be approved on top of a match it does not move.
+     */
+    autoKeptClash(entry) {
+      if (!this.autoIsPreview?.() || !entry?.court_id || !entry.scheduled_time) return null;
+      const proposed = new Set((this.autoProposal || []).map((item) => String(this.autoEntryId(item))));
+      const from = this.autoTimeMinutes(entry.scheduled_time);
+      const to = from + this.autoEntryMinutes(entry);
+      return (this.planningSchedule || []).find((kept) => {
+        if (proposed.has(String(this.autoEntryId(kept)))) return false;
+        if (String(kept.court_id) !== String(entry.court_id) || kept.day_date !== entry.day_date || !kept.scheduled_time) return false;
+        const start = this.autoTimeMinutes(kept.scheduled_time);
+        return start < to && from < start + this.autoEntryMinutes(kept);
+      }) || null;
+    },
+
     async submitSelectivePlan() {
       if (!this.selectivePlanChosen.length) {
         this.selectivePlanError = this.ot('planning.selectiveNoneChosen');

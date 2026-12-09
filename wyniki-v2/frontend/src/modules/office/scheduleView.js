@@ -126,6 +126,7 @@ export function createOfficeScheduleView() {
     selectPlanningDay(day) {
       this.autoDayDate = day;
       this.planningOpenCardId = null;
+      this.planningPopoverOpen = false;
     },
 
     togglePlanningCard(entry) {

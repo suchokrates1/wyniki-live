@@ -626,6 +626,7 @@ export const OFFICE_TRANSLATION_PATCHES_LT = {
       generateError: 'Generavimo klaida',
       approveError: 'Patvirtinimo klaida',
       moveError: 'Mačo perkėlimo klaida',
+      keptClash: 'Čia jau yra mačas ne iš pasiūlymo. Pasirink kitą laiką arba kortą.',
       unassignError: 'Mačo grąžinimo į nepriskirtus klaida',
       deleteUnassignedError: 'Nepriskirtų mačų šalinimo klaida',
       unassignedDeleted: 'Pašalinta {count} nepriskirtų mačų',

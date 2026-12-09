@@ -505,7 +505,7 @@
               <h2 id="office-drawer-title" class="office-drawer__title" x-text="ot('planning.unassignedShort', { count: autoUnplacedCount() })"></h2>
               <button type="button"
                       class="office-drawer__clear"
-                      x-show="autoUnplacedCount() && !planningDrawerCollapsed"
+                      x-show="autoUnplacedCount() && !planningDrawerCollapsed && !autoIsPreview()"
                       :class="{'is-busy': autoLoading}"
                       :aria-disabled="autoLoading"
                       @click="deleteAllUnassigned()"

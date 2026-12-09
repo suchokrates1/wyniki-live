@@ -90,3 +90,21 @@ test('submitting generates a proposal for the chosen categories and range', asyn
     extra: { categories: ['B2 Mężczyźni', 'B3 Kobiety'], category_court_ids: { 'B2 Mężczyźni': ['c2'] } },
   }]);
 });
+
+test('a proposed match may not sit on a kept match', () => {
+  const view = {
+    ...createOfficeSelectivePlanView(),
+    autoIsPreview: () => true,
+    autoEntryId: (entry) => entry.schedule_id || entry.id,
+    autoTimeMinutes: (value) => { const [h, m] = String(value).split(':').map(Number); return h * 60 + m; },
+    autoEntryMinutes: () => 60,
+    autoProposal: [{ schedule_id: 2, court_id: 't1-1', day_date: '2026-12-09', scheduled_time: '10:30' }],
+    planningSchedule: [
+      { id: 1, court_id: 't1-1', day_date: '2026-12-09', scheduled_time: '10:00' },
+      { id: 2, court_id: 't1-1', day_date: '2026-12-09', scheduled_time: '14:00' },
+    ],
+  };
+  assert.equal(view.autoKeptClash(view.autoProposal[0])?.id, 1);
+  assert.equal(view.autoKeptClash({ ...view.autoProposal[0], scheduled_time: '11:00' }), null);
+  assert.equal(view.autoKeptClash({ ...view.autoProposal[0], court_id: 't1-2' }), null);
+});

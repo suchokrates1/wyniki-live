@@ -45,6 +45,7 @@ export function createOfficePlanningPopoverView() {
     /** One click selects a match; with the bubble open it moves the bubble to that match. */
     selectPlanningCard(entry) {
       const id = this.autoEntryId(entry);
+      if (!this.planningPopoverShown()) this.planningPopoverOpen = false;
       if (this.planningPopoverShown()) {
         if (String(this.planningOpenCardId) !== String(id)) this.openPlanningPopover(entry);
         return;
@@ -53,6 +54,7 @@ export function createOfficePlanningPopoverView() {
     },
 
     openPlanningPopover(entry) {
+      if (this.autoKeptInPreview?.(entry)) return;
       const id = this.autoEntryId(entry);
       if (String(this.planningOpenCardId) !== String(id)) this.planningInspectorDirtyId = null;
       this.planningOpenCardId = id;

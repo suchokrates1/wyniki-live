@@ -146,6 +146,10 @@ export function createOfficeAutoScheduleView() {
         this.showToast(this.ot('toast.noPlacements'), 'warning');
         return;
       }
+      if (this.autoProposal.some((entry) => this.autoKeptClash(entry))) {
+        this.showToast(this.ot('toast.keptClash'), 'warning');
+        return;
+      }
       this.autoLoading = true;
       try {
         const payload = await officeJson(this, '/autoschedule/apply', {
@@ -790,6 +794,10 @@ export function createOfficeAutoScheduleView() {
         day_date: day,
         scheduled_time: dropTime,
       };
+      if (this.autoKeptClash(proposal[index])) {
+        this.showToast(this.ot('toast.keptClash'), 'warning');
+        return;
+      }
       this.autoProposal = proposal;
     },
 

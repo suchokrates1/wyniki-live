@@ -2055,3 +2055,6 @@ body.office-body {
     background: var(--kort-void);
   }
 }
+@media (min-width: 761px) and (max-width: 1000px) {
+  .office-draws__actions { margin: 0 -12px -18px; padding: 12px 12px 14px; }
+}
