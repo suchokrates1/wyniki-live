@@ -42,7 +42,8 @@ export default async function run() {
     await page.getByRole('button', { name: 'Rozstaw ten dzień' }).waitFor({ state: 'visible', timeout: 5000 });
     await page.getByRole('button', { name: /Rozstaw (cały turniej|fazę)/ }).waitFor({ state: 'visible', timeout: 5000 });
     const body = await page.evaluate(() => document.body.innerText.toLowerCase());
-    if (!body.includes('zakres') || !body.includes('koniec')) {
+    const hourInputs = await page.locator('[data-tour="day-hours"] input[type="time"]').count();
+    if (!body.includes('zakres') || hourInputs !== 2) {
       throw new Error('Schedule step 2 missing Zakres control');
     }
     if (!(await page.locator('[data-tour="day-hours"]').isVisible())) {

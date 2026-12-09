@@ -220,6 +220,9 @@ export default async function run() {
 
     // ——— category rename and new player form ———
     await openView('Grupy startowe');
+    // with a schedule on the board the category list is folded to one line
+    const categoriesToggle = page.locator('[data-categories-toggle]');
+    if ((await categoriesToggle.getAttribute('aria-expanded')) !== 'true') await categoriesToggle.click();
     const categoryChip = page.locator('div.rounded-xl').filter({ hasText: b2.label }).filter({ has: page.getByRole('button', { name: 'Edytuj' }) }).first();
     await categoryChip.getByRole('button', { name: 'Edytuj' }).click();
     const renameInput = page.locator('input[x-model="categoryEditLabel"]');

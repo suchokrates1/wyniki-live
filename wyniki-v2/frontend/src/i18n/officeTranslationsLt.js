@@ -343,6 +343,7 @@ export const OFFICE_TRANSLATION_PATCHES_LT = {
       saving: 'Saugoma...',
       edit: 'Redaguoti',
       collapse: 'Suskleisti',
+      showCategories: 'Rodyti kategorijas',
       addPlayersFirst: 'Pirmiausia pridėkite žaidėjus į turnyrą.',
       confirmCategoriesFirst: 'Pirmiausia patvirtinkite turnyro kategorijas.',
       categoriesSetup: 'Turnyro kategorijos',

@@ -704,7 +704,7 @@
             <div class="office-kicker" x-text="ot('planning.tournamentCategories')"></div>
             <div class="flex items-center gap-4">
               <button type="button" class="text-sm font-semibold text-emerald-700" x-show="catsShown()" @click="categorySetupOpen = true" x-text="'+ ' + ot('planning.addCategory')"></button>
-              <button type="button" class="text-sm font-semibold text-emerald-700" aria-controls="office-categories-list" :aria-expanded="catsShown()" @click="catsOpen = !catsShown()" x-text="catsShown() ? ot('planning.collapse') : ot('planning.edit')"></button>
+              <button type="button" class="text-sm font-semibold text-emerald-700" aria-controls="office-categories-list" :aria-expanded="catsShown()" @click="catsOpen = !catsShown()" data-categories-toggle x-text="catsShown() ? ot('planning.collapse') : ot('planning.showCategories')"></button>
             </div>
           </div>
           <p class="office-categories__summary" x-show="!catsShown()" x-text="tournamentCategories.filter(c => c.is_active !== 0).map(c => officeDisplayLabel(c.label) + ' ' + autoCategoryMinutes(c) + ' ' + ot('planning.min')).join(' · ')"></p>

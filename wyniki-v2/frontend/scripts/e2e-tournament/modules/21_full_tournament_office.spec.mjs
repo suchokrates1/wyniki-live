@@ -506,6 +506,7 @@ export default async function run() {
     log(`Board drag: match ${mover.id} moved from court ${mover.court_id} to court ${otherCourt}`);
 
     // ——— whole group phase over both days ———
+    await openPlanningMenu(page);
     await page.getByRole('button', { name: 'Rozstaw fazę grupową' }).click();
     // the proposal spans both days: each day can be looked at before approving, nothing is dropped
     await waitUntil('proposal day tabs with counts', async () => (await page.locator('.office-daytab__count:visible').count()) === 2);
@@ -605,6 +606,7 @@ export default async function run() {
     markStep('notes for many matches');
     // one note for every unplayed match on a court on day 1, previewed, then cleared again
     await selectDay(day1);
+    await openPlanningMenu(page);
     await page.locator('[data-open-schedule-notes]').click();
     await page.waitForFunction(() => Alpine.$data(document.body).activeTab === 'quickinfo');
     const notesPanel = page.locator('[data-schedule-notes]');
@@ -835,6 +837,7 @@ export default async function run() {
     const day2Locked = before.filter((entry) => entry.day_date === day2 && isPlaced(entry) && (entry.match_id || ['completed', 'in_progress'].includes(entry.status)));
     const day2Open = before.filter((entry) => entry.day_date === day2 && isPlaced(entry) && !entry.match_id && !['completed', 'in_progress'].includes(entry.status));
     if (!day2Open.length || !day2Locked.length) throw new Error(`Day 2 needs open and played matches (open ${day2Open.length}, played ${day2Locked.length})`);
+    await openPlanningMenu(page);
     await page.getByRole('button', { name: 'Wyczyść dzień' }).click();
     await toast('Zdjęto z siatki');
     await waitUntil('day 2 cleared', async () => {
