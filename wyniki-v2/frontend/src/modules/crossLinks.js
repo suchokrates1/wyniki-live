@@ -55,7 +55,8 @@ export function scheduleMatchLink(match, { tournamentId = '' } = {}) {
   if (!tournamentId && LIVE.has(status) && match?.court_id) {
     return { kind: 'live', href: liveCourtHref(match.court_id) };
   }
-  const finished = FINISHED.has(status) || FINISHED.has(String(match?.status || '')) || !!match?.has_result;
+  // a partial score of a match still on court is not a result yet: history does not have it
+  const finished = !LIVE.has(status) && (FINISHED.has(status) || FINISHED.has(String(match?.status || '')) || !!match?.has_result);
   if (finished && match?.match_id) {
     const href = tournamentId
       ? `#tournaments/${encodeURIComponent(tournamentId)}/matches/${encodeURIComponent(match.match_id)}`

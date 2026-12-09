@@ -38,4 +38,5 @@ test('a match on court leads to the court, a finished one to its result, a plann
 test('in a past tournament a finished match opens that tournament\'s results, and nothing is live', () => {
   assert.deepEqual(scheduleMatchLink({ status: 'completed', match_id: 9 }, { tournamentId: '31' }), { kind: 'result', href: '#tournaments/31/matches/9' });
   assert.equal(scheduleMatchLink({ match_status: 'in_progress', court_id: 'k2' }, { tournamentId: '31' }), null);
+  assert.equal(scheduleMatchLink({ match_status: 'in_progress', has_result: true, match_id: 5 }, { tournamentId: '31' }), null);
 });
