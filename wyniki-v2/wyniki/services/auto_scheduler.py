@@ -368,6 +368,14 @@ def _occupied_until(court_id: str, occupied: list[dict[str, Any]], config: dict[
     return f"{latest // 60:02d}:{latest % 60:02d}"
 
 
+def _court_spans(court_id: str, fixed: list[dict[str, Any]], config: dict[str, Any]) -> list[tuple[int, int]]:
+    return [
+        _placement_window(placement, config)
+        for placement in fixed
+        if str(placement.get("court_id") or "") == str(court_id) and str(placement.get("scheduled_time") or "").strip()
+    ]
+
+
 def _place_in_pool(
     matches: list[dict[str, Any]],
     courts: list[str],
@@ -376,8 +384,14 @@ def _place_in_pool(
     start_time: str,
     rest_slots: int,
     occupied: list[dict[str, Any]] | None = None,
+    *,
+    allowed=None,
+    fill_gaps: bool = False,
 ) -> list[dict[str, Any]]:
     """Place matches on a pool of courts, each at the earliest start its players can take.
+
+    ``allowed(match)`` limits the courts a match may use. With ``fill_gaps`` a court starts
+    at the day's start and skips the slots its fixed matches hold, instead of starting after them.
 
     A player never has two overlapping matches; the rest gap is kept when a court can start
     the match just as early with it. When no court has a free slot before the day ends, the match stays unplaced and the rest of
@@ -388,7 +402,12 @@ def _place_in_pool(
 
     ordered = _order_matches_for_scheduling(matches, rest_slots)
     fixed = list(occupied or [])
-    court_next_time = {court_id: _occupied_until(court_id, fixed, config, start_time) for court_id in courts}
+    if fill_gaps:
+        court_next_time = {court_id: start_time for court_id in courts}
+        spans = {court_id: _court_spans(court_id, fixed, config) for court_id in courts}
+    else:
+        court_next_time = {court_id: _occupied_until(court_id, fixed, config, start_time) for court_id in courts}
+        spans = {}
     scheduled: list[dict[str, Any]] = list(fixed)
     placements: list[dict[str, Any]] = []
     day_end = _day_end_minutes(config)
@@ -408,11 +427,17 @@ def _place_in_pool(
         def earliest(rest: int) -> tuple[int, int, str] | None:
             found: tuple[int, int, str] | None = None
             for order, court_id in enumerate(courts):
+                if allowed is not None and court_id not in allowed(match):
+                    continue
                 duration = slot_minutes_for_entry(match, config, court_id)
                 start = time_to_minutes(court_next_time[court_id])
                 while start < floor:
                     start += duration
                 while start + duration <= search_end:
+                    held = next((end for begin, end in spans.get(court_id, ()) if start < end and start + duration > begin), None)
+                    if held is not None:
+                        start = held
+                        continue
                     candidate = f"{start // 60:02d}:{start % 60:02d}"
                     if _slot_available_for_player(match, court_id, candidate, config, scheduled, rest):
                         if found is None or (start, order) < found[:2]:
@@ -464,6 +489,8 @@ def place_matches(
     config: dict[str, Any],
     day_date: str,
     occupied: list[dict[str, Any]] | None = None,
+    *,
+    fill_gaps: bool = False,
 ) -> list[dict[str, Any]]:
     """Produce time/court placements for the given matches on a single day.
 
@@ -472,6 +499,10 @@ def place_matches(
     (played, live or outside the planned phase): courts start after them and players keep
     their rest gap.
     """
+    if config.get("category_court_ids") or fill_gaps:
+        from .selective_schedule import place_restricted
+
+        return place_restricted(matches, config, day_date, occupied, fill_gaps=fill_gaps)
     start_time = str(config.get("start_time") or DEFAULT_START_TIME)
     rest_slots = _rest_slots(config)
     b1_courts = normalize_b1_court_ids(config)
@@ -516,6 +547,8 @@ def place_matches_across_days(
     config: dict[str, Any],
     days: list[str],
     occupied_by_day: dict[str, list[dict[str, Any]]] | None = None,
+    *,
+    fill_gaps: bool = False,
 ) -> list[dict[str, Any]]:
     """Fill day after day from start to end time; what does not fit on the last day stays unplaced."""
     remaining = list(matches)
@@ -540,7 +573,7 @@ def place_matches_across_days(
         ready = [match for match in remaining if not waits(match, index)]
         if not ready:
             continue
-        day_placements = place_matches(ready, config, day, occupied_by_day.get(day))
+        day_placements = place_matches(ready, config, day, occupied_by_day.get(day), fill_gaps=fill_gaps)
         placed_ids = set()
         for placement in day_placements:
             if placement.get("court_id") and placement.get("scheduled_time"):

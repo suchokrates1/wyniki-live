@@ -309,6 +309,7 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18M8 14h3M8 17h5"></path></svg>
               <span x-text="ot('planning.planDay')"></span>
             </button>
+            <button type="button" class="office-btn office-btn--ghost" data-open-selective-plan :class="{'is-busy': autoLoading}" :aria-disabled="autoLoading" @click="openSelectivePlan($event)" x-text="ot('planning.selectiveOpen')"></button>
           </div>
 
           <div class="office-toolbar__public">
@@ -429,7 +430,8 @@
                                autoIsPlaceholder(block.entry) ? 'is-placeholder' : '',
                                planningOpenCardId === autoEntryId(block.entry) ? 'is-selected' : ''
                              ]"
-                             :draggable="!autoLoading"
+                             :draggable="!autoLoading && !autoKeptInPreview(block.entry)"
+                             :data-kept="autoKeptInPreview(block.entry) ? '' : null"
                              @dragstart="onAutoDragStart(block.entry, $event)"
                              @dragend="autoDragId = null; planningDropCell = null"
                              @click="togglePlanningCard(block.entry)">
@@ -1391,6 +1393,8 @@
       </div>
     </section>
   </div>
+
+  <div id="office-selective-plan"></div>
 
   <div class="office-modal-backdrop" x-show="planningReplaceModalOpen" x-transition.opacity x-cloak @keydown.escape.window="closePlanningReplaceModal()">
     <section class="office-modal office-panel" @click.away="closePlanningReplaceModal()" role="dialog" aria-modal="true" :aria-label="ot('planning.replaceScheduleModalTitle')">

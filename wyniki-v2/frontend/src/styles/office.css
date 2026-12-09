@@ -2018,3 +2018,21 @@ body.office-body {
 @media (prefers-reduced-motion: reduce) {
   .office-tour__ring, .office-tour__bubble { transition: none; animation: none; }
 }
+
+/* ——— schedule: plan chosen categories ——— */
+.office-selective__options { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; margin-top: 18px; }
+.office-selective__range { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; border: 0; padding: 0; margin: 0; }
+.office-selective__range legend { width: 100%; margin-bottom: 4px; }
+.office-selective__range label { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; font-size: 0.9rem; }
+.office-selective__all { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 8px; font-weight: 700; cursor: pointer; }
+.office-selective__list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.office-selective__row { border: 1px solid var(--kort-line); border-radius: 10px; padding: 6px 10px; }
+.office-selective__row.is-on { border-color: var(--kort-lime); background: rgba(198, 233, 83, 0.06); }
+.office-selective__cat { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+.office-selective__cat .office-drawer__count { margin-left: auto; }
+.office-selective__courts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border: 0; margin: 0 0 6px; padding: 0 0 0 30px; }
+.office-selective__court { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 36px; padding: 0 10px; border: 1px solid var(--kort-line); border-radius: 8px; font-family: var(--kort-mono); font-weight: 700; color: var(--kort-mist); cursor: pointer; }
+.office-selective__court.is-on { border-color: var(--kort-lime); background: var(--kort-lime-soft); color: var(--kort-lime); }
+.office-selective__court:has(:focus-visible) { outline: 2px solid var(--kort-lime); outline-offset: 2px; }
+.office-selective__summary { font-size: 0.78rem; color: var(--kort-mist); margin-left: 4px; }
+.office-block[data-kept] { opacity: 0.42; cursor: default; border-left-style: dashed; }
