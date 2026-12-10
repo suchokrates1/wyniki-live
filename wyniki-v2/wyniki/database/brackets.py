@@ -5,6 +5,8 @@ import sqlite3
 from typing import Any
 
 from ..config import logger
+from ..services.phase_codes import parse_phase
+from .phase_columns import group_stage
 
 from .bracket_players import bracket_player_directory
 from .entrant_reads import (
@@ -315,15 +317,15 @@ def compute_groups_progress(tournament_id: int, groups: list[dict[str, Any]]) ->
         ko_rows = cursor.fetchall()
 
         cursor.execute(
-            """
+            f"""
             SELECT bracket_group_id, COUNT(*) AS count
             FROM tournament_schedule
             WHERE tournament_id = ?
               AND bracket_group_id IS NOT NULL
-              AND phase IN (?, ?)
+              AND {group_stage(cursor, "tournament_schedule")}
             GROUP BY bracket_group_id
             """,
-            (tournament_id, GROUP_PHASE, GROUP_REMATCH_PHASE),
+            (tournament_id,),
         )
         scheduled_by_group = {int(r["bracket_group_id"]): int(r["count"] or 0) for r in cursor.fetchall()}
 
@@ -340,15 +342,15 @@ def compute_groups_progress(tournament_id: int, groups: list[dict[str, Any]]) ->
                 keys_by_group[int(row["group_id"])].add(key)
 
         cursor.execute(
-            """
+            f"""
             SELECT id, player1_name, player2_name, bracket_group_id
             FROM matches
             WHERE tournament_id = ?
               AND status = 'finished'
               AND COALESCE(finish_reason, 'normal') != 'test'
-              AND phase IN (?, ?)
+              AND {group_stage(cursor, "matches")}
             """,
-            (tournament_id, GROUP_PHASE, GROUP_REMATCH_PHASE),
+            (tournament_id,),
         )
         finished_matches = cursor.fetchall()
 
@@ -416,30 +418,28 @@ def compute_groups_progress(tournament_id: int, groups: list[dict[str, Any]]) ->
         out[gid] = (expected, len(counted_ids) + extra)
     return out
 
+_KIND_OF_ROUND = {
+    "F": "final", "SF": "semifinal", "QF": "quarterfinal",
+    "P3": "third_place", "P5": "fifth_place", "P7": "seventh_place",
+}
+
+
 def _phase_kind(phase: str | None) -> str | None:
-    """Map localized phase labels to a stable semantic kind."""
-    _, suffix = _split_bracket_label(phase)
-    normalized = (suffix or phase or "").strip().lower()
-    if not normalized:
+    """The kind of round a phase label names, read by the one phase parser (stage 3.2).
+
+    Before, this matched words in the label itself, so "B3 Mężczyźni Finał" read as a match
+    for 3rd place ("B3 " looked like "3.") and "Semi-Final" as a final."""
+    code = parse_phase(phase)
+    if code is None:
         return None
-    if "ćwierć" in normalized or "cwierc" in normalized or "quarter" in normalized:
-        return "quarterfinal"
-    if "półfina" in normalized or "semif" in normalized:
-        return "semifinal"
-    if "miejsca " in normalized:
-        return "placement"
-    if re.search(r"(?<!\d)3[. ]", normalized) or "third" in normalized or "3rd" in normalized:
-        return "third_place"
-    if re.search(r"(?<!\d)5[. ]", normalized) or "fifth" in normalized or "5th" in normalized:
-        return "fifth_place"
-    if re.search(r"(?<!\d)7[. ]", normalized) or "seventh" in normalized or "7th" in normalized:
-        return "seventh_place"
-    if re.search(r"\d+\.\s*miejsc", normalized):
-        return "placement"
-    if normalized == "pucharowa":
+    if code.stage == "group":
+        return "placement" if code.draw == "place_group" else None
+    if code.round is None:
         return "knockout"
-    if "fina" in normalized or normalized == "final":
-        return "final"
+    if code.round in _KIND_OF_ROUND:
+        return _KIND_OF_ROUND[code.round]
+    if code.round.startswith("P"):
+        return "placement"
     return None
 
 def _group_sort_key(name: str) -> tuple[int, str]:
@@ -794,14 +794,14 @@ def _expected_group_matches_count(
     if player_count < 2:
         return 0
     cursor.execute(
-        """
+        f"""
         SELECT COUNT(*) AS count
         FROM tournament_schedule
         WHERE tournament_id = ?
           AND bracket_group_id = ?
-          AND phase IN (?, ?)
+          AND {group_stage(cursor, "tournament_schedule")}
         """,
-        (tournament_id, group_id, GROUP_PHASE, GROUP_REMATCH_PHASE),
+        (tournament_id, group_id),
     )
     scheduled = int(cursor.fetchone()["count"] or 0)
     expected_rr = player_count * (player_count - 1) // 2
@@ -839,15 +839,15 @@ def _count_finished_group_matches(
     group_keys = _group_competitor_keys(cursor, group_id)
     counted_match_ids: set[int] = set()
     cursor.execute(
-        """
+        f"""
         SELECT id, player1_name, player2_name, bracket_group_id
         FROM matches
         WHERE tournament_id = ?
           AND status = 'finished'
           AND COALESCE(finish_reason, 'normal') != 'test'
-          AND phase IN (?, ?)
+          AND {group_stage(cursor, "matches")}
         """,
-        (tournament_id, GROUP_PHASE, GROUP_REMATCH_PHASE),
+        (tournament_id,),
     )
     for row in cursor.fetchall():
         bracket_group_id = row["bracket_group_id"]
@@ -1954,8 +1954,8 @@ def _find_group_matches(cursor, player_names: list[str], start_date: str, end_da
     end_ts = end_date + "T23:59:59"
     tournament_clause = "AND tournament_id = ?" if tournament_id is not None else ""
     tournament_params = [tournament_id] if tournament_id is not None else []
-    phase_clause = "AND phase IN (?, ?)"
-    phase_params = (GROUP_PHASE, GROUP_REMATCH_PHASE)
+    phase_clause = f"AND {group_stage(cursor, 'matches')}"
+    phase_params: tuple[str, ...] = ()
     # When a tournament_id is known, date filtering is wrong for late office corrections:
     # results entered after end_date would vanish from standings. Keep the date window
     # only for legacy rows without a tournament link.
