@@ -6,7 +6,7 @@ from typing import Any
 
 from ..config import logger
 from ..services.phase_codes import is_group_play
-from .phase_columns import group_stage, refresh_phase_codes, round_kind, row_is_round
+from .phase_columns import group_stage, label_partition, refresh_phase_codes, round_kind, row_is_round
 
 from .bracket_players import bracket_player_directory
 from .entrant_reads import (
@@ -1495,9 +1495,9 @@ def _knockout_rows(cursor, tournament_id: int):
 def _advance_to_next_round(cursor, tournament_id: int, source, sf_position: int, winner: str, loser: str) -> None:
     """Fill the final and the match for 3rd in this slot's category and draw."""
     rows = _knockout_rows(cursor, tournament_id)
-    category_id, draw = source["category_id"], source["draw"]
-    final_slot = next((slot for slot in rows if row_is_round(slot, "final", category_id, draw)), None)
-    third_slot = next((slot for slot in rows if row_is_round(slot, "third_place", category_id, draw)), None)
+    category_id, draw, partition = source["category_id"], source["draw"], label_partition(source)
+    final_slot = next((slot for slot in rows if row_is_round(slot, "final", category_id, draw, partition)), None)
+    third_slot = next((slot for slot in rows if row_is_round(slot, "third_place", category_id, draw, partition)), None)
     target_side = 1 if int(sf_position) == 1 else 2
     if final_slot:
         _assign_knockout_slot_player(cursor, final_slot, target_side, winner)
@@ -1510,7 +1510,7 @@ def _advance_quarterfinal(cursor, tournament_id: int, source, qf_position: int, 
     rows = _knockout_rows(cursor, tournament_id)
     semis = [
         slot for slot in rows
-        if row_is_round(slot, "semifinal", source["category_id"], source["draw"])
+        if row_is_round(slot, "semifinal", source["category_id"], source["draw"], label_partition(source))
     ]
     semis.sort(key=lambda slot: int(slot["position"] or 0))
     if not semis:
@@ -1540,18 +1540,18 @@ def _knockout_slot_targets(cursor, tournament_id: int, slot) -> list[tuple]:
     if source is None:
         return targets
     kind = round_kind(source)
-    category_id, draw = source["category_id"], source["draw"]
+    category_id, draw, partition = source["category_id"], source["draw"], label_partition(source)
     if kind == "semifinal":
         side = 1 if int(slot["position"] or 1) == 1 else 2
-        final = next((row for row in rows if row_is_round(row, "final", category_id, draw)), None)
-        third = next((row for row in rows if row_is_round(row, "third_place", category_id, draw)), None)
+        final = next((row for row in rows if row_is_round(row, "final", category_id, draw, partition)), None)
+        third = next((row for row in rows if row_is_round(row, "third_place", category_id, draw, partition)), None)
         if final:
             targets.append((final, side, "winner"))
         if third:
             targets.append((third, side, "loser"))
     elif kind == "quarterfinal":
         semis = sorted(
-            (row for row in rows if row_is_round(row, "semifinal", category_id, draw)),
+            (row for row in rows if row_is_round(row, "semifinal", category_id, draw, partition)),
             key=lambda row: int(row["position"] or 0),
         )
         position = int(slot["position"] or 1)

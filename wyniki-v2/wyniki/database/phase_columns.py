@@ -159,15 +159,29 @@ def round_kind(row: Any) -> str | None:
     return None
 
 
-def row_is_round(row: Any, kind: str, category_id: int | None, draw: str | None) -> bool:
-    """The row is that kind of round, in that category and that draw.
+def label_partition(row: Any) -> str:
+    """The part of the label before the round name.
 
-    A consolation semifinal therefore fills the consolation final, not the main one.
-    A row the columns could not tie to a category matches nothing.
+    ``category_id`` is the whole category, so ``B1 Men — Grupa A`` and ``B1 Men — Grupa B``
+    share it. The partition keeps a group's final with that group's semifinal.
+    """
+    phase = _column(row, "phase")
+    prefix, _suffix = split_bracket_label(None if phase is None else str(phase))
+    return prefix
+
+
+def row_is_round(row: Any, kind: str, category_id: int | None, draw: str | None, partition: str) -> bool:
+    """The row is that kind of round, in that category, draw and group partition.
+
+    A consolation semifinal fills the consolation final, not the main one, and a
+    Grupa A semifinal fills the Grupa A final, not Grupa B. A row the columns could
+    not tie to a category matches nothing.
     """
     if category_id is None or _column(row, "category_id") != category_id:
         return False
     if _column(row, "draw") != draw:
+        return False
+    if label_partition(row) != partition:
         return False
     return round_kind(row) == kind
 

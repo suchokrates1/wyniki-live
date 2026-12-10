@@ -127,7 +127,7 @@ def test_the_kind_of_a_round_is_read_from_its_columns(conn, label, kind):
 
 
 def test_r64_is_not_the_final_and_a_slash_in_the_category_still_names_it(conn):
-    from wyniki.database.phase_columns import refresh_phase_codes, round_kind, row_is_round
+    from wyniki.database.phase_columns import label_partition, refresh_phase_codes, round_kind, row_is_round
 
     conn.row_factory = sqlite3.Row
     doubles = conn.execute(
@@ -150,14 +150,15 @@ def test_r64_is_not_the_final_and_a_slash_in_the_category_still_names_it(conn):
     refresh_phase_codes(cursor, ("bracket_knockout",))
     rows = {
         row["id"]: row
-        for row in cursor.execute("SELECT id, stage, draw, round, category_id FROM bracket_knockout")
+        for row in cursor.execute("SELECT id, phase, stage, draw, round, category_id FROM bracket_knockout")
     }
     assert rows[final]["category_id"] == doubles
     assert round_kind(rows[final]) == "final"
     assert rows[early]["round"] == "R64"
     assert round_kind(rows[early]) is None
-    assert row_is_round(rows[final], "final", doubles, "main")
-    assert not row_is_round(rows[early], "final", doubles, "main")
+    partition = label_partition(rows[final])
+    assert row_is_round(rows[final], "final", doubles, "main", partition)
+    assert not row_is_round(rows[early], "final", doubles, "main", partition)
     assert round_kind(rows[fifth]) == "fifth_place"
     assert rows[places]["draw"] == "P5_8" and rows[places]["round"] == "RD2"
     assert round_kind(rows[places]) is None
@@ -190,3 +191,34 @@ def test_a_consolation_semifinal_fills_its_own_final(conn):
     ).fetchone()[0]
     assert main is None
     assert own == "Ewa Lis"
+
+
+def test_a_group_semifinal_fills_its_own_groups_final(conn):
+    from wyniki.database.brackets import _advance_to_next_round, _coded_knockout_slot
+    from wyniki.database.connection import db_conn
+
+    conn.execute("INSERT INTO tournament_categories (tournament_id, label) VALUES (50, 'B1 Men')")
+    conn.execute(
+        "INSERT INTO bracket_knockout (tournament_id, phase, position) VALUES (50, 'B1 Men — Grupa A — Finał', 1)"
+    )
+    conn.execute(
+        "INSERT INTO bracket_knockout (tournament_id, phase, position) VALUES (50, 'B1 Men — Grupa B — Finał', 1)"
+    )
+    semi = conn.execute(
+        "INSERT INTO bracket_knockout (tournament_id, phase, position, player1_name, player2_name) "
+        "VALUES (50, 'B1 Men — Grupa A — Półfinał', 1, 'Ada Kol', 'Ewa Lis')"
+    ).lastrowid
+    conn.commit()
+    with db_conn() as database:
+        cursor = database.cursor()
+        source = _coded_knockout_slot(cursor, 50, semi)
+        _advance_to_next_round(cursor, 50, source, 1, "Ewa Lis", "Ada Kol")
+        database.commit()
+    own = conn.execute(
+        "SELECT player1_name FROM bracket_knockout WHERE phase = 'B1 Men — Grupa A — Finał'"
+    ).fetchone()[0]
+    other = conn.execute(
+        "SELECT player1_name FROM bracket_knockout WHERE phase = 'B1 Men — Grupa B — Finał'"
+    ).fetchone()[0]
+    assert own == "Ewa Lis"
+    assert other is None
