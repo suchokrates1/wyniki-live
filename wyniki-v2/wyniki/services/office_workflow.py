@@ -33,6 +33,7 @@ from ..database import (
     rows_where,
     _is_knockout_placeholder_name,
 )
+from ..database.entrant_office import OfficeGroups, finished_group_pair, name_key, office_groups
 from ..db_models import Match, MatchHistory, TournamentSchedule, utc_now_iso
 from ..services.match_result import winner_by_sets
 
@@ -113,34 +114,14 @@ def _score_text(sets_history: list[dict[str, Any]]) -> str:
     return '  '.join(parts)
 
 
-def _normalize_name_key(value: str | None) -> str:
-    return ' '.join((value or '').strip().lower().split())
-
-
 def _player_pair_key(player1_name: str | None, player2_name: str | None) -> tuple[str, str]:
-    first, second = sorted((_normalize_name_key(player1_name), _normalize_name_key(player2_name)))
+    first, second = sorted((name_key(player1_name), name_key(player2_name)))
     return first, second
 
 
-def _group_players_index(groups: list[dict[str, Any]]) -> tuple[dict[int, str], dict[str, set[int]]]:
-    group_lookup = {int(group['id']): group['name'] for group in groups}
-    player_groups: dict[str, set[int]] = {}
-    for group in groups:
-        group_id = int(group['id'])
-        for player in group.get('players', []):
-            player_groups.setdefault(_normalize_name_key(player.get('name')), set()).add(group_id)
-    return group_lookup, player_groups
-
-
-def _infer_group_id_for_players(
-    player1_name: str | None,
-    player2_name: str | None,
-    player_groups: dict[str, set[int]],
-) -> int | None:
-    player1_group_ids = player_groups.get(_normalize_name_key(player1_name), set())
-    player2_group_ids = player_groups.get(_normalize_name_key(player2_name), set())
-    common = sorted(player1_group_ids & player2_group_ids)
-    return common[0] if common else None
+def _group_players_index(tournament_id: int, groups: list[dict[str, Any]]) -> tuple[dict[int, str], OfficeGroups]:
+    """Group names by id, and who is in which group (by entrant id, names as a check)."""
+    return {int(group['id']): group['name'] for group in groups}, office_groups(tournament_id, groups)
 
 
 def _history_sets_payload(history: MatchHistory) -> list[dict[str, Any]]:
@@ -176,12 +157,12 @@ def _history_sets_score(sets_history: list[dict[str, Any]]) -> tuple[int, int]:
 def _office_history_payload(
     history: MatchHistory,
     group_lookup: dict[int, str],
-    player_groups: dict[str, set[int]],
+    player_groups: OfficeGroups,
 ) -> dict[str, Any]:
     sets_history = _history_sets_payload(history)
     player1_sets, player2_sets = _history_sets_score(sets_history)
     group_id = (
-        _infer_group_id_for_players(history.player_a, history.player_b, player_groups)
+        player_groups.group_of(history.player_a, history.player_b, history.match_id)
         if history.phase == 'Grupowa'
         else None
     )
@@ -343,7 +324,7 @@ def _sync_office_match_history(match: Match, group_name: str | None = None) -> N
 def _office_match_payload(
     match: Match,
     group_lookup: dict[int, str],
-    player_groups: dict[str, set[int]] | None = None,
+    player_groups: OfficeGroups | None = None,
 ) -> dict[str, Any]:
     sets_history = _json_loads(match.sets_history, [])
     winner = match.winner_name if match.winner_name in {match.player1_name, match.player2_name} else (
@@ -351,7 +332,7 @@ def _office_match_payload(
     )
     group_id = int(match.bracket_group_id) if match.bracket_group_id else None
     if not group_id and player_groups and match.phase == 'Grupowa':
-        group_id = _infer_group_id_for_players(match.player1_name, match.player2_name, player_groups)
+        group_id = player_groups.group_of(match.player1_name, match.player2_name, match.id)
     group_name = group_lookup.get(group_id) if group_id else None
     return {
         "id": match.id,
@@ -617,7 +598,7 @@ def _create_office_knockout_match(tournament_id: int, data: dict[str, Any]) -> t
     advance_knockout(match.id, tournament_id)
 
     groups = fetch_bracket_groups(tournament_id)
-    group_lookup, player_groups = _group_players_index(groups)
+    group_lookup, player_groups = _group_players_index(tournament_id, groups)
     return {
         "message": "Knockout match added",
         "match": _office_match_payload(match, group_lookup, player_groups),
@@ -662,16 +643,16 @@ def _create_office_group_match(tournament_id: int, data: dict[str, Any]) -> tupl
     if player1_name not in group_player_names or player2_name not in group_player_names:
         raise OfficeWorkflowError('Both players must belong to the selected group')
 
-    _, player_groups = _group_players_index(groups)
+    _, player_groups = _group_players_index(tournament_id, groups)
     pair_key = _player_pair_key(player1_name, player2_name)
     raw_phase = (data.get('phase') or (schedule_entry or {}).get('phase') or GROUP_PHASE).strip()
     if not is_group_stage_phase(raw_phase):
         raise OfficeWorkflowError('Unsupported group-stage phase')
     phase = normalize_group_stage_phase(raw_phase)
 
-    existing_match = finished_pair_match(
-        tournament_id, phase, player1_name, player2_name, bracket_group_id=group_id
-    )
+    named = finished_pair_match(tournament_id, phase, player1_name, player2_name, bracket_group_id=group_id)
+    existing_match = finished_group_pair(
+        tournament_id, phase, group_id, player1_name, player2_name, int(named.id) if named else None)
     if existing_match:
         raise OfficeWorkflowError(
             'This group match already has a result. Edit the existing result instead.',
@@ -681,7 +662,7 @@ def _create_office_group_match(tournament_id: int, data: dict[str, Any]) -> tupl
     for history in rows_where(MatchHistory, tournament_id=tournament_id):
         if normalize_group_stage_phase(history.phase) != phase:
             continue
-        if _infer_group_id_for_players(history.player_a, history.player_b, player_groups) != group_id:
+        if player_groups.group_of(history.player_a, history.player_b, history.match_id) != group_id:
             continue
         if _player_pair_key(history.player_a, history.player_b) == pair_key:
             raise OfficeWorkflowError(
@@ -749,7 +730,7 @@ def _build_office_dashboard(
 ) -> dict[str, Any]:
     tournament = fetch_tournament(tournament_id)
     groups = groups if groups is not None else fetch_bracket_groups(tournament_id)
-    group_lookup, player_groups = _group_players_index(groups)
+    group_lookup, player_groups = _group_players_index(tournament_id, groups)
     progress_by_group = compute_groups_progress(tournament_id, groups)
     progress_groups = []
     expected_total = 0
@@ -811,7 +792,7 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
     """Correct a finished result, by `matches.id` or (source=history) `match_history.id`."""
     source = (data.get('source') or 'match').strip().lower()
     groups = fetch_bracket_groups(tournament_id)
-    group_lookup, player_groups = _group_players_index(groups)
+    group_lookup, player_groups = _group_players_index(tournament_id, groups)
 
     if source == 'history':
         history = first_row_where(MatchHistory, id=match_id, tournament_id=tournament_id)
@@ -856,7 +837,9 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
                 player1_name=history.player_a,
                 player2_name=history.player_b,
                 phase=history.phase,
-                bracket_group_id=_infer_group_id_for_players(history.player_a, history.player_b, player_groups) if history.phase == GROUP_PHASE else None,
+                bracket_group_id=(
+                    player_groups.group_of(history.player_a, history.player_b, history.match_id)
+                    if history.phase == GROUP_PHASE else None),
             )
             if _is_knockout_phase(history.phase):
                 correct_knockout_result(history.match_id, tournament_id, previous_history_winner)
