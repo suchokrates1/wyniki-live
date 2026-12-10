@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .phase_codes import parse_phase
 from .teams import split_team_display_name
 
 DEFAULT_SLOT_MINUTES = 60
@@ -164,41 +165,37 @@ def apply_b1_courts(config: dict[str, Any], b1_court_ids: list[str] | None) -> d
     return result
 
 
+_DRAW_SIZE = {"R32": 32, "R16": 16, "QF": 8, "SF": 4}
+
+
 def _phase_rank(phase: str | None) -> int:
     """Playing order of a phase: group play, then knockout rounds from the widest draw down.
 
     Knockout rounds rank by how many players are still in that part of the draw, so
     "1/8 finału" (16) comes before "Ćwierćfinał" and "o miejsca 5–8" (8), then semifinals
-    (4), then two-player matches: other places, 3rd place, final.
+    (4), then two-player matches: other places, 3rd place, final. Read from the phase
+    parser's codes (stage 3.2), not from words in the label.
     """
-    text = str(phase or "").lower()
-    if not text:
+    if not str(phase or "").strip():
         return 0
-    suffix = text.rsplit(" — ", 1)[-1]
-    knockout_words = r"ćwierć|cwierc|quarter|półfinał|polfinal|semi|miejsc|finał|final|1/\d+"
-    if "grup" in text and not re.search(knockout_words, suffix):
-        return 0
-    size = None
-    fraction = re.search(r"1/(\d+)", suffix)
-    places = re.search(r"miejsca\s+(\d+)\s*[–-]\s*(\d+)", suffix)
-    if fraction:
-        size = int(fraction.group(1)) * 2
-    elif places:
+    code = parse_phase(phase)
+    if code is None:
+        return 9
+    if code.stage == "group":
+        return 5 if code.draw == "place_group" else 0
+    round_code = code.round or ""
+    size = _DRAW_SIZE.get(round_code)
+    places = re.fullmatch(r"P(\d+)_(\d+)", round_code)
+    if places:
         size = int(places.group(2)) - int(places.group(1)) + 1
-    elif "ćwierć" in suffix or "cwierc" in suffix or "quarter" in suffix:
-        size = 8
-    elif "półfinał" in suffix or "polfinal" in suffix or "semi" in suffix:
-        size = 4
     if size is not None and size > 2:
         return max(1, 6 - (size.bit_length() - 1))  # 32→1, 16→2, 8→3, 4→4
-    if "grupa" in suffix and re.search(r"\d+\.?\s*miejsc", suffix):
-        return 5
-    if re.search(r"(?<!\d)3\.?\s*miejsc", suffix):
+    if round_code == "P3":
         return 7
-    if re.search(r"(?<!\d)\d+\.?\s*miejsc", suffix):
-        return 6
-    if "finał" in suffix or "final" in suffix:
+    if round_code == "F":
         return 8
+    if round_code.startswith("P"):
+        return 6
     return 9
 
 
