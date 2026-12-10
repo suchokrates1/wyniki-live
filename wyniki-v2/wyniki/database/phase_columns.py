@@ -107,6 +107,19 @@ def refresh_phase_codes(cursor: sqlite3.Cursor, tables: tuple[str, ...] = TABLES
     return sum(_recode(cursor, table, stale_only=True)[1] for table in tables)
 
 
+def code_written_matches() -> None:
+    """Store stage, draw and round for match rows just committed.
+
+    The phase string stays as it was written. Call this after that commit, so the
+    columns exist before the next reader.
+    """
+    from .connection import db_conn
+
+    with db_conn() as conn:
+        refresh_phase_codes(conn.cursor(), ("matches",))
+        conn.commit()
+
+
 def split_bracket_label(value: str | None) -> tuple[str, str]:
     """Category prefix and the rest of a bracket label, split on the last em dash.
 
