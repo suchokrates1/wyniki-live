@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .phase_codes import parse_phase
+from ..database.phase_columns import playing_order
 from .teams import split_team_display_name
 
 DEFAULT_SLOT_MINUTES = 60
@@ -165,41 +165,15 @@ def apply_b1_courts(config: dict[str, Any], b1_court_ids: list[str] | None) -> d
     return result
 
 
-_DRAW_SIZE = {"QF": 8, "SF": 4}
+def _phase_rank(match: Any) -> int:
+    """Playing order of a match, from its stage, draw and round columns.
 
-
-def _phase_rank(phase: str | None) -> int:
-    """Playing order of a phase: group play, then knockout rounds from the widest draw down.
-
-    Knockout rounds rank by how many players are still in that part of the draw, so
-    "1/8 finału" (16) comes before "Ćwierćfinał" and "o miejsca 5–8" (8), then semifinals
-    (4), then two-player matches: other places, 3rd place, final. Read from the phase
-    parser's codes (stage 3.2), not from words in the label.
+    A bare label still works: the tests and a row written before it was coded pass one,
+    and it is ranked the same way. Knockout rounds go from the widest draw down to the final.
     """
-    if not str(phase or "").strip():
-        return 0
-    code = parse_phase(phase)
-    if code is None:
-        return 9
-    if code.stage == "group":
-        return 5 if code.draw == "place_group" else 0
-    round_code = code.round or ""
-    size = _DRAW_SIZE.get(round_code)
-    opening = re.fullmatch(r"R(\d+)", round_code)  # R16, R32, R64…: players left in the draw
-    if opening:
-        size = int(opening.group(1))
-    places = re.fullmatch(r"P(\d+)_(\d+)", round_code)
-    if places:
-        size = int(places.group(2)) - int(places.group(1)) + 1
-    if size is not None and size > 2:
-        return max(1, 6 - (size.bit_length() - 1))  # 64 and 32→1, 16→2, 8→3, 4→4
-    if round_code == "P3":
-        return 7
-    if round_code == "F":
-        return 8
-    if round_code.startswith("P"):
-        return 6
-    return 9
+    if isinstance(match, dict):
+        return playing_order(match)
+    return playing_order({"phase": match})
 
 
 _PENDING_NAME = re.compile(r"^(zwycięzca|przegrany|winner|loser)\b|^\d+\.\s", re.IGNORECASE)
@@ -305,7 +279,7 @@ def _slot_available_for_player(
 def _order_matches_for_scheduling(matches: list[dict[str, Any]], rest_slots: int) -> list[dict[str, Any]]:
     buckets: dict[int, list[dict[str, Any]]] = {}
     for match in matches:
-        buckets.setdefault(_phase_rank(match.get("phase")), []).append(match)
+        buckets.setdefault(_phase_rank(match), []).append(match)
     ordered: list[dict[str, Any]] = []
     for rank in sorted(buckets):
         phase_matches = sorted(
@@ -332,14 +306,14 @@ def _category_root(match: dict[str, Any]) -> str:
 
 def _phase_floor(match: dict[str, Any], scheduled: list[dict[str, Any]], config: dict[str, Any]) -> int:
     """Earliest minute a match may start: after every earlier-phase match of its category."""
-    rank = _phase_rank(match.get("phase"))
+    rank = _phase_rank(match)
     if rank == 0:
         return 0
     root = _category_root(match)
     floor = 0
     for placement in scheduled:
         other = placement.get("match") or {}
-        if _category_root(other) != root or _phase_rank(other.get("phase")) >= rank:
+        if _category_root(other) != root or _phase_rank(other) >= rank:
             continue
         if not str(placement.get("scheduled_time") or "").strip():
             continue
@@ -559,12 +533,12 @@ def place_matches_across_days(
     for index, day in enumerate(days):
         for placement in occupied_by_day.get(day) or []:
             other = placement.get("match") or {}
-            key = (_category_root(other), _phase_rank(other.get("phase")))
+            key = (_category_root(other), _phase_rank(other))
             last_day_by_phase[key] = max(last_day_by_phase.get(key, -1), index)
 
     def waits(match: dict[str, Any], index: int) -> bool:
         root = _category_root(match)
-        rank = _phase_rank(match.get("phase"))
+        rank = _phase_rank(match)
         return any(r < rank and last > index for (c, r), last in last_day_by_phase.items() if c == root)
 
     for index, day in enumerate(days):

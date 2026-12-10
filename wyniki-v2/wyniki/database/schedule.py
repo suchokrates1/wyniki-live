@@ -177,21 +177,45 @@ def _schedule_entry_priority(row: sqlite3.Row | dict[str, Any]) -> tuple[int, in
         -row_id,
     )
 
+def _rows_are_one_fixture(left: dict[str, Any], right: dict[str, Any]) -> bool:
+    """The same pair's two rows are one fixture.
+
+    Same category, draw, round and group ("Finał" and "Final" of Grupa A). Or the same
+    label when one of them has no category yet, so a coded draft does not sit beside the
+    completed row it repeats. Grupa A and Grupa B stay apart, and so do two categories
+    and a main final beside a consolation final.
+    """
+    same_round = (
+        left["category_id"] is not None
+        and left["category_id"] == right["category_id"]
+        and left["stage"] == right["stage"]
+        and left["draw"] == right["draw"]
+        and left["round"] == right["round"]
+        and label_partition(left).casefold() == label_partition(right).casefold()
+    )
+    if same_round:
+        return True
+    same_label = str(left["phase"] or "").strip().casefold() == str(right["phase"] or "").strip().casefold()
+    if not same_label:
+        return False
+    return left["category_id"] is None or right["category_id"] is None or left["category_id"] == right["category_id"]
+
+
 def _prune_duplicate_schedule_entries(cursor: sqlite3.Cursor, tournament_id: int) -> int:
-    """Drop redundant unassigned rows when another row exists for the same pair and phase."""
+    """Drop an unassigned row that repeats a fixture already on the plan."""
+    refresh_phase_codes(cursor, ("tournament_schedule",))
     cursor.execute(
         """
-        SELECT id, phase, player1_name, player2_name, court_id, scheduled_time,
-               match_id, bracket_group_id, status
+        SELECT id, phase, stage, draw, round, category_id, player1_name, player2_name,
+               court_id, scheduled_time, match_id, bracket_group_id, status
         FROM tournament_schedule
         WHERE tournament_id = ?
         ORDER BY id
         """,
         (tournament_id,),
     )
-    rows = [dict(row) for row in cursor.fetchall()]
-    grouped: dict[tuple[str, tuple[str, str]], list[dict[str, Any]]] = {}
-    for row in rows:
+    by_pair: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for row in (dict(item) for item in cursor.fetchall()):
         players = sorted(
             [
                 competitor_identity_key(row["player1_name"]),
@@ -200,29 +224,44 @@ def _prune_duplicate_schedule_entries(cursor: sqlite3.Cursor, tournament_id: int
         )
         if not players[0] or not players[1]:
             continue
-        key = (str(row["phase"] or "").strip().casefold(), (players[0], players[1]))
-        grouped.setdefault(key, []).append(row)
+        by_pair.setdefault((players[0], players[1]), []).append(row)
 
     deleted = 0
-    for entries in grouped.values():
-        if len(entries) <= 1:
-            continue
-        keeper = max(entries, key=_schedule_entry_priority)
-        for entry in entries:
-            if int(entry["id"]) == int(keeper["id"]):
+    for entries in by_pair.values():
+        parent = list(range(len(entries)))
+
+        def find(index: int) -> int:
+            while parent[index] != index:
+                parent[index] = parent[parent[index]]
+                index = parent[index]
+            return index
+
+        for index, entry in enumerate(entries):
+            for earlier in range(index):
+                if _rows_are_one_fixture(entry, entries[earlier]):
+                    parent[find(index)] = find(earlier)
+        clusters: dict[int, list[dict[str, Any]]] = {}
+        for index, entry in enumerate(entries):
+            clusters.setdefault(find(index), []).append(entry)
+        for cluster in clusters.values():
+            if len(cluster) <= 1:
                 continue
-            if not _schedule_entry_is_unplaced(
-                court_id=entry["court_id"],
-                scheduled_time=entry["scheduled_time"],
-                match_id=entry["match_id"],
-                status=entry["status"],
-            ):
-                continue
-            cursor.execute(
-                "DELETE FROM tournament_schedule WHERE id = ? AND tournament_id = ?",
-                (entry["id"], tournament_id),
-            )
-            deleted += int(cursor.rowcount or 0)
+            keeper = max(cluster, key=_schedule_entry_priority)
+            for entry in cluster:
+                if int(entry["id"]) == int(keeper["id"]):
+                    continue
+                if not _schedule_entry_is_unplaced(
+                    court_id=entry["court_id"],
+                    scheduled_time=entry["scheduled_time"],
+                    match_id=entry["match_id"],
+                    status=entry["status"],
+                ):
+                    continue
+                cursor.execute(
+                    "DELETE FROM tournament_schedule WHERE id = ? AND tournament_id = ?",
+                    (entry["id"], tournament_id),
+                )
+                deleted += int(cursor.rowcount or 0)
     return deleted
 
 def _format_score_text(sets_history_raw: Any) -> str:
@@ -288,6 +327,10 @@ def _schedule_row_payload(row: sqlite3.Row | dict[str, Any], *, public: bool = F
         "bracket_group_id": data.get("bracket_group_id"),
         "group_name": data.get("group_name") or "",
         "phase": data.get("phase") or "",
+        "stage": data.get("stage"),
+        "draw": data.get("draw"),
+        "round": data.get("round"),
+        "category_id": data.get("category_id"),
         "player1_name": data.get("player1_name") or "",
         "player2_name": data.get("player2_name") or "",
         "status": data.get("status") or "draft",
@@ -710,7 +753,7 @@ def _insert_group_round_robin_schedule_entries(
     """Insert missing round-robin schedule rows for one group and return next sort order."""
     group_id = int(group["id"])
     group_name = group.get("name") or ""
-    category_name, _ = _split_bracket_label(group_name)
+    category_name = category_label(cursor, group.get("tournament_category_id")) or group_name
     players = group.get("players") or []
     next_order = start_order
     for left_index, player1 in enumerate(players):
@@ -815,8 +858,8 @@ def ensure_knockout_schedule_entries(
                 player1_name, player2_name = _knockout_schedule_player_names(slot)
                 if not player1_name or not player2_name:
                     continue
-                category_name, phase_suffix = _split_bracket_label(slot["phase"])
-                phase_label = slot["phase"] or phase_suffix or "Pucharowa"
+                category_name = category_label(cursor, slot["category_id"])
+                phase_label = slot["phase"] or "Pucharowa"
                 cursor.execute(
                     """
                     SELECT id, status, match_id, scheduled_time, court_id, court_label
@@ -878,6 +921,7 @@ def ensure_knockout_schedule_entries(
                     ),
                 )
                 next_order += 1
+            refresh_phase_codes(cursor, ("tournament_schedule",))
             conn.commit()
         return fetch_tournament_schedule(tournament_id)
     except Exception as e:
@@ -1202,6 +1246,10 @@ def _schedule_entry_match_dict(entry: dict[str, Any]) -> dict[str, Any]:
         "category_name": entry.get("category_name") or entry.get("group_name") or "",
         "group_name": entry.get("group_name") or "",
         "phase": entry.get("phase") or "",
+        "stage": entry.get("stage"),
+        "draw": entry.get("draw"),
+        "round": entry.get("round"),
+        "category_id": entry.get("category_id"),
         "player1_name": entry.get("player1_name") or "",
         "player2_name": entry.get("player2_name") or "",
         "court_id": entry.get("court_id") or "",
@@ -1286,16 +1334,14 @@ def generate_autoschedule_proposal(
     else:
         ensure_knockout_schedule_entries(tournament_id)
 
+    with db_conn() as conn:
+        refresh_phase_codes(conn.cursor(), ("tournament_schedule",))
+        conn.commit()
     all_entries = fetch_tournament_schedule(tournament_id)
     wanted = {str(p).strip().lower() for p in (phases or [])}
 
     def _is_group_entry(entry) -> bool:
-        source = str(entry.get("source_type") or "").lower()
-        phase = str(entry.get("phase") or "").lower()
-        if source == "knockout":
-            # knockout phases of a one-group category carry the group name ("… — Grupa A — Finał")
-            return False
-        return source in {"group", "group_rematch"} or "grup" in phase
+        return row_is_group_stage(entry)
 
     def _phase_match(entry) -> bool:
         if not selective_schedule.entry_selected(entry, chosen):
@@ -1447,11 +1493,7 @@ def apply_autoschedule_placements(
 
 
 def _is_group_phase_entry(entry: dict[str, Any]) -> bool:
-    source = str(entry.get("source_type") or "").lower()
-    if source == "knockout":
-        return False
-    phase = str(entry.get("phase") or "").lower()
-    return source in {"group", "group_rematch"} or "grup" in phase
+    return row_is_group_stage(entry)
 
 
 def _schedule_entry_is_locked(entry: dict[str, Any]) -> bool:
@@ -1756,7 +1798,7 @@ def delete_unassigned_schedule_entries(
 from .schedule_notes import SCHEDULE_NOTE_MODES as SCHEDULE_NOTE_MODES, apply_schedule_notes as apply_schedule_notes
 
 # Imported last: brackets imports this module too.
-from .phase_columns import refresh_phase_codes, split_bracket_label as _split_bracket_label  # noqa: E402
+from .phase_columns import category_label, label_partition, refresh_phase_codes, row_is_group_stage  # noqa: E402
 from .brackets import (  # noqa: E402
     GROUP_PHASE,
     GROUP_REMATCH_PHASE,
