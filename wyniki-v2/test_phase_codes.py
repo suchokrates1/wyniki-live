@@ -98,3 +98,12 @@ def test_group_play_in_the_office_and_tablet_languages(label, group, first_round
 
     assert is_group_stage_phase(label) is group
     assert is_group_play(label, rematch=False) is first_round
+
+
+@pytest.mark.parametrize("label,round_code", [
+    ("B1 — third", "P3"), ("B1 — trzecie miejsce", "P3"), ("Match for 3rd place", "P3"),
+    ("B1 — fifth", "P5"), ("Match for 7th place", "P7"),
+])
+def test_worded_place_matches(label, round_code):
+    from wyniki.services.phase_codes import parse_phase
+    assert parse_phase(label).round == round_code

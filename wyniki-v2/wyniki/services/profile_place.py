@@ -11,16 +11,10 @@ from __future__ import annotations
 import re
 
 from ..database.table_order import table_order
+from .phase_codes import parse_phase
 from .place_group_draw import earlier_place_count, ordered_place_group, place_group_rank
 from .teams import PLAY_FORMAT_ROUND_ROBIN, normalize_play_format
 
-_PLACE = re.compile(r"o\s+(\d+)\.\s*miejsce", re.IGNORECASE)
-# English and Polish words for the same matches. A bare "3." is not one of them:
-# "Grupa 3. miejsc" is a place group, not the match for third.
-_NAMED_PLACE = (
-    (3, ("third", "3rd", "trzecie")),
-    (5, ("fifth", "5th", "piąte", "piate")),
-)
 _MEDAL = {1: "gold", 2: "silver", 3: "bronze"}
 
 
@@ -45,30 +39,25 @@ def finish_of(bracket: dict, subject) -> tuple[str | None, str | None, int | Non
     return medal, phase, place
 
 
+def _code(phase: str):
+    code = parse_phase(phase)
+    return code if code is not None and code.stage == "knockout" else None
+
+
 def _is_semifinal(phase: str) -> bool:
-    phase_lc = str(phase or "").lower()
-    return "półfinał" in phase_lc or "semifinal" in phase_lc
-
-
-def _round_name(phase: str) -> str:
-    text = str(phase or "").strip().lower()
-    if " — " in text:
-        return text.split(" — ")[-1].strip()
-    return text
+    code = _code(phase)
+    return bool(code and code.round == "SF")
 
 
 def _is_final(phase: str) -> bool:
-    # The final is the round name itself. "Ćwierćfinał" and "1/8 finału" only contain the word.
-    # A slash in the category, as in "B3/4 Mixed — Finał", is not a round of 16.
-    name = _round_name(phase)
-    if _is_semifinal(name) or re.search(r"\d+\s*/\s*\d+", name):
-        return False
-    return bool(re.search(r"(?<![a-ząćęłńóśźż])fina[lł](?![a-ząćęłńóśźż])", name))
+    code = _code(phase)
+    return bool(code and code.round == "F")
 
 
 def _is_side_draw(phase: str) -> bool:
-    phase_lc = str(phase or "").lower()
-    return "consolation" in phase_lc or "pocieszeni" in phase_lc or bool(re.search(r"\d+\s*[-–]\s*\d+", phase_lc))
+    """A consolation or places draw ("Consolation …", "5–8 …"): no medal and no place from it."""
+    code = _code(phase)
+    return bool(code and code.draw != "main")
 
 
 def _category_of(label: str) -> str:
@@ -87,25 +76,23 @@ def _phase_in_category(phase: str, category: str) -> bool:
     return " " in category and phase.startswith(category + " ")
 
 
-def _named_place(phase: str) -> int | None:
-    text = str(phase or "").lower()
-    for number, words in _NAMED_PLACE:
-        for word in words:
-            if re.search(rf"(?<![a-z0-9]){re.escape(word)}(?![a-z0-9])", text):
-                return number
-    return None
-
-
 def _place_of(phase: str, won: bool) -> int | None:
-    if _is_side_draw(phase):
+    """The place a match decides: the final 1st/2nd, "o 5. miejsce" (or "5th place") 5th/6th."""
+    code = _code(phase)
+    if code is None or code.draw != "main":
         return None
-    found = _PLACE.search(str(phase or ""))
-    number = int(found.group(1)) if found else _named_place(phase)
-    if number:
-        return number if won else number + 1
-    if _is_final(phase):
+    if code.round == "F":
         return 1 if won else 2
+    single = re.fullmatch(r"P(\d+)", code.round or "")
+    if single:
+        number = int(single.group(1))
+        return number if won else number + 1
     return None
+
+
+def _is_pair(slot: dict) -> bool:
+    """A doubles slot ("A / B"): the pair's name holds the player's, but it is not their singles finish."""
+    return any("/" in str(slot.get(side) or "") for side in ("player1", "player2"))
 
 
 def _from_place_groups(bracket: dict, subject) -> tuple[int, str] | None:
@@ -114,7 +101,10 @@ def _from_place_groups(bracket: dict, subject) -> tuple[int, str] | None:
         rank = place_group_rank(phase)
         if not rank:
             continue
-        if not any(subject.named_in(slot.get("player1") or "") or subject.named_in(slot.get("player2") or "") for slot in slots):
+        if not any(
+            not _is_pair(slot) and (subject.named_in(slot.get("player1") or "") or subject.named_in(slot.get("player2") or ""))
+            for slot in slots
+        ):
             continue
         ordered = ordered_place_group(slots, table_order((bracket.get("tournament") or {}).get("table_order")))
         if not ordered:
@@ -135,6 +125,8 @@ def _from_knockout(bracket: dict, subject) -> tuple[str | None, str | None, int 
         if _is_side_draw(phase):
             continue
         for slot in slots:
+            if _is_pair(slot):
+                continue
             if not (subject.named_in(slot.get("player1") or "") or subject.named_in(slot.get("player2") or "")):
                 continue
             winner = slot.get("winner") or ""
