@@ -126,6 +126,8 @@ def test_an_unread_round_still_names_its_category():
     assert label_category("B3/B4 Women Doubles — not a round") == "B3/B4 Women Doubles"
     assert label_category("Grupowa — Rewanż") == ""
     assert label_category("B1 Men — Finał") == "B1 Men"
+    assert label_category("B3/B4 Women Doubles — Grupa A — Finał") == "B3/B4 Women Doubles"
+    assert label_category("B1 Men — Group B — Semifinal") == "B1 Men"
 
 
 @pytest.mark.parametrize("label,round_code", [

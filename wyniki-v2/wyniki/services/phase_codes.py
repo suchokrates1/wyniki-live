@@ -34,6 +34,8 @@ _SUB_DRAW = re.compile(r"^(\d+)\s*[–-]\s*(\d+)(?:\s+|$)")
 # an older import wrote "B2 Mężczyźni Finał": the category, then a whole round name, no dash
 _DASHLESS_ROUND = re.compile(r"^(?:finał|final|półfinał|semifinal|ćwierćfinał|quarterfinal|o \d+\. miejsce)$", re.IGNORECASE)
 _PLACE = re.compile(r"(?:o\s+)?(\d+)\s*(?:\.|st|nd|rd|th)?\s*(?:-\s*\d+\s*)?(?:miejsce|place)")
+# "B3/B4 Women Doubles — Grupa A" is one category; the group letter is not part of its name.
+_GROUP_PARTITION = re.compile(r"(?:\s+—\s+(?:grupa|group)\s+[a-z])+$", re.IGNORECASE)
 
 # The label a new group row stores, and the label a tablet sends. Readers use the stage column.
 GROUP_PHASE = "Grupowa"
@@ -138,7 +140,7 @@ def label_category(label: str | None) -> str:
     """
     code = parse_phase(label)
     if code is not None:
-        return code.category
+        return _GROUP_PARTITION.sub("", code.category).strip()
     text = " ".join(str(label or "").split())
     category, separator, _rest = text.partition(" — ")
     if not separator or category.casefold() in ("grupowa", "group"):
