@@ -189,7 +189,7 @@ def _publish_match_finished(match: Match) -> None:
 
         if match.finish_reason != FINISH_REASON_TEST:
             add_match_to_history(kort_id, state_snapshot)
-        if match.finish_reason != FINISH_REASON_TEST and is_group_play(match.phase, rematch=False) and match.tournament_id:
+        if match.finish_reason != FINISH_REASON_TEST and is_group_play(match.phase) and match.tournament_id:
             try:
                 maybe_generate_knockout_from_completed_groups(match.tournament_id)
             except Exception as e:

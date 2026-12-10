@@ -712,7 +712,7 @@ def _create_office_group_match(tournament_id: int, data: dict[str, Any]) -> tupl
 
     generation = (
         maybe_generate_knockout_from_completed_groups(tournament_id)
-        if is_group_play(phase, rematch=False)
+        if is_group_play(phase)
         else {"status": "pending"}
     )
     return {
@@ -889,7 +889,7 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
     )
 
     generation = None
-    if is_group_play(match.phase, rematch=False):
+    if is_group_play(match.phase):
         generation = maybe_generate_knockout_from_completed_groups(tournament_id)
     elif _is_knockout_phase(match.phase):
         correct_knockout_result(match.id, tournament_id, previous_winner)
