@@ -1,9 +1,9 @@
 """Comparisons no longer read the stored word for group play.
 
-The word may appear in the phase parser and in the old parser (removed in the
-next step). A row with a stage column is read from that column. A label with
-no column is read by the parser. The office request may still ask for group
-matches by the word; that is the request, not the row.
+The word may appear in the phase parser. A row with a stage column is read
+from that column. A label with no column is read by the parser. The office
+request may still ask for group matches by the word; that is the request,
+not the row.
 """
 from __future__ import annotations
 
@@ -16,10 +16,9 @@ ROOT = Path(__file__).parent / "wyniki"
 WORD = re.compile(r"grupowa", re.IGNORECASE)
 PHASE_LOWER = re.compile(r"\bphase\b[^\n]{0,80}\.lower\s*\(")
 
-# The parser, and the old parser that the next step deletes.
+# The one phase parser.
 ALLOWED_FILES = {
     "wyniki/services/phase_codes.py",
-    "wyniki/database/phase_labels.py",
 }
 # The office asks for group matches by this word. The row itself is read from its stage.
 ALLOWED_LINES = {

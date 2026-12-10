@@ -14,7 +14,7 @@ from collections import Counter, defaultdict
 from typing import Any
 
 from .entrants import SIDES, _Roster, is_placeholder
-from .phase_labels import category_signature, split_phase
+from ..services.phase_codes import category_signature, label_category
 from .teams import assign_team_start_number
 
 PAIR = " / "
@@ -32,9 +32,9 @@ def _roster(cursor: sqlite3.Cursor, tournament_id: int) -> _Roster:
 
 def _doubles_category(label: Any) -> tuple[tuple | None, str]:
     """(signature, category text) of a doubles label; (None, "") for anything else."""
-    _stage, _round, text = split_phase(label)
+    text = label_category(None if label is None else str(label))
     signature = category_signature(text)
-    return (signature, str(text).strip()) if signature and signature[2] else (None, "")
+    return (signature, text) if signature and signature[2] else (None, "")
 
 
 def _pair_key(roster: _Roster, cursor: sqlite3.Cursor, raw: Any) -> tuple[int, int] | None:
