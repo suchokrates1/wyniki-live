@@ -9,6 +9,7 @@ from ..database import (
 )
 from ..database.phase_columns import split_bracket_label
 from ..db_models import Player
+from ..services.phase_codes import phase_fields
 
 
 def _schedule_context_for_match(tournament_id: int | None, schedule_id: int | None) -> dict | None:
@@ -38,10 +39,12 @@ def _apply_live_overlay_meta(
         meta["phase"] = phase
     if category:
         meta["category"] = category
-    if stage:
-        meta["stage"] = stage
-        meta["draw"] = draw
-        meta["round"] = round_code
+    # A match that has just started may have no schedule row. The phase string still names the round.
+    fields = phase_fields(phase, {"stage": stage, "draw": draw, "round": round_code})
+    if fields["stage"]:
+        meta["stage"] = fields["stage"]
+        meta["draw"] = fields["draw"]
+        meta["round"] = fields["round"]
 
 
 def _category_name(category_id: int | None) -> str | None:
