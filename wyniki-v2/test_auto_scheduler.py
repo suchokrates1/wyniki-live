@@ -373,3 +373,15 @@ def test_rest_slots_zero_means_no_rest_and_missing_means_one():
     assert sched._rest_slots({"rest_slots": None}) == 1
     assert sched._rest_slots({"rest_slots": "x"}) == 1
     assert sched._rest_slots({"rest_slots": 2}) == 2
+
+
+def test_english_and_consolation_place_rounds_are_ordered_before_the_final():
+    """Stage 3.2: the order comes from the phase parser, which reads labels the word matching
+    could not ("7th place", "Game in 3rd", "08 Consolation 5–8") and so put after the final."""
+    from wyniki.services.auto_scheduler import _phase_rank
+
+    final = _phase_rank("B1 MEN — Final")
+    assert _phase_rank("B1 Men — 08 Consolation 5–8") == _phase_rank("B1 Men — Półfinał") < final
+    assert _phase_rank("B1 MEN — 7th place") < _phase_rank("Game in 3rd") < final
+    assert _phase_rank("Grupowa") == 0 and _phase_rank("B1 — Grupa 1. miejsc") == 5
+    assert _phase_rank("B1 Men — 1/32 finału") == _phase_rank("B1 Men — 1/16 finału") == 1, "64 players: first, not last"
