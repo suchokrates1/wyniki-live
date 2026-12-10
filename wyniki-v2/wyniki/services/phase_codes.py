@@ -30,33 +30,36 @@ class PhaseCode:
 
 _ORDER = re.compile(r"^\d{2}\s+")
 _SUB_DRAW = re.compile(r"^(\d+)\s*[–-]\s*(\d+)(?:\s+|$)")
-_DASHLESS_CATEGORY = re.compile(r"^(B\d\S*\s+\S+)\s+(.+)$", re.IGNORECASE)
-_PLACE = re.compile(r"(?<!\d)(\d+)\s*(?:\.|st|nd|rd|th)?\s*(?:-\s*\d+\s*)?(?:miejsc|place)")
+# an older import wrote "B2 Mężczyźni Finał": the category, then a whole round name, no dash
+_DASHLESS_ROUND = re.compile(r"^(?:finał|final|półfinał|semifinal|ćwierćfinał|quarterfinal|o \d+\. miejsce)$", re.IGNORECASE)
+_PLACE = re.compile(r"(?:o\s+)?(\d+)\s*(?:\.|st|nd|rd|th)?\s*(?:-\s*\d+\s*)?(?:miejsce|place)")
 
 
 def _knockout_round(text: str) -> str | None:
-    """The round a knockout label names, from the part after the category and draw."""
+    """The round a knockout label names, from the part after the category and draw.
+
+    Each form has to be the whole text: "semi" inside a longer name is not a semifinal."""
     if text == "pucharowa":
         return ""  # a knockout match whose round the label does not say
-    if "ćwierć" in text or "cwierc" in text or "quarter" in text:
+    if re.fullmatch(r"ćwierćfinał|cwiercfinal|quarter[- ]?finals?", text):
         return "QF"
-    if "półfina" in text or "polfina" in text or "semi" in text:
+    if re.fullmatch(r"półfinał|polfinal|semi[- ]?finals?", text):
         return "SF"
-    places = re.match(r"^o miejsca (\d+)\s*[–-]\s*(\d+)$", text)
+    places = re.fullmatch(r"o miejsca (\d+)\s*[–-]\s*(\d+)", text)
     if places:
         return f"P{places.group(1)}_{places.group(2)}"
     if text in ("third_place", "game in 3rd"):
         return "P3"
-    place = _PLACE.search(text)
+    place = _PLACE.fullmatch(text)
     if place:
         return f"P{int(place.group(1))}"
-    numbered = re.match(r"^(?:runda|round|r)\s*(\d+)$", text)
+    numbered = re.fullmatch(r"(?:runda|round|r)\s*(\d+)", text)
     if numbered:
         return f"RD{int(numbered.group(1))}"
-    fraction = re.match(r"^1/(\d+) finału$", text)
+    fraction = re.fullmatch(r"1/(\d+) finału", text)
     if fraction:
         return f"R{int(fraction.group(1)) * 2}"
-    if "finał" in text or "final" in text:
+    if re.fullmatch(r"finał|final|finals", text):
         return "F"
     return None
 
@@ -80,10 +83,12 @@ def parse_phase(label: str | None) -> PhaseCode | None:
     category, _, suffix = text.rpartition(" — ")
     if category.lower() in ("grupowa", "group"):  # "Grupowa — Rewanż"
         category, suffix = "", f"grupowa {suffix}"
-    if not category:
-        dashless = _DASHLESS_CATEGORY.match(suffix)
-        if dashless and parse_phase(dashless.group(2)) is not None:
-            category, suffix = dashless.group(1), dashless.group(2)
+    if not category and re.match(r"^B\d", suffix, re.IGNORECASE):
+        words = suffix.split()
+        for split in range(1, len(words)):
+            if _DASHLESS_ROUND.match(" ".join(words[split:])):
+                category, suffix = " ".join(words[:split]), " ".join(words[split:])
+                break
     rest = _ORDER.sub("", suffix.strip().lower())
     group = _group(rest)
     if group:

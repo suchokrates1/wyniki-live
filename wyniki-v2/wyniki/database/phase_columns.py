@@ -79,7 +79,7 @@ def _recode(cursor: sqlite3.Cursor, table: str, *, stale_only: bool) -> tuple[in
             updates.append((None, None, None, None, phase, row_id))
             continue
         category = category_of(categories.get(int(tournament_id or 0), {}), code.category) if code.category else None
-        if category is None and group_id:
+        if not code.category and group_id:  # a label without a category: the group's
             category = group_category.get(int(group_id))
         updates.append((code.stage, code.draw, code.round, category, phase, row_id))
         coded += 1

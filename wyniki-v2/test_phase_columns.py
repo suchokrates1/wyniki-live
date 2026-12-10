@@ -39,6 +39,8 @@ def test_the_columns_are_filled_from_the_labels_and_unread_ones_are_reported(con
     odd = conn.execute("INSERT INTO matches (court_id, player1_name, player2_name, tournament_id, phase) VALUES ('c1', 'A', 'B', 50, 'Mecz pokazowy')").lastrowid
     slot = conn.execute("INSERT INTO bracket_knockout (tournament_id, phase, position) "
                         "VALUES (50, 'b1 men — 06 Consolation Ćwierćfinał', 1)").lastrowid
+    elsewhere = conn.execute("INSERT INTO tournament_schedule (tournament_id, day_date, phase, bracket_group_id) "
+                             "VALUES (50, '2026-01-01', 'B9 Unknown — Finał', ?)", (group,)).lastrowid
     plan = conn.execute("INSERT INTO tournament_schedule (tournament_id, day_date, phase) "
                         "VALUES (50, '2026-01-01', 'B1 Men — Grupa A — o 3. miejsce')").lastrowid
 
@@ -49,6 +51,7 @@ def test_the_columns_are_filled_from_the_labels_and_unread_ones_are_reported(con
     assert _codes(conn, "matches", odd) == (None, None, None, None)
     assert _codes(conn, "bracket_knockout", slot) == ("knockout", "consolation", "QF", men)
     assert _codes(conn, "tournament_schedule", plan) == ("knockout", "main", "P3", men)
+    assert _codes(conn, "tournament_schedule", elsewhere) == ("knockout", "main", "F", None), "not the group's category"
     assert "matches 2/3" in report and "unread: Mecz pokazowy" in report
 
 

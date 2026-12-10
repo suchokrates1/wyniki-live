@@ -70,6 +70,8 @@ def test_the_category_comes_off_the_front():
     assert parse_phase("B2 Mężczyźni — o 3. miejsce") == PhaseCode(K, "main", "P3", "B2 Mężczyźni")
     # an older import without the dash
     assert parse_phase("B4 Mężczyźni o 7. miejsce") == PhaseCode(K, "main", "P7", "B4 Mężczyźni")
+    assert parse_phase("B1 Men Doubles Finał") == PhaseCode(K, "main", "F", "B1 Men Doubles"), "the whole category"
+    assert parse_phase("B1 Men Semifinals Extra") is None, "a round word inside a longer text is not a round"
     assert parse_phase("B1 Men — Grupa A — Finał") == PhaseCode(K, "main", "F", "B1 Men — Grupa A")
 
 
