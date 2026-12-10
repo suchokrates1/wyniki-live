@@ -283,7 +283,7 @@ export function createScheduleView() {
         `${labels.time}: ${timeLabel}`,
         `${labels.category}: ${this.scheduleCategoryLabel(match)}`,
         // "B1 Men — Finał": the category is said just before, so only the round
-        `${labels.phase}: ${this.translatePhase(String(match?.phase || '').split(' — ').pop())}`,
+        `${labels.phase}: ${this.translatePhase(match, { roundOnly: true })}`,
         match?.notes_public ? `${labels.notes}: ${match.notes_public}` : '',
         `${labels.status}: ${this.scheduleStatusLabel(match?.status)}`,
         this.scheduleMatchHasResult(match) ? this.scheduleMatchScore(match) : '',

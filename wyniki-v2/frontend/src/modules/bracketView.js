@@ -1,6 +1,7 @@
 import { publicApi } from '../api/publicApi.js';
 import { formatTemplate as fmt } from '../shared/text.js';
 import { translateStoredScheduleLabel } from '../shared/labelDisplay.js';
+import { formatPhaseFromCodes } from '../shared/phaseFromCodes.js';
 import { formatTeamLabelForWrap, isTeamDisplayName, registerCompetitorName } from '../shared/teamDisplay.js';
 import { isPendingCompetitorName } from '../shared/labelDisplay.js';
 import {
@@ -118,7 +119,14 @@ export function createBracketView() {
       return formatTeamLabelForWrap(this.bracketNameMap[surname] || surname);
     },
 
-    translatePhase(phase) {
+    translatePhase(phase, options) {
+      const labels = this.phaseLabels();
+      if (phase && typeof phase === 'object') {
+        const fromCodes = formatPhaseFromCodes(phase, labels, options);
+        if (fromCodes) return fromCodes;
+        const stored = String(phase.phase || '');
+        return this.translateStoredLabel(options?.roundOnly ? stored.split(' — ').pop() : stored);
+      }
       return this.translateStoredLabel(phase);
     },
 
@@ -127,10 +135,10 @@ export function createBracketView() {
     },
 
     /** Shared public/office dictionary for DB phase & category labels. */
-    translateStoredLabel(name) {
-      if (!name) return '';
+    phaseLabels() {
       const t = this.tr();
-      return translateStoredScheduleLabel(name, {
+      const view = t.bracketView || {};
+      return {
         women: t.history?.catWomen || 'Women',
         men: t.history?.catMen || 'Men',
         mixed: t.history?.catMixed || 'Mixed',
@@ -138,10 +146,12 @@ export function createBracketView() {
         semifinal: t.bracket?.semifinal || 'Semifinal',
         final: t.bracket?.finalLabel || 'Final',
         placeFor: t.bracket?.placeMatch || 'o {number}. miejsce',
-        quarterfinal: t.bracket?.quarterfinal,
-        roundOf: t.bracket?.roundOf,
-        placesRange: t.bracket?.placesRange,
-        consolation: t.bracket?.consolation,
+        quarterfinal: t.bracket?.quarterfinal || view.quarterfinal,
+        roundOf: t.bracket?.roundOf || view.roundOf,
+        round: view.round,
+        placeGroup: view.placeGroup,
+        placesRange: t.bracket?.placesRange || view.placesTitle,
+        consolation: t.bracket?.consolation || view.consolation,
         winnerOf: t.bracket?.winnerOf,
         loserOf: t.bracket?.loserOf,
         winnerSf: t.bracket?.winnerSf,
@@ -152,7 +162,12 @@ export function createBracketView() {
         groupSuffixLetter: t.playerProfile?.group
           ? `${t.playerProfile.group} {letter}`
           : 'Group {letter}',
-      });
+      };
+    },
+
+    translateStoredLabel(name) {
+      if (!name) return '';
+      return translateStoredScheduleLabel(name, this.phaseLabels());
     },
 
     /** Category name without the group suffix, in the page language ("B1 Mężczyźni" → "B1 Men"). */

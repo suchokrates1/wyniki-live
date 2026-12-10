@@ -29,12 +29,19 @@ def _apply_live_overlay_meta(
     *,
     phase: str | None = None,
     category: str | None = None,
+    stage: str | None = None,
+    draw: str | None = None,
+    round_code: str | None = None,
 ) -> None:
     meta = court_state.setdefault("history_meta", {})
     if phase:
         meta["phase"] = phase
     if category:
         meta["category"] = category
+    if stage:
+        meta["stage"] = stage
+        meta["draw"] = draw
+        meta["round"] = round_code
 
 
 def _category_name(category_id: int | None) -> str | None:
@@ -101,6 +108,9 @@ def _refresh_live_overlay_meta_from_match(court_state: dict, match) -> None:
     _apply_live_overlay_meta(
         court_state,
         phase=match.phase or (schedule_entry or {}).get("phase"),
+        stage=(schedule_entry or {}).get("stage"),
+        draw=(schedule_entry or {}).get("draw"),
+        round_code=(schedule_entry or {}).get("round"),
         category=_resolve_live_overlay_category(
             match.tournament_id,
             schedule_entry,

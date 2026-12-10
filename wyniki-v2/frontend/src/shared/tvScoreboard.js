@@ -6,6 +6,7 @@ import {
   overlayCategoryLabel,
   overlayPhaseLabel,
 } from './overlayLabel.js';
+import { formatPhaseFromCodes } from './phaseFromCodes.js';
 import { isPlaceholderName } from './scoreboardHold.js';
 import { sanitizeWatchUrl } from './watchUrl.js';
 
@@ -246,8 +247,9 @@ export function renderTvScoreboard({
   const cat = showMeta
     ? (labels ? localizeScoreboardCategory(meta.category, labels) : overlayCategoryLabel(meta.category))
     : '';
+  const fromCodes = showMeta && labels ? formatPhaseFromCodes(meta, labels, { roundOnly: true }) : '';
   const phase = showMeta
-    ? (labels ? localizeScoreboardPhase(meta.phase, labels) : overlayPhaseLabel(meta.phase))
+    ? (fromCodes || (labels ? localizeScoreboardPhase(meta.phase, labels) : overlayPhaseLabel(meta.phase)))
     : '';
   const metaParts = [cat, phase].filter(Boolean).join(' · ');
   const timeStr = (look.clock !== false && model.active) ? (calcMatchTime(court) || '') : '';

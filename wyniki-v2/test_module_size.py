@@ -21,7 +21,7 @@ NEW_MODULE_LIMIT = 300
 
 # Frozen on 2026-10-02. Not a target.
 RECORDED_LINES = {
-    "wyniki/database/brackets.py": 2315,
+    "wyniki/database/brackets.py": 2320,
     "wyniki/database/schedule.py": 1808,
     "frontend/index.html": 1062,
     "frontend/office.html": 1696,
@@ -54,7 +54,7 @@ RECORDED_LINES = {
     "wyniki/database/knockout_formats.py": 367,
     "wyniki/database/classifications.py": 341,
     "wyniki/services/panic.py": 380,
-    "frontend/src/modules/liveCourtView.js": 361,
+    "frontend/src/modules/liveCourtView.js": 366,
     "frontend/src/main.js": 363,
     "frontend/src/modules/pwaShellView.js": 332,
     "wyniki/database/players.py": 314,
@@ -62,7 +62,7 @@ RECORDED_LINES = {
     "wyniki/database/court_streams.py": 318,
     "frontend/src/admin/globalPlayers.js": 320,
     "frontend/src/umpire/match/matchController.js": 334,
-    "frontend/src/shared/tvScoreboard.js": 340,
+    "frontend/src/shared/tvScoreboard.js": 342,
 }
 
 

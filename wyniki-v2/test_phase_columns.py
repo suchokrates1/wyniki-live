@@ -222,3 +222,33 @@ def test_a_group_semifinal_fills_its_own_groups_final(conn):
     ).fetchone()[0]
     assert own == "Ewa Lis"
     assert other is None
+
+
+def test_public_reads_carry_the_phase_codes(conn):
+    from wyniki.database.brackets import get_full_bracket
+    from wyniki.database.history import fetch_match_history
+    from wyniki.database.phase_columns import fill_phase_columns
+    from wyniki.services.phase_codes import phase_fields
+
+    conn.execute(
+        "INSERT INTO matches (court_id, player1_name, player2_name, tournament_id, phase) "
+        "VALUES ('c1', 'Ada Kol', 'Ewa Lis', 50, 'B1 Men — Runda 2')"
+    )
+    match_id = conn.execute("SELECT id FROM matches").fetchone()[0]
+    conn.execute(
+        "INSERT INTO bracket_knockout (tournament_id, phase, position, player1_name, player2_name) "
+        "VALUES (50, 'B1 Men — Finał', 1, 'Ada Kol', 'Ewa Lis')"
+    )
+    conn.execute(
+        "INSERT INTO match_history (kort_id, ended_ts, duration_seconds, player_a, player_b, phase, match_id, tournament_id) "
+        "VALUES ('c1', '2026-01-01T12:00:00', 0, 'Ada Kol', 'Ewa Lis', 'Runda 2', ?, 50)",
+        (match_id,),
+    )
+    fill_phase_columns(conn.cursor())
+    conn.commit()
+
+    slot = get_full_bracket(50)["knockout"]["B1 Men — Finał"][0]
+    assert (slot["stage"], slot["draw"], slot["round"]) == ("knockout", "main", "F")
+    history = fetch_match_history(tournament_id=50)
+    assert (history[0]["stage"], history[0]["round"]) == ("knockout", "RD2")
+    assert phase_fields("Game in 3rd") == {"stage": "knockout", "draw": "main", "round": "P3", "category_id": None}

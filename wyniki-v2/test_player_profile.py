@@ -137,6 +137,7 @@ def test_each_tournament_shows_the_group_the_medal_and_every_match_from_her_side
     first = spring["matches"][0]
     assert {k: v for k, v in first.items() if not k.startswith("opponent_")} == {
         "opponent": "Ewa Lis", "score": first["score"], "won": True, "phase": "Grupowa",
+        "stage": "group", "draw": "main", "round": None,
         "category": "B1", "date": "2026-05-01T10:00:00Z", "duration": 1800, "match_id": None,
     }
     # the opponent's global profile and country come along, for a link and a tag

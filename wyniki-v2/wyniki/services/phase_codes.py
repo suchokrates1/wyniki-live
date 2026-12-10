@@ -129,6 +129,23 @@ def parse_phase(label: str | None) -> PhaseCode | None:
     return PhaseCode("knockout", ".".join(draws) or "main", round_code or None, category)
 
 
+def phase_fields(label: str | None, columns: dict | None = None) -> dict:
+    """stage, draw, round and category for an API row. Columns win; the label fills gaps."""
+    code = parse_phase(label)
+    source = columns or {}
+
+    def pick(name: str, fallback: str | None) -> str | None:
+        value = source.get(name)
+        return fallback if value in (None, "") else value
+
+    return {
+        "stage": pick("stage", code.stage if code else None),
+        "draw": pick("draw", code.draw if code else None),
+        "round": pick("round", code.round if code else None),
+        "category_id": source.get("category_id"),
+    }
+
+
 def is_group_play(label: str | None, *, rematch: bool = True) -> bool:
     """Round-robin group play (not the place groups); with rematch=False only the first round."""
     code = parse_phase(label)
