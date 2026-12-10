@@ -1,0 +1,80 @@
+"""Stage 3.2: every phase label seen in production (2026-12-09 copy) reads as codes."""
+from __future__ import annotations
+
+import pytest
+
+from wyniki.services.phase_codes import PhaseCode, parse_phase
+
+K, G = "knockout", "group"
+
+SEEN = {
+    "Grupowa": (G, "main", None),
+    "Grupowa — Rewanż": (G, "main", "RM"),
+    "Rewanż": (G, "main", "RM"),
+    "Grupa 1. miejsc": (G, "place_group", "PG1"),
+    "Grupa 3. miejsc": (G, "place_group", "PG3"),
+    "Finał": (K, "main", "F"),
+    "Final": (K, "main", "F"),
+    "final": (K, "main", "F"),
+    "Półfinał": (K, "main", "SF"),
+    "semifinal": (K, "main", "SF"),
+    "Semi-Final": (K, "main", "SF"),
+    "Ćwierćfinał": (K, "main", "QF"),
+    "Quarter-Final": (K, "main", "QF"),
+    "o 3. miejsce": (K, "main", "P3"),
+    "third_place": (K, "main", "P3"),
+    "Game in 3rd": (K, "main", "P3"),
+    "3-4 place": (K, "main", "P3"),
+    "o 5. miejsce": (K, "main", "P5"),
+    "o 7. miejsce": (K, "main", "P7"),
+    "7. miejsce": (K, "main", "P7"),
+    "7th place": (K, "main", "P7"),
+    "11. miejsce": (K, "main", "P11"),
+    "11th place": (K, "main", "P11"),
+    "Pucharowa": (K, "main", None),
+    "Runda 1": (K, "main", "RD1"),
+    "Runda 3": (K, "main", "RD3"),
+    "R2": (K, "main", "RD2"),
+    "01 Runda 1": (K, "main", "RD1"),
+    "02 Ćwierćfinał": (K, "main", "QF"),
+    "03 Półfinał": (K, "main", "SF"),
+    "04 5–8 Runda 1": (K, "P5_8", "RD1"),
+    "04 5–8 Runda 2": (K, "P5_8", "RD2"),
+    "05 7. miejsce": (K, "main", "P7"),
+    "06 Consolation Ćwierćfinał": (K, "consolation", "QF"),
+    "07 Consolation Półfinał": (K, "consolation", "SF"),
+    "Consolation Finał": (K, "consolation", "F"),
+    "Consolation o 3. miejsce": (K, "consolation", "P3"),
+    "Consolation Runda 2": (K, "consolation", "RD2"),
+    "Consolation 7. miejsce": (K, "consolation", "P7"),
+    "08 Consolation 5–8": (K, "consolation", "P5_8"),
+    "08 Consolation 5–8 Runda 2": (K, "consolation.P5_8", "RD2"),
+    "08 Consolation 7. miejsce": (K, "consolation", "P7"),
+    "09 9–16 Runda 1": (K, "P9_16", "RD1"),
+    "10 9–16 Półfinał": (K, "P9_16", "SF"),
+    "11 13–16 Runda 1": (K, "P13_16", "RD1"),
+    # what the draw builder writes today
+    "1/8 finału": (K, "main", "R16"),
+    "o miejsca 5–8": (K, "main", "P5_8"),
+    "Pocieszenie Ćwierćfinał": (K, "consolation", "QF"),
+}
+
+
+@pytest.mark.parametrize("label,codes", SEEN.items())
+def test_each_label_seen_in_production_reads_as_codes(label, codes):
+    assert parse_phase(label) == PhaseCode(*codes)
+
+
+def test_the_category_comes_off_the_front():
+    assert parse_phase("B1 Men — 06 Consolation Ćwierćfinał") == PhaseCode(K, "consolation", "QF", "B1 Men")
+    assert parse_phase("B2 Mężczyźni — o 3. miejsce") == PhaseCode(K, "main", "P3", "B2 Mężczyźni")
+    # an older import without the dash
+    assert parse_phase("B4 Mężczyźni o 7. miejsce") == PhaseCode(K, "main", "P7", "B4 Mężczyźni")
+    assert parse_phase("B1 Men Doubles Finał") == PhaseCode(K, "main", "F", "B1 Men Doubles"), "the whole category"
+    assert parse_phase("B1 Men Semifinals Extra") is None, "a round word inside a longer text is not a round"
+    assert parse_phase("B1 Men — Grupa A — Finał") == PhaseCode(K, "main", "F", "B1 Men — Grupa A")
+
+
+@pytest.mark.parametrize("label", ["", None, "  ", "2", "Mecz pokazowy"])
+def test_a_label_that_does_not_say_gives_none(label):
+    assert parse_phase(label) is None

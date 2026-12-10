@@ -86,6 +86,15 @@ def _entrant_triggers(cursor: sqlite3.Cursor) -> Any:
     return create_entrant_triggers(cursor)
 
 
+def _phase_columns(step: str) -> Callable[[sqlite3.Cursor], Any]:
+    def run(cursor: sqlite3.Cursor) -> Any:
+        from . import phase_columns
+
+        return getattr(phase_columns, step)(cursor)
+
+    return run
+
+
 def _align(step: str) -> Callable[[sqlite3.Cursor], Any]:
     def run(cursor: sqlite3.Cursor) -> Any:
         from . import migrations_align
@@ -110,6 +119,8 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(12, "create_pair_entrants", _pairs),
     Migration(13, "resolve_manual_sides", _manual_sides),
     Migration(14, "create_entrant_triggers", _entrant_triggers),
+    Migration(15, "add_phase_columns", _phase_columns("add_phase_columns")),
+    Migration(16, "fill_phase_columns", _phase_columns("fill_phase_columns")),
 )
 
 
