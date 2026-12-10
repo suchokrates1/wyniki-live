@@ -78,3 +78,23 @@ def test_the_category_comes_off_the_front():
 @pytest.mark.parametrize("label", ["", None, "  ", "2", "Mecz pokazowy"])
 def test_a_label_that_does_not_say_gives_none(label):
     assert parse_phase(label) is None
+
+
+@pytest.mark.parametrize("label,group,first_round", [
+    ("Grupowa", True, True),
+    ("Grupowa — Rewanż", True, False),
+    ("Gruppenphase", True, True),
+    ("poule", True, True),
+    ("Grupowa — Rückspiel", True, False),
+    ("Dogrywka", True, False),
+    ("B1 — Grupa 1. miejsc", False, False),
+    ("B1 Men — Finał", False, False),
+    ("", False, False),
+])
+def test_group_play_in_the_office_and_tablet_languages(label, group, first_round):
+    """Stage 3.2: is_group_stage_phase and the "== 'Grupowa'" checks read the parser."""
+    from wyniki.database.brackets import is_group_stage_phase
+    from wyniki.services.phase_codes import is_group_play
+
+    assert is_group_stage_phase(label) is group
+    assert is_group_play(label, rematch=False) is first_round
