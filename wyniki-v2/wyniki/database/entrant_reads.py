@@ -114,7 +114,10 @@ def winning_side(slot: sqlite3.Row, match: sqlite3.Row, winner: str, same: SameS
     by_names = 1 if same(winner, slot["player1_name"]) else 2 if same(winner, slot["player2_name"]) else None
     winner_id = match["winner_entrant_id"]
     if not winner_id:
-        return slot_side(slot, winner, same, match)
+        by_sides = slot_side(slot, winner, same, match)
+        if by_names is not None and by_sides != by_names:
+            mismatch("knockout_winner", match_id=match["id"], slot_id=slot["id"], by_id=by_sides, by_names=by_names)
+        return by_sides
     by_id = 1 if winner_id == slot["entrant1_id"] else 2 if winner_id == slot["entrant2_id"] else None
     if by_id is None:
         return by_names
