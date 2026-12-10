@@ -104,3 +104,24 @@ def test_an_unknown_member_elsewhere_does_not_pull_a_match_into_a_group(conn, lo
 
     assert _index().group_of("Jan Nowak", "Adam Lis", mid) is None, "the ids know both sides: no shared group"
     assert logged == ["office_group"]
+
+
+def test_an_archive_row_linked_to_a_reused_match_keeps_its_names(conn, logged):
+    group_a, (jan, adam) = _group(conn, "A", "Jan Nowak", "Adam Lis")
+    _, (ola, ewa) = _group(conn, "B", "Ola Mak", "Ewa Kot")
+    # the court's match row now holds another pair; the archive row still names Jan and Adam
+    reused = _match(conn, "Ola Mak", "Ewa Kot", entrant1_id=ola, entrant2_id=ewa)
+
+    assert _index().group_of("Jan Nowak", "Adam Lis", reused) == group_a
+    assert logged == []
+
+
+def test_a_named_result_without_ids_still_blocks_a_second_one(conn, logged):
+    from wyniki.database.entrant_office import finished_group_pair
+
+    group, _ = _group(conn, "A", "Jan Nowak", "Adam Lis")
+    earlier = _match(conn, "Jan Nowak", "Adam Lis", group=group)
+    conn.execute("UPDATE matches SET entrant1_id = NULL, entrant2_id = NULL WHERE id = ?", (earlier,))
+
+    assert finished_group_pair(50, "Grupowa", group, "Jan Nowak", "Adam Lis", earlier) == earlier
+    assert logged == []
