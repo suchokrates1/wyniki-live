@@ -104,3 +104,13 @@ def fill_phase_columns(cursor: sqlite3.Cursor) -> str:
 def refresh_phase_codes(cursor: sqlite3.Cursor, tables: tuple[str, ...] = TABLES) -> int:
     """Recode the rows whose phase label changed since they were coded; how many there were."""
     return sum(_recode(cursor, table, stale_only=True)[1] for table in tables)
+
+
+def group_stage(cursor: sqlite3.Cursor, *tables: str) -> str:
+    """The SQL condition for round-robin group play (with rematches, without the place groups),
+    after bringing the tables' codes up to date. It replaces phase IN ('Grupowa', 'Grupowa — Rewanż').
+
+    The refresh runs on the caller's cursor, inside its transaction: a second connection could
+    wait for a lock the caller itself holds."""
+    refresh_phase_codes(cursor, tables or TABLES)
+    return "stage = 'group' AND draw = 'main'"

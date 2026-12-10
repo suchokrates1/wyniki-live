@@ -77,3 +77,35 @@ def test_a_label_written_later_is_coded_on_the_next_refresh(conn):
     refresh_phase_codes(conn.cursor())
     assert _codes(conn, "bracket_knockout", slot) == (None, None, None, None), "unreadable: the old codes go"
     assert refresh_phase_codes(conn.cursor()) == 0, "an unreadable label is not read again and again"
+
+
+def test_group_play_is_read_by_codes_including_a_match_written_after_the_migration(conn):
+    from wyniki.database.phase_columns import group_stage
+
+    rows = [
+        conn.execute("INSERT INTO matches (court_id, player1_name, player2_name, tournament_id, phase) "
+                     "VALUES ('c1', 'A', 'B', 50, ?)", (phase,)).lastrowid
+        for phase in ("Grupowa", "Grupowa — Rewanż", "B1 — Grupa 1. miejsc", "B1 Men — Finał")
+    ]
+    cursor = conn.cursor()
+    found = {row[0] for row in cursor.execute(f"SELECT id FROM matches WHERE {group_stage(cursor, 'matches')}")}
+    assert found == set(rows[:2]), "group play and its rematches; not the place groups or the knockout"
+
+
+@pytest.mark.parametrize("label,kind", [
+    ("B1 Men — Półfinał", "semifinal"),
+    ("B1 Men — 06 Consolation Ćwierćfinał", "quarterfinal"),
+    ("B2 Men — o 3. miejsce", "third_place"),
+    ("Pucharowa", "knockout"),
+    ("B1 — Grupa 1. miejsc", "placement"),
+    ("Grupowa", None),
+    # read wrong before the parser: "B3 " looked like "3.", "Semi-Final" like a final
+    ("B3 Mężczyźni Finał", "final"),
+    ("B4 - B3 WOMEN DOUBLES — Semi-Final", "semifinal"),
+    ("B1 — Grupa 3. miejsc", "placement"),
+    ("1/8 finału", None),
+])
+def test_the_kind_of_a_phase_comes_from_the_parser(label, kind):
+    from wyniki.database.brackets import _phase_kind
+
+    assert _phase_kind(label) == kind
