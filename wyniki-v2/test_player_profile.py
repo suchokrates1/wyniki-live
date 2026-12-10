@@ -368,3 +368,26 @@ def test_a_match_played_on_the_tablet_carries_its_id_for_the_link_to_its_statist
     matches = [m for t in profile["tournaments"] for m in t["matches"]]
     assert any(m["match_id"] for m in matches), "the final was played on the tablet"
     assert any(m["match_id"] is None for m in matches), "a result typed in by the office has no match"
+
+
+def test_a_namesakes_match_saved_under_the_surname_stays_off_the_profile(career, full_app_with_temp_db):
+    """Stage 3.1: the ids tell two Nowaks apart, where the surname alone could not."""
+    from wyniki import database
+    from wyniki.db_models import Match, db
+
+    spring = next(t["id"] for t in database.fetch_tournaments() if t["name"] == "Spring Open")
+    database.insert_player(spring, "Piotr Nowak", "B1", "PL", first_name="Piotr", last_name="Nowak", gender="M")
+    with full_app_with_temp_db.app_context():
+        match = Match(court_id="k2", player1_name="Piotr Nowak", player2_name="Ewa Lis", status="finished",
+                      tournament_id=spring, phase="Grupowa", player1_sets=2, player2_sets=0,
+                      created_at="2026-05-01T17:00:00Z", updated_at="2026-05-01T18:00:00Z")
+        db.session.add(match)
+        db.session.commit()
+        match_id = match.id
+    # the old tablet saved only the surname
+    _history(database, spring, "2026-05-01T18:00:00Z", "Nowak", "Ewa Lis", [4, 4], [0, 0], phase="Grupowa", match_id=match_id)
+
+    profile = career["client"].get(f"/api/players/{career['global']}/profile?global=1").get_json()
+    matches = [m for t in profile["tournaments"] for m in t["matches"]]
+    assert match_id not in {m["match_id"] for m in matches}, "Piotr's match is not on Ada's profile"
+    assert profile["career"]["matches"] == 5, "Ada's own five public results stay"

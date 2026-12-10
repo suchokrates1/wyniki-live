@@ -71,6 +71,19 @@ def counting_history_for(name: str) -> list[MatchHistory]:
     )
 
 
+def counting_history_of_matches(match_ids) -> list[MatchHistory]:
+    """The counting history rows of these matches, newest first."""
+    ids = sorted({int(mid) for mid in match_ids if mid})
+    if not ids:
+        return []
+    return (
+        _history_of_counting_tournaments()
+        .filter(MatchHistory.match_id.in_(ids))
+        .order_by(MatchHistory.ended_ts.desc())
+        .all()
+    )
+
+
 def phases_of_matches(match_ids) -> dict[int, str]:
     """The phase each of these matches was played in."""
     ids = [int(mid) for mid in match_ids if mid]

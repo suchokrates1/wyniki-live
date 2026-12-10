@@ -18,6 +18,9 @@ from ..database import (
     get_row,
     phases_of_matches,
 )
+from ..database.entrant_profiles import judged_by_ids, own_match_sides
+from ..database.entrant_reads import mismatch
+from ..database.public_profiles import counting_history_of_matches
 from ..db_models import Tournament
 from .categories import normalize_player_classification
 from .name_audio import public_url as name_audio_url
@@ -28,13 +31,34 @@ from .profile_subject import ProfileSubject, subject_from_entry, subject_from_gl
 MEDALS = ('gold', 'silver', 'bronze')
 
 
-def _career_results(subject: ProfileSubject) -> list:
+def _results_by_name(subject: ProfileSubject) -> list:
     """Every counting result under the full name, plus those stored under the surname alone."""
     results = counting_history_for(subject.full_name)
     if subject.last_name and subject.last_name != subject.full_name:
         seen = {m.id for m in results}
         results.extend(m for m in counting_history_for(subject.last_name) if m.id not in seen)
     return results
+
+
+def _career_results(subject: ProfileSubject) -> tuple[list, dict[int, str]]:
+    """Their counting results, and the name their side carries in each of their matches.
+
+    Results are the matches of their entrants (stage 3.1). A result found by name stays when
+    the ids cannot judge it (no match behind it, or a side without an entrant); one the ids
+    reject, such as a namesake's, is left out and logged."""
+    by_names = _results_by_name(subject)
+    sides = own_match_sides([e.id for e in subject.entries])
+    by_ids = counting_history_of_matches(sides)
+    judged = judged_by_ids([(r.id, r.match_id, r.player_a, r.player_b) for r in [*by_names, *by_ids]])
+    results = [r for r in by_ids if r.id in judged]
+    seen = {r.id for r in results}
+    results.extend(r for r in by_names if r.id not in seen and r.id not in judged)
+    named = {r.id for r in by_names}
+    rejected = sorted(r.id for r in by_names if r.id in judged and r.id not in seen)
+    added = sorted(r.id for r in results if r.id not in named)
+    if rejected or added:
+        mismatch("profile_results", subject=subject.id, by_ids_only=added, by_names_only=rejected)
+    return results, sides
 
 
 def _group_placement(bracket: dict, subject: ProfileSubject) -> tuple[str | None, int | None, int | None]:
@@ -47,12 +71,16 @@ def _group_placement(bracket: dict, subject: ProfileSubject) -> tuple[str | None
     return None, None, None
 
 
-def _match_rows(results: list, subject: ProfileSubject, live_phases: dict[int, str]) -> list[dict[str, Any]]:
+def _match_rows(
+    results: list, subject: ProfileSubject, live_phases: dict[int, str], sides: dict[int, str],
+) -> list[dict[str, Any]]:
     """One tournament's results, oldest first, each told from the profile player's side."""
     rows = []
     for result in sorted(results, key=lambda r: r.ended_ts or ''):
         winner = result_winner(result)
-        is_a = subject.is_named(result.player_a)
+        side = sides.get(result.match_id) if result.match_id else None
+        # their side by their entrant's name in that match, else by their own name
+        is_a = result.player_a == side if side in (result.player_a, result.player_b) else subject.is_named(result.player_a)
         sets = result_sets(result)
         if not is_a:
             sets = [{'g1': s['g2'], 'g2': s['g1'], 'tb': s.get('tb'), 'stb': s.get('stb', False)} for s in sets]
@@ -75,7 +103,7 @@ def _match_rows(results: list, subject: ProfileSubject, live_phases: dict[int, s
     return rows
 
 
-def _tournament_rows(subject: ProfileSubject, results: list) -> list[dict[str, Any]]:
+def _tournament_rows(subject: ProfileSubject, results: list, sides: dict[int, str]) -> list[dict[str, Any]]:
     played_labels = classification_db.played_category_labels([e.id for e in subject.entries])
     entry_classes = {
         e.tournament_id: normalize_player_classification(e.category or '')
@@ -90,7 +118,7 @@ def _tournament_rows(subject: ProfileSubject, results: list) -> list[dict[str, A
         bracket = get_full_bracket(tournament_id)
         group_name, group_position, group_total = _group_placement(bracket, subject)
         medal, knockout_phase, place = finish_of(bracket, subject)
-        matches = _match_rows([m for m in results if m.tournament_id == tournament_id], subject, live_phases)
+        matches = _match_rows([m for m in results if m.tournament_id == tournament_id], subject, live_phases, sides)
         # who the opponent is, so the page can link the name and show the country
         directory = (bracket or {}).get('players') or {}
         for match in matches:
@@ -169,7 +197,7 @@ def build_player_profile(player_id: int, *, is_global: bool) -> dict[str, Any] |
     subject = subject_from_global_player(player_id) if is_global else subject_from_entry(player_id)
     if not subject or not subject.entries:
         return None
-    tournaments = _tournament_rows(subject, _career_results(subject))
+    tournaments = _tournament_rows(subject, *_career_results(subject))
     return {
         'player': {
             'id': subject.id,
