@@ -800,9 +800,11 @@ def ensure_knockout_schedule_entries(
             now = _utc_now()
             cursor.execute("SELECT COALESCE(MAX(sort_order), 0) AS max_order FROM tournament_schedule WHERE tournament_id = ?", (tournament_id,))
             next_order = int(cursor.fetchone()["max_order"] or 0) + 1
+            refresh_phase_codes(cursor, ("bracket_knockout",))
             cursor.execute(
                 """
-                SELECT id, phase, position, player1_name, player2_name, winner_name
+                SELECT id, phase, position, player1_name, player2_name, winner_name,
+                       stage, draw, round, category_id
                 FROM bracket_knockout
                 WHERE tournament_id = ?
                 ORDER BY phase, position
@@ -1754,11 +1756,11 @@ def delete_unassigned_schedule_entries(
 from .schedule_notes import SCHEDULE_NOTE_MODES as SCHEDULE_NOTE_MODES, apply_schedule_notes as apply_schedule_notes
 
 # Imported last: brackets imports this module too.
+from .phase_columns import refresh_phase_codes, split_bracket_label as _split_bracket_label  # noqa: E402
 from .brackets import (  # noqa: E402
     GROUP_PHASE,
     GROUP_REMATCH_PHASE,
     _knockout_schedule_player_names,
-    _split_bracket_label,
     fetch_bracket_groups,
     seed_provisional_knockout_from_groups,
 )

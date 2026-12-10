@@ -89,9 +89,9 @@ from .schedule import (
 )
 
 from .bracket_players import fetch_player_directory
+from .phase_columns import split_bracket_label as _split_bracket_label
 from .brackets import (
     detect_bracket_context,
-    _split_bracket_label,
     GROUP_PHASE,
     GROUP_REMATCH_PHASE,
     normalize_group_stage_phase,
