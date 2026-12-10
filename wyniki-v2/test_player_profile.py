@@ -462,3 +462,28 @@ def test_an_opponent_saved_under_her_surname_does_not_flip_her_side(career, full
     [row] = [m for t in profile["tournaments"] for m in t["matches"] if m["match_id"] == match_id]
     assert row["opponent"] == "Nowak" and row["won"] is False
     assert _score(row["score"]) == "1:4 2:4"
+
+
+def test_place_labels_read_by_the_phase_parser():
+    """Stage 3.2: "7. miejsce" without "o", "11th place" and "3-4 place" decide the place too."""
+    from wyniki.services.profile_place import finish_of
+    subject = _lipski()
+    def one(phase, winner):
+        return {"knockout": {phase: [{"player1": "Michał Lipski", "player2": "Anna A", "winner": winner}]}, "groups": []}
+    assert finish_of(one("B1 Men — 7. miejsce", "Michał Lipski"), subject) == (None, "B1 Men — 7. miejsce", 7)
+    assert finish_of(one("B1 MEN — 11th place", "Anna A"), subject) == (None, "B1 MEN — 11th place", 12)
+    assert finish_of(one("B4 - B3 MEN — 3-4 place", "Michał Lipski"), subject) == ("bronze", "B4 - B3 MEN — 3-4 place", 3)
+    # a consolation draw's places are not the player's finish
+    assert finish_of(one("B1 Men — Consolation o 3. miejsce", "Michał Lipski"), subject) == (None, None, None)
+
+
+def test_a_doubles_final_is_not_the_singles_finish():
+    """The pair's name holds the player's; before, a doubles gold showed as the singles 1st."""
+    from wyniki.services.profile_place import finish_of
+    bracket = {"knockout": {
+        "B1 Men Doubles — Finał": [{"player1": "Michał Lipski / Jan B", "player2": "Anna A / Ewa C", "winner": "Michał Lipski / Jan B"}],
+        "B1 Men — 7. miejsce": [{"player1": "Anna A", "player2": "Michał Lipski", "winner": "Anna A"}],
+    }, "groups": []}
+    assert finish_of(bracket, _lipski()) == (None, "B1 Men — 7. miejsce", 8)
+    only_doubles = {"knockout": {k: v for k, v in bracket["knockout"].items() if "Doubles" in k}, "groups": []}
+    assert finish_of(only_doubles, _lipski()) == (None, None, None)

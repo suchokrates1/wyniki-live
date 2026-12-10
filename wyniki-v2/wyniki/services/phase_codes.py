@@ -50,6 +50,12 @@ def _knockout_round(text: str) -> str | None:
         return f"P{places.group(1)}_{places.group(2)}"
     if text in ("third_place", "game in 3rd"):
         return "P3"
+    worded = re.fullmatch(r"(?:match for )?(third|3rd|trzecie|fifth|5th|piąte|piate)(?: (?:place|miejsce))?", text)
+    if worded:
+        return "P3" if worded.group(1) in ("third", "3rd", "trzecie") else "P5"
+    match_for = re.fullmatch(r"match for (\d+)(?:st|nd|rd|th)? place", text)
+    if match_for:
+        return f"P{int(match_for.group(1))}"
     place = _PLACE.fullmatch(text)
     if place:
         return f"P{int(place.group(1))}"
