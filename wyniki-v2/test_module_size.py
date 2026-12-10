@@ -37,7 +37,7 @@ RECORDED_LINES = {
     "frontend/umpire.html": 684,
     "frontend/src/modules/office/matchesView.js": 617,
     "frontend/src/umpire/match-engine/models.js": 638,
-    "wyniki/services/auto_scheduler.py": 629,
+    "wyniki/services/auto_scheduler.py": 632,
     "frontend/src/modules/office/coreView.js": 564,
     "wyniki/services/court_manager.py": 575,
     "frontend/src/admin/courts.js": 315,

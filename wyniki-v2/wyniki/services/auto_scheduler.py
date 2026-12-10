@@ -165,7 +165,7 @@ def apply_b1_courts(config: dict[str, Any], b1_court_ids: list[str] | None) -> d
     return result
 
 
-_DRAW_SIZE = {"R32": 32, "R16": 16, "QF": 8, "SF": 4}
+_DRAW_SIZE = {"QF": 8, "SF": 4}
 
 
 def _phase_rank(phase: str | None) -> int:
@@ -185,11 +185,14 @@ def _phase_rank(phase: str | None) -> int:
         return 5 if code.draw == "place_group" else 0
     round_code = code.round or ""
     size = _DRAW_SIZE.get(round_code)
+    opening = re.fullmatch(r"R(\d+)", round_code)  # R16, R32, R64…: players left in the draw
+    if opening:
+        size = int(opening.group(1))
     places = re.fullmatch(r"P(\d+)_(\d+)", round_code)
     if places:
         size = int(places.group(2)) - int(places.group(1)) + 1
     if size is not None and size > 2:
-        return max(1, 6 - (size.bit_length() - 1))  # 32→1, 16→2, 8→3, 4→4
+        return max(1, 6 - (size.bit_length() - 1))  # 64 and 32→1, 16→2, 8→3, 4→4
     if round_code == "P3":
         return 7
     if round_code == "F":

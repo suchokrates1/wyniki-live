@@ -384,3 +384,4 @@ def test_english_and_consolation_place_rounds_are_ordered_before_the_final():
     assert _phase_rank("B1 Men — 08 Consolation 5–8") == _phase_rank("B1 Men — Półfinał") < final
     assert _phase_rank("B1 MEN — 7th place") < _phase_rank("Game in 3rd") < final
     assert _phase_rank("Grupowa") == 0 and _phase_rank("B1 — Grupa 1. miejsc") == 5
+    assert _phase_rank("B1 Men — 1/32 finału") == _phase_rank("B1 Men — 1/16 finału") == 1, "64 players: first, not last"
