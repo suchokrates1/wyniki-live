@@ -134,8 +134,8 @@ def detect_bracket_context(player1_name: str, player2_name: str, tournament_id: 
             p2_surname = _surname_match_token(p2)
 
             refresh_phase_codes(cursor, ("tournament_schedule", "bracket_knockout"))
-            # A plain group row is the default, not an explicit phase. A rematch has a round.
-            not_plain_group = "NOT (stage = 'group' AND draw = 'main' AND round IS NULL)"
+            # Plain group is the default. A label the parser cannot read has no stage and still counts.
+            not_plain_group = "(stage IS NULL OR NOT (stage = 'group' AND draw = 'main' AND round IS NULL))"
 
             def _find_explicit_phase(table_name: str) -> str | None:
                 pair_clause, pair_params = sql_two_sided_name_match(p1, p2)
