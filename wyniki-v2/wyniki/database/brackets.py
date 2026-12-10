@@ -787,21 +787,21 @@ def _expected_group_matches_count(
         return 0
     cursor.execute(
         f"""
-        SELECT COUNT(*) AS count
+        SELECT COALESCE(round, '') AS leg, COUNT(*) AS count
         FROM tournament_schedule
         WHERE tournament_id = ?
           AND bracket_group_id = ?
           AND {group_stage(cursor, "tournament_schedule")}
+        GROUP BY leg
         """,
         (tournament_id, group_id),
     )
-    scheduled = int(cursor.fetchone()["count"] or 0)
+    scheduled = {row["leg"]: int(row["count"] or 0) for row in cursor.fetchall()}
     expected_rr = player_count * (player_count - 1) // 2
-    if scheduled > expected_rr > 0:
-        return expected_rr
-    if scheduled > 0:
-        return scheduled
-    return expected_rr
+    # Each round-robin (the first and a rematch) counts at most once over: duplicated plan
+    # rows must not hold the group open. A rematch round counts too, so the knockout waits for it.
+    first = min(scheduled.get("", 0), expected_rr) or expected_rr
+    return first + min(scheduled.get("RM", 0), expected_rr)
 
 def _group_competitor_keys(cursor: sqlite3.Cursor, group_id: int) -> set[str]:
     cursor.execute(
