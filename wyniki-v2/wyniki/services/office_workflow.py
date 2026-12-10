@@ -821,7 +821,8 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
         outcome = office_result_outcome(data, history.player_a, history.player_b)
         history_winner = outcome["winner_name"] or _required_winner(history.player_a, history.player_b, player1_sets, player2_sets)
         if _is_knockout_phase(history.phase):
-            blocker = knockout_correction_blocker(tournament_id, history.player_a, history.player_b, history.phase, history_winner)
+            blocker = knockout_correction_blocker(
+                tournament_id, history.player_a, history.player_b, history.phase, history_winner, history.match_id)
             if blocker:
                 raise _knockout_blocked(blocker)
         previous_history_winner = history.winner_name
@@ -876,7 +877,8 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
     previous_winner = match.winner_name
     if _is_knockout_phase(match.phase):
         new_winner = outcome["winner_name"] or _required_winner(match.player1_name, match.player2_name, player1_sets, player2_sets)
-        blocker = knockout_correction_blocker(tournament_id, match.player1_name, match.player2_name, match.phase, new_winner)
+        blocker = knockout_correction_blocker(
+            tournament_id, match.player1_name, match.player2_name, match.phase, new_winner, match.id)
         if blocker:
             raise _knockout_blocked(blocker)
 
