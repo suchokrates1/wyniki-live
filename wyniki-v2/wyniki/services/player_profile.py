@@ -19,7 +19,7 @@ from ..database import (
     phases_of_matches,
 )
 from ..database.entrant_profiles import judged_by_ids, own_match_sides, pair_match_sides
-from ..database.entrant_reads import mismatch
+from ..database.entrant_reads import mismatch, same_side
 from ..database.public_profiles import counting_history_of_matches
 from ..db_models import Tournament
 from .categories import normalize_player_classification
@@ -78,13 +78,19 @@ def _match_rows(
     """One tournament's results, oldest first, each told from the profile player's side."""
     rows = []
     for result in sorted(results, key=lambda r: r.ended_ts or ''):
-        winner = result_winner(result)
+        # a walkover has no sets: the winner recorded with it decides
+        winner = result_winner(result) or (
+            result.winner_name if result.winner_name in (result.player_a, result.player_b) else None
+        )
         side = sides.get(result.match_id) if result.match_id else None
-        # their side by their entrant's name in that match, else by their own name
-        if side in (result.player_a, result.player_b):
-            is_a = result.player_a == side
+        # their side by their entrant's name in that match, else (singles) by their own name
+        on_a, on_b = same_side(result.player_a, side), same_side(result.player_b, side)
+        if on_a != on_b:
+            is_a = on_a
+        elif doubles:
+            continue  # their pair's side cannot be told: left out rather than shown reversed
         else:
-            is_a = subject.is_named(result.player_a) or (doubles and subject.named_in(result.player_a or ''))
+            is_a = subject.is_named(result.player_a)
         sets = result_sets(result)
         if not is_a:
             sets = [{'g1': s['g2'], 'g2': s['g1'], 'tb': s.get('tb'), 'stb': s.get('stb', False)} for s in sets]
@@ -110,9 +116,12 @@ def _match_rows(
 
 
 def _doubles_results(subject: ProfileSubject) -> tuple[list, dict[int, str]]:
-    """Their counting doubles results: the matches of the pairs they played in, by id alone."""
+    """Their counting doubles results: the matches of the pairs they played in, by id, where the
+    history row names the same two sides as the match (not an old link to a reused court row)."""
     sides = pair_match_sides([e.id for e in subject.entries])
-    return counting_history_of_matches(sides), sides
+    rows = counting_history_of_matches(sides)
+    judged = judged_by_ids([(r.id, r.match_id, r.player_a, r.player_b) for r in rows])
+    return [r for r in rows if r.id in judged], sides
 
 
 def _tournament_rows(

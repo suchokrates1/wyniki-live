@@ -420,12 +420,23 @@ def test_doubles_are_shown_apart_from_singles_with_their_own_record(career, full
         match_id = match.id
     _history(database, spring, "2026-05-02T11:00:00Z", "Ola Kot / Iza Bak", "Ada Nowak / Ewa Lis", [1, 2], [4, 4],
              phase="Debel — Finał", match_id=match_id)
+    with full_app_with_temp_db.app_context():
+        walkover = Match(court_id="k3", player1_name="Ada Nowak / Ewa Lis", player2_name="Ola Kot / Iza Bak",
+                         status="finished", tournament_id=spring, phase="Grupowa",
+                         created_at="2026-05-01T10:00:00Z", updated_at="2026-05-01T10:05:00Z")
+        db.session.add(walkover)
+        db.session.commit()
+        walkover_id = walkover.id
+    # a walkover with no sets, the pair saved with its partners the other way round
+    _history(database, spring, "2026-05-01T10:05:00Z", "Ewa Lis / Ada Nowak", "Iza Bak / Ola Kot", [], [],
+             phase="Grupowa", match_id=walkover_id, finish_reason="walkover", winner_name="Ewa Lis / Ada Nowak")
 
     profile = career["client"].get(f"/api/players/{career['global']}/profile?global=1").get_json()
     assert profile["career"]["matches"] == 5, "singles numbers do not change"
-    assert profile["career"]["doubles"] == {"matches": 1, "wins": 1, "losses": 0}
+    assert profile["career"]["doubles"] == {"matches": 2, "wins": 2, "losses": 0}, "the walkover counts as won"
     played = next(t for t in profile["tournaments"] if t["tournament_id"] == spring)
     assert match_id not in {m["match_id"] for m in played["matches"]}
-    [pair_match] = played["doubles"]
+    walkover_row, pair_match = played["doubles"]
+    assert walkover_row["side"] == "Ewa Lis / Ada Nowak" and walkover_row["won"]
     assert pair_match["side"] == "Ada Nowak / Ewa Lis" and pair_match["opponent"] == "Ola Kot / Iza Bak"
     assert pair_match["won"] and pair_match["score"][0]["g1"] == 4, "told from her pair's side"
