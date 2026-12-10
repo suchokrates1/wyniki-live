@@ -25,6 +25,7 @@ from ..db_models import Tournament
 from .categories import normalize_player_classification
 from .name_audio import public_url as name_audio_url
 from .history_results import result_sets, result_winner
+from .phase_codes import parse_phase
 from .profile_place import finish_of
 from .profile_subject import ProfileSubject, subject_from_entry, subject_from_global_player
 
@@ -100,7 +101,10 @@ def _match_rows(
         # a knockout result saved as "Pucharowa" takes the round name of the live match it came from
         phase = (result.phase or '').strip()
         live_phase = (live_phases.get(result.match_id) or '').strip()
-        if live_phase and (not phase or phase.lower() == 'pucharowa'):
+        code = parse_phase(phase)
+        # "Pucharowa" names a knockout match and not its round: the live match has the round
+        unnamed_knockout = code is not None and code.stage == "knockout" and not code.round and not code.category
+        if live_phase and (not phase or unnamed_knockout):
             phase = live_phase
         rows.append({
             'opponent': result.player_b if is_a else result.player_a,

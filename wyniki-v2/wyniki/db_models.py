@@ -2,6 +2,8 @@
 from datetime import datetime, date, UTC
 from flask_sqlalchemy import SQLAlchemy
 
+from .services.phase_codes import GROUP_PHASE
+
 db = SQLAlchemy()
 
 
@@ -202,7 +204,7 @@ class MatchHistory(db.Model):
     score_a = db.Column(db.String(50))
     score_b = db.Column(db.String(50))
     category = db.Column(db.String(100))
-    phase = db.Column(db.String(100), default='Grupowa')
+    phase = db.Column(db.String(100), default=GROUP_PHASE)
     match_id = db.Column(db.Integer, nullable=True)
     stats_mode = db.Column(db.String(20), nullable=True)
     sets_history = db.Column(db.Text, nullable=True)
@@ -337,7 +339,7 @@ class TournamentSchedule(db.Model):
     category_name = db.Column(db.String(100), nullable=True, default='')
     bracket_group_id = db.Column(db.Integer, nullable=True)
     group_name = db.Column(db.String(200), nullable=True, default='')
-    phase = db.Column(db.String(100), nullable=True, default='Grupowa')
+    phase = db.Column(db.String(100), nullable=True, default=GROUP_PHASE)
     player1_name = db.Column(db.String(200), nullable=False, default='')
     player2_name = db.Column(db.String(200), nullable=False, default='')
     status = db.Column(db.String(20), nullable=False, default='draft')

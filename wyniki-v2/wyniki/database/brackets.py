@@ -5,7 +5,7 @@ import sqlite3
 from typing import Any
 
 from ..config import logger
-from ..services.phase_codes import is_group_play
+from ..services.phase_codes import GROUP_PHASE, GROUP_REMATCH_PHASE, is_group_play
 from .phase_columns import group_stage, label_partition, refresh_phase_codes, round_kind, row_is_round
 
 from .bracket_players import bracket_player_directory
@@ -122,7 +122,7 @@ def detect_bracket_context(player1_name: str, player2_name: str, tournament_id: 
     
     Returns dict with:
       - group_id: int or None
-      - phase: 'Grupowa' | 'Pucharowa' | None
+      - phase: the stored label (group, knockout, or nothing)
       - warning: str code or None ('different_groups' | 'no_bracket')
     """
     try:
@@ -133,6 +133,10 @@ def detect_bracket_context(player1_name: str, player2_name: str, tournament_id: 
             p1_surname = _surname_match_token(p1)
             p2_surname = _surname_match_token(p2)
 
+            refresh_phase_codes(cursor, ("tournament_schedule", "bracket_knockout"))
+            # A plain group row is the default, not an explicit phase. A rematch has a round.
+            not_plain_group = "NOT (stage = 'group' AND draw = 'main' AND round IS NULL)"
+
             def _find_explicit_phase(table_name: str) -> str | None:
                 pair_clause, pair_params = sql_two_sided_name_match(p1, p2)
                 cursor.execute(
@@ -142,7 +146,7 @@ def detect_bracket_context(player1_name: str, player2_name: str, tournament_id: 
                     WHERE tournament_id = ?
                       AND phase IS NOT NULL
                       AND TRIM(phase) != ''
-                      AND phase != 'Grupowa'
+                      AND {not_plain_group}
                       AND {pair_clause}
                     ORDER BY id DESC
                     LIMIT 1
@@ -161,7 +165,7 @@ def detect_bracket_context(player1_name: str, player2_name: str, tournament_id: 
                     WHERE tournament_id = ?
                       AND phase IS NOT NULL
                       AND TRIM(phase) != ''
-                      AND phase != 'Grupowa'
+                      AND {not_plain_group}
                       AND ((player1_name LIKE ? AND player2_name LIKE ?)
                         OR (player1_name LIKE ? AND player2_name LIKE ?))
                     ORDER BY id DESC
@@ -198,7 +202,7 @@ def detect_bracket_context(player1_name: str, player2_name: str, tournament_id: 
 
             if common:
                 gid = min(common)
-                return {"group_id": gid, "phase": "Grupowa", "warning": None}
+                return {"group_id": gid, "phase": GROUP_PHASE, "warning": None}
 
             surname_only_ambiguous = (p1_priority == 1 and len(p1_gids) > 1) or (p2_priority == 1 and len(p2_gids) > 1)
             if surname_only_ambiguous:
@@ -223,10 +227,6 @@ def _group_name_parts(value: str | None) -> tuple[str, str]:
         return "", label
     prefix, suffix = label.rsplit(" — ", 1)
     return prefix.strip(), suffix.strip()
-
-GROUP_PHASE = "Grupowa"
-
-GROUP_REMATCH_PHASE = "Grupowa — Rewanż"
 
 _GROUP_REMATCH_PHASE_MARKERS = (
     "rewanż",
@@ -2223,7 +2223,7 @@ def get_full_bracket(tournament_id: int) -> dict:
                 members = group_members(cursor, g["id"])
                 player_names = [name for name, _ in members]
                 matches = group_matches(
-                    cursor, tournament_id, g["id"], members, (GROUP_PHASE, GROUP_REMATCH_PHASE),
+                    cursor, tournament_id, g["id"], members,
                     _find_group_matches(cursor, player_names, start_date, end_date, tournament_id))
                 standings, match_results = _compute_standings(player_names, matches, t["table_order"])
                 play_format = g["play_format"] if "play_format" in g.keys() else DEFAULT_PLAY_FORMAT

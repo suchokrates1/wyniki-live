@@ -11,6 +11,7 @@ from typing import Any
 from collections.abc import Iterable
 
 from ..config import logger
+from .phase_codes import GROUP_PHASE
 from ..database import (
     fetch_app_settings,
     fetch_match_history,
@@ -191,7 +192,7 @@ def send_match_report(match: Any, state: dict[str, Any], tournament: dict[str, A
         score_line = _render_score_line(score_a, score_b)
     duration_seconds = state.get("match_time", {}).get("seconds", 0)
     duration_minutes = round(duration_seconds / 60, 1) if duration_seconds else 0
-    phase = match.phase or state.get("history_meta", {}).get("phase") or "Grupowa"
+    phase = match.phase or state.get("history_meta", {}).get("phase") or GROUP_PHASE
     category = state.get("history_meta", {}).get("category") or "-"
 
     subject = f"{tournament_name}: raport meczu {player_a} vs {player_b}"

@@ -140,7 +140,7 @@ def _knockout_schedule_day_for_tournament(cursor: sqlite3.Cursor, tournament_id:
 def _autoschedule_phases_include_knockout(phases: list[str] | None) -> bool:
     if not phases:
         return True
-    wanted = {str(phase).strip().lower() for phase in phases}
+    wanted = {str(token).strip().lower() for token in phases}
     return bool({"knockout", "pucharowa", "knockouts", "all", "wszystko"} & wanted)
 
 def _schedule_pair_clause(player1_name: str, player2_name: str) -> tuple[str, tuple[str, ...]]:
@@ -518,7 +518,7 @@ def _coerce_schedule_entry(tournament_id: int, data: dict[str, Any], default_ord
         "category_name": str(data.get("category_name") or data.get("category") or "").strip(),
         "bracket_group_id": data.get("bracket_group_id"),
         "group_name": str(data.get("group_name") or "").strip(),
-        "phase": str(data.get("phase") or "Grupowa").strip(),
+        "phase": str(data.get("phase") or GROUP_PHASE).strip(),
         "player1_name": str(data.get("player1_name") or data.get("player_a") or "").strip(),
         "player2_name": str(data.get("player2_name") or data.get("player_b") or "").strip(),
         "status": str(data.get("status") or "draft").strip(),

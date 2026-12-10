@@ -34,6 +34,10 @@ _SUB_DRAW = re.compile(r"^(\d+)\s*[–-]\s*(\d+)(?:\s+|$)")
 _DASHLESS_ROUND = re.compile(r"^(?:finał|final|półfinał|semifinal|ćwierćfinał|quarterfinal|o \d+\. miejsce)$", re.IGNORECASE)
 _PLACE = re.compile(r"(?:o\s+)?(\d+)\s*(?:\.|st|nd|rd|th)?\s*(?:-\s*\d+\s*)?(?:miejsce|place)")
 
+# The label a new group row stores, and the label a tablet sends. Readers use the stage column.
+GROUP_PHASE = "Grupowa"
+GROUP_REMATCH_PHASE = "Grupowa — Rewanż"
+
 
 def _knockout_round(text: str) -> str | None:
     """The round a knockout label names, from the part after the category and draw.
