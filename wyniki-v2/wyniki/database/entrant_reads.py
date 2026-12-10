@@ -23,6 +23,22 @@ def mismatch(area: str, **fields: object) -> None:
     logger.warning("entrant_read_mismatch", area=area, **fields)
 
 
+def same_side(saved: str | None, played: str | None) -> bool:
+    """A saved name for a side: the match's own (case and spacing aside), or, for a single
+    player, their surname alone as older tablets saved it. A pair's label never matches a surname."""
+    saved_key, played_key = " ".join((saved or "").lower().split()), " ".join((played or "").lower().split())
+    if not saved_key:
+        return False
+    if saved_key == played_key:
+        return True
+    return " " not in saved_key and "/" not in played_key and played_key.split()[-1:] == [saved_key]
+
+
+def same_sides(a: str | None, b: str | None, first: str | None, second: str | None) -> bool:
+    """Whether a row naming sides a and b is about the match whose sides are first and second."""
+    return (same_side(a, first) and same_side(b, second)) or (same_side(a, second) and same_side(b, first))
+
+
 def knockout_slots(cursor: sqlite3.Cursor, tournament_id: int, phase: str, *, decided: bool = False) -> list[sqlite3.Row]:
     """Slots with both sides named, the match's own phase first: the undecided ones, or with
     `decided` all of them, decided first (a correction looks for the slot it once decided)."""

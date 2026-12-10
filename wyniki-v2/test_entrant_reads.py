@@ -161,3 +161,13 @@ def test_a_correction_decided_by_sets_alone_still_swaps_the_finalist(conn):
     assert correct_knockout_result(mid, 50, "A. Lis") is True
     assert conn.execute("SELECT winner_name FROM bracket_knockout WHERE id = ?", (semi,)).fetchone()[0] == "Jan Nowak"
     assert _final(conn) == ("Jan Nowak", jan)
+
+
+def test_a_surname_names_a_single_player_but_never_a_pair():
+    from wyniki.database.entrant_reads import same_side, same_sides
+
+    assert same_side("Nowak", "Ada Nowak")
+    assert same_side("ada  nowak", "Ada Nowak")
+    assert not same_side("Nowak", "Ola Kot / Ada Nowak")
+    assert same_sides("Kot", "Nowak", "Ada Nowak", "Ola Kot")
+    assert not same_sides("Kot", "Nowak", "Ada Nowak", "Ewa Lis")
