@@ -23,10 +23,17 @@ def mismatch(area: str, **fields: object) -> None:
     logger.warning("entrant_read_mismatch", area=area, **fields)
 
 
+def _side_key(name: str | None) -> str:
+    """Case and spacing aside; a pair's partners in either order."""
+    parts = [" ".join(part.lower().split()) for part in (name or "").split("/")]
+    return " / ".join(sorted(parts)) if len(parts) > 1 else parts[0]
+
+
 def same_side(saved: str | None, played: str | None) -> bool:
     """A saved name for a side: the match's own (case and spacing aside), or, for a single
-    player, their surname alone as older tablets saved it. A pair's label never matches a surname."""
-    saved_key, played_key = " ".join((saved or "").lower().split()), " ".join((played or "").lower().split())
+    player, their surname alone as older tablets saved it. A pair's label never matches a surname,
+    and a pair is the same with its partners in either order."""
+    saved_key, played_key = _side_key(saved), _side_key(played)
     if not saved_key:
         return False
     if saved_key == played_key:

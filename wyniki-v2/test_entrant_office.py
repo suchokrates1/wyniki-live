@@ -125,3 +125,10 @@ def test_a_named_result_without_ids_still_blocks_a_second_one(conn, logged):
 
     assert finished_group_pair(50, "Grupowa", group, "Jan Nowak", "Adam Lis", earlier) == earlier
     assert logged == []
+
+
+def test_a_pair_saved_with_its_partners_reversed_is_grouped_by_its_ids(conn, logged):
+    from wyniki.database.entrant_office import OfficeGroups
+
+    index = OfficeGroups(by_entrant={1: {7}, 2: {7}}, sides={9: (1, 2, "Ada Nowak / Ola Kot", "Ewa Lis / Iza Bak")})
+    assert index.group_of("Ola Kot / Ada Nowak", "Iza Bak / Ewa Lis", 9) == 7

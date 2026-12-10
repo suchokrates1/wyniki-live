@@ -169,5 +169,6 @@ def test_a_surname_names_a_single_player_but_never_a_pair():
     assert same_side("Nowak", "Ada Nowak")
     assert same_side("ada  nowak", "Ada Nowak")
     assert not same_side("Nowak", "Ola Kot / Ada Nowak")
+    assert same_side("Ada Nowak / Ola Kot", "ola kot / Ada  Nowak"), "partners in either order"
     assert same_sides("Kot", "Nowak", "Ada Nowak", "Ola Kot")
     assert not same_sides("Kot", "Nowak", "Ada Nowak", "Ewa Lis")
