@@ -10,6 +10,7 @@ ids reject is logged. Doubles are found by the pairs' entrants alone and shown a
 from __future__ import annotations
 
 from .connection import db_conn
+from .entrant_reads import same_sides
 
 
 def _marks(values: list[int]) -> str:
@@ -67,17 +68,4 @@ def judged_by_ids(rows: list[tuple[int, int | None, str | None, str | None]]) ->
             ids,
         )
         sides = {int(row[0]): (row[1], row[2]) for row in cursor.fetchall()}
-    return {int(hid) for hid, mid, a, b in rows if mid and _same_sides(a, b, sides.get(int(mid)))}
-
-
-def _same_side(saved: str | None, played: str | None) -> bool:
-    """A row's name for a side: the match's own, or its surname alone (older tablets)."""
-    saved, played = (saved or "").strip(), (played or "").strip()
-    return bool(saved) and (saved == played or (" " not in saved and played.split()[-1:] == [saved]))
-
-
-def _same_sides(a: str | None, b: str | None, match: tuple[str | None, str | None] | None) -> bool:
-    if match is None:
-        return False
-    first, second = match
-    return (_same_side(a, first) and _same_side(b, second)) or (_same_side(a, second) and _same_side(b, first))
+    return {int(hid) for hid, mid, a, b in rows if mid and same_sides(a, b, *sides.get(int(mid), (None, None)))}
