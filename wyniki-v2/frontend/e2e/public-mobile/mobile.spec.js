@@ -307,10 +307,14 @@ test('players: one row per player, filters in two rows, a row opens the profile'
   const nameBox = await page.locator('.pfv-name').boundingBox();
   expect(nameBox.x, 'avatar beside the name').toBeGreaterThan(avatarBox.x + avatarBox.width - 1);
   expect(nameBox.y, 'avatar beside the name').toBeLessThan(avatarBox.y + avatarBox.height);
-  const stats = page.locator('.pfv-tile:visible');
-  const statTops = new Set();
-  for (let index = 0; index < await stats.count(); index += 1) statTops.add(Math.round((await stats.nth(index).boundingBox()).y));
-  expect(statTops.size, 'statistics in one row').toBe(1);
+  // singles, and doubles when she played them: each set of numbers in one row of its own
+  const groups = page.locator('.pfv-tiles:visible');
+  for (let group = 0; group < await groups.count(); group += 1) {
+    const stats = groups.nth(group).locator('.pfv-tile:visible');
+    const statTops = new Set();
+    for (let index = 0; index < await stats.count(); index += 1) statTops.add(Math.round((await stats.nth(index).boundingBox()).y));
+    expect(statTops.size, 'statistics in one row').toBe(1);
+  }
   await page.getByRole('button', { name: /Powrót|Back/ }).first().click();
   await expect(rows.first()).toBeVisible();
 });
