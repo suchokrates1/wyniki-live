@@ -84,7 +84,10 @@ def _match_rows(
         )
         side = sides.get(result.match_id) if result.match_id else None
         # their side by their entrant's name in that match, else (singles) by their own name
-        on_a, on_b = same_side(result.player_a, side), same_side(result.player_b, side)
+        # the exact name first: an opponent saved under a shared surname also "matches" by surname
+        on_a, on_b = same_side(result.player_a, side, surname=False), same_side(result.player_b, side, surname=False)
+        if on_a == on_b:
+            on_a, on_b = same_side(result.player_a, side), same_side(result.player_b, side)
         if on_a != on_b:
             is_a = on_a
         elif doubles:

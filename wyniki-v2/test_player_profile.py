@@ -440,3 +440,25 @@ def test_doubles_are_shown_apart_from_singles_with_their_own_record(career, full
     assert walkover_row["side"] == "Ewa Lis / Ada Nowak" and walkover_row["won"]
     assert pair_match["side"] == "Ada Nowak / Ewa Lis" and pair_match["opponent"] == "Ola Kot / Iza Bak"
     assert pair_match["won"] and pair_match["score"][0]["g1"] == 4, "told from her pair's side"
+
+
+def test_an_opponent_saved_under_her_surname_does_not_flip_her_side(career, full_app_with_temp_db):
+    from wyniki import database
+    from wyniki.db_models import Match, db
+
+    spring = next(t["id"] for t in database.fetch_tournaments() if t["name"] == "Spring Open")
+    database.insert_player(spring, "Piotr Nowak", "B1", "PL", first_name="Piotr", last_name="Nowak", gender="M")
+    with full_app_with_temp_db.app_context():
+        match = Match(court_id="k4", player1_name="Ada Nowak", player2_name="Piotr Nowak", status="finished",
+                      tournament_id=spring, phase="Grupowa", player1_sets=0, player2_sets=2,
+                      created_at="2026-05-01T19:00:00Z", updated_at="2026-05-01T20:00:00Z")
+        db.session.add(match)
+        db.session.commit()
+        match_id = match.id
+    # the opponent saved under the surname they share; Piotr won
+    _history(database, spring, "2026-05-01T20:00:00Z", "Nowak", "Ada Nowak", [4, 4], [1, 2], phase="Grupowa", match_id=match_id)
+
+    profile = career["client"].get(f"/api/players/{career['global']}/profile?global=1").get_json()
+    [row] = [m for t in profile["tournaments"] for m in t["matches"] if m["match_id"] == match_id]
+    assert row["opponent"] == "Nowak" and row["won"] is False
+    assert _score(row["score"]) == "1:4 2:4"
