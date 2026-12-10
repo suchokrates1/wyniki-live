@@ -14,6 +14,7 @@ the parser without a function every connection, scripts and tests included, woul
 """
 from __future__ import annotations
 
+import re
 import sqlite3
 from typing import Any
 
@@ -109,8 +110,8 @@ def refresh_phase_codes(cursor: sqlite3.Cursor, tables: tuple[str, ...] = TABLES
 def split_bracket_label(value: str | None) -> tuple[str, str]:
     """Category prefix and the rest of a bracket label, split on the last em dash.
 
-    ``B1 Men — Grupa A — Finał`` keeps the group name in the prefix. Schedule and the
-    overlay still read labels this way; the bracket itself reads the columns below.
+    ``B1 Men — Grupa A — Finał`` keeps the group name in the prefix. The bracket's
+    group partition still uses this. The plan and the overlay read the columns.
     """
     label = (value or "").strip()
     if not label:
@@ -134,7 +135,7 @@ _KIND_OF_ROUND = {
 def _column(row: Any, name: str) -> Any:
     try:
         return row[name]
-    except (KeyError, IndexError):
+    except (KeyError, IndexError, TypeError):
         return None
 
 
@@ -184,6 +185,81 @@ def row_is_round(row: Any, kind: str, category_id: int | None, draw: str | None,
     if label_partition(row) != partition:
         return False
     return round_kind(row) == kind
+
+
+_DRAW_SIZE = {"QF": 8, "SF": 4}
+
+
+def _order_of(stage: str | None, draw: str | None, round_code: str | None) -> int:
+    """Group play, then knockout rounds from the widest draw down to the final."""
+    if stage == "group":
+        return 5 if draw == "place_group" else 0
+    code = str(round_code or "")
+    size = _DRAW_SIZE.get(code)
+    opening = re.fullmatch(r"R(\d+)", code)
+    if opening:
+        size = int(opening.group(1))
+    places = re.fullmatch(r"P(\d+)_(\d+)", code)
+    if places:
+        size = int(places.group(2)) - int(places.group(1)) + 1
+    if size is not None and size > 2:
+        return max(1, 6 - (size.bit_length() - 1))  # 64 and 32→1, 16→2, 8→3, 4→4
+    if code == "P3":
+        return 7
+    if code == "F":
+        return 8
+    if code.startswith("P"):
+        return 6
+    return 9
+
+
+def playing_order(row: Any) -> int:
+    """When a round is played. The columns decide; a row not coded yet uses its label.
+
+    An empty label is group play (0). A label the parser cannot read waits until the end (9).
+    """
+    stage = _column(row, "stage")
+    if stage:
+        return _order_of(str(stage), _column(row, "draw"), _column(row, "round"))
+    phase = _column(row, "phase")
+    if not str(phase or "").strip():
+        return 0
+    code = parse_phase(str(phase))
+    if code is None:
+        return 9
+    return _order_of(code.stage, code.draw, code.round)
+
+
+def category_label(cursor: sqlite3.Cursor, category_id: Any) -> str:
+    """The category's own name, or empty when this row has no category."""
+    if category_id in (None, "", 0):
+        return ""
+    cursor.execute("SELECT label FROM tournament_categories WHERE id = ?", (int(category_id),))
+    found = cursor.fetchone()
+    if not found:
+        return ""
+    try:
+        label = found["label"]
+    except (TypeError, KeyError, IndexError):
+        label = found[0]
+    return str(label or "").strip()
+
+
+def row_is_group_stage(entry: Any) -> bool:
+    """Round-robin group play, from the source and then the stage column.
+
+    A knockout row whose label still says "Grupa A" is not group play. A row with no
+    stage yet falls back to the word "grup" in the label.
+    """
+    source = str(_column(entry, "source_type") or "").lower()
+    if source == "knockout":
+        return False
+    if source in {"group", "group_rematch"}:
+        return True
+    stage = _column(entry, "stage")
+    if stage:
+        return stage == "group"
+    return "grup" in str(_column(entry, "phase") or "").lower()
 
 
 def group_stage(cursor: sqlite3.Cursor, *tables: str) -> str:

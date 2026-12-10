@@ -385,3 +385,16 @@ def test_english_and_consolation_place_rounds_are_ordered_before_the_final():
     assert _phase_rank("B1 MEN — 7th place") < _phase_rank("Game in 3rd") < final
     assert _phase_rank("Grupowa") == 0 and _phase_rank("B1 — Grupa 1. miejsc") == 5
     assert _phase_rank("B1 Men — 1/32 finału") == _phase_rank("B1 Men — 1/16 finału") == 1, "64 players: first, not last"
+
+
+def test_the_round_column_decides_the_order_when_the_label_disagrees():
+    """A stored round outranks the words in the label: this row says final and is a semifinal."""
+    semifinal = {
+        "phase": "B1 Men — Finał",
+        "stage": "knockout",
+        "draw": "main",
+        "round": "SF",
+    }
+    final = {"phase": "B1 Men — Półfinał", "stage": "knockout", "draw": "main", "round": "F"}
+    assert sched._phase_rank(semifinal) == 4
+    assert sched._phase_rank(final) == 8

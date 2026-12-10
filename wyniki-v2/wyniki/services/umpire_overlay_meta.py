@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from ..database import (
-    _split_bracket_label,
     fetch_bracket_groups,
     fetch_tournament_category,
     fetch_tournament_schedule,
@@ -37,6 +36,16 @@ def _apply_live_overlay_meta(
         meta["category"] = category
 
 
+def _category_name(category_id: int | None) -> str | None:
+    if not category_id:
+        return None
+    category = fetch_tournament_category(int(category_id))
+    if not category:
+        return None
+    label = str(category.get("label") or "").strip()
+    return label or None
+
+
 def _resolve_live_overlay_category(
     tournament_id: int | None,
     schedule_entry: dict | None,
@@ -44,30 +53,21 @@ def _resolve_live_overlay_category(
     player1_name: str | None,
     player2_name: str | None,
 ) -> str | None:
+    category_id = (schedule_entry or {}).get("category_id")
+    group_id = (bracket_ctx or {}).get("group_id")
+    if not category_id and tournament_id and group_id:
+        for group in fetch_bracket_groups(tournament_id) or []:
+            if int(group.get("id") or 0) != int(group_id):
+                continue
+            category_id = group.get("tournament_category_id")
+            break
+    named = _category_name(category_id)
+    if named:
+        return named
     if schedule_entry:
         name = str(schedule_entry.get("category_name") or "").strip()
         if name:
             return name
-        prefix, _ = _split_bracket_label(schedule_entry.get("group_name") or "")
-        if prefix:
-            return prefix
-
-    group_id = (bracket_ctx or {}).get("group_id")
-    if tournament_id and group_id:
-        for group in fetch_bracket_groups(tournament_id) or []:
-            if int(group.get("id") or 0) != int(group_id):
-                continue
-            prefix, _ = _split_bracket_label(group.get("name") or "")
-            if prefix:
-                return prefix
-            cat_id = group.get("tournament_category_id")
-            if cat_id:
-                category = fetch_tournament_category(int(cat_id))
-                if category:
-                    label = str(category.get("label") or category.get("name") or "").strip()
-                    if label:
-                        return label
-            break
 
     if tournament_id and player1_name and player2_name:
         p1 = first_row_where(Player, tournament_id=tournament_id, name=player1_name)
