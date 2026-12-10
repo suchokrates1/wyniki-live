@@ -92,3 +92,27 @@ test('a match with a record on the tablet opens its result and statistics; one w
   assert.equal(linked.href, '#tournaments/31/matches/412');
   assert.equal(plain.href, '');
 });
+
+test('doubles have their own list and their own sums, and leave the singles tiles alone', () => {
+  const base = sudol.tournaments[1];
+  const pair = 'Rafał Sudoł / Łukasz Chmielewski';
+  const doubles = [
+    { opponent: 'Anna Kot / Ewa Lis', side: pair, won: true, phase: 'Debel — Finał', score: [{ g1: 4, g2: 1 }, { g1: 4, g2: 2 }] },
+    { opponent: 'Jan Lis / Piotr Mak', side: pair, won: false, phase: 'Grupowa', score: [{ g1: 4, g2: 5, tb: 2 }, { g1: 4, g2: 1 }, { g1: 8, g2: 10, stb: true }] },
+  ];
+  const view = buildProfileView({ ...sudol, tournaments: [sudol.tournaments[0], { ...base, doubles }] });
+  assert.deepEqual(view.tiles, { tournaments: 2, matches: 8, record: '4–4', sets: '10–9', winRate: 50 });
+  assert.deepEqual(view.doubles, { matches: 2, record: '1–1', sets: '3–2', winRate: 50 });
+  const leszno = view.tournaments[1];
+  assert.equal(leszno.matches.length, 3);
+  assert.equal(leszno.doublesWins, 1);
+  assert.equal(leszno.doublesLosses, 1);
+  const card = leszno.doubles[0].card;
+  assert.equal(card.rows[0].name, pair, 'her row is the pair she played in');
+  assert.equal(card.rows[0].href, '');
+  assert.equal(view.tournaments[0].doubles.length, 0);
+});
+
+test('a profile without doubles shows no doubles sums', () => {
+  assert.equal(buildProfileView(sudol).doubles, null);
+});

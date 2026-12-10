@@ -18,8 +18,8 @@ from ..database import (
     get_row,
     phases_of_matches,
 )
-from ..database.entrant_profiles import judged_by_ids, own_match_sides
-from ..database.entrant_reads import mismatch
+from ..database.entrant_profiles import judged_by_ids, own_match_sides, pair_match_sides
+from ..database.entrant_reads import mismatch, same_side
 from ..database.public_profiles import counting_history_of_matches
 from ..db_models import Tournament
 from .categories import normalize_player_classification
@@ -73,14 +73,27 @@ def _group_placement(bracket: dict, subject: ProfileSubject) -> tuple[str | None
 
 def _match_rows(
     results: list, subject: ProfileSubject, live_phases: dict[int, str], sides: dict[int, str],
+    *, doubles: bool = False,
 ) -> list[dict[str, Any]]:
     """One tournament's results, oldest first, each told from the profile player's side."""
     rows = []
     for result in sorted(results, key=lambda r: r.ended_ts or ''):
-        winner = result_winner(result)
+        # a walkover has no sets: the winner recorded with it decides
+        winner = result_winner(result) or (
+            result.winner_name if result.winner_name in (result.player_a, result.player_b) else None
+        )
         side = sides.get(result.match_id) if result.match_id else None
-        # their side by their entrant's name in that match, else by their own name
-        is_a = result.player_a == side if side in (result.player_a, result.player_b) else subject.is_named(result.player_a)
+        # their side by their entrant's name in that match, else (singles) by their own name
+        # the exact name first: an opponent saved under a shared surname also "matches" by surname
+        on_a, on_b = same_side(result.player_a, side, surname=False), same_side(result.player_b, side, surname=False)
+        if on_a == on_b:
+            on_a, on_b = same_side(result.player_a, side), same_side(result.player_b, side)
+        if on_a != on_b:
+            is_a = on_a
+        elif doubles:
+            continue  # their pair's side cannot be told: left out rather than shown reversed
+        else:
+            is_a = subject.is_named(result.player_a)
         sets = result_sets(result)
         if not is_a:
             sets = [{'g1': s['g2'], 'g2': s['g1'], 'tb': s.get('tb'), 'stb': s.get('stb', False)} for s in sets]
@@ -100,16 +113,33 @@ def _match_rows(
             # the page links the match to its result and statistics in the tournament's history
             'match_id': getattr(result, 'match_id', None) or None,
         })
+        if doubles:  # the pair they played in
+            rows[-1]['side'] = result.player_a if is_a else result.player_b
     return rows
 
 
-def _tournament_rows(subject: ProfileSubject, results: list, sides: dict[int, str]) -> list[dict[str, Any]]:
+def _doubles_results(subject: ProfileSubject) -> tuple[list, dict[int, str]]:
+    """Their counting doubles results: the matches of the pairs they played in, by id, where the
+    history row names the same two sides as the match (not an old link to a reused court row)."""
+    sides = pair_match_sides([e.id for e in subject.entries])
+    rows = counting_history_of_matches(sides)
+    judged = judged_by_ids([(r.id, r.match_id, r.player_a, r.player_b) for r in rows])
+    return [r for r in rows if r.id in judged], sides
+
+
+def _tournament_rows(
+    subject: ProfileSubject, results: list, sides: dict[int, str],
+    doubles: tuple[list, dict[int, str]] = ([], {}),
+) -> list[dict[str, Any]]:
     played_labels = classification_db.played_category_labels([e.id for e in subject.entries])
     entry_classes = {
         e.tournament_id: normalize_player_classification(e.category or '')
         for e in subject.entries if e.tournament_id
     }
-    live_phases = phases_of_matches(sorted({m.match_id for m in results if getattr(m, 'match_id', None)}))
+    doubles_results, pair_sides = doubles
+    live_phases = phases_of_matches(sorted({
+        m.match_id for m in [*results, *doubles_results] if getattr(m, 'match_id', None)
+    }))
     rows = []
     for tournament_id in {e.tournament_id for e in subject.entries if e.tournament_id}:
         tournament = get_row(Tournament, tournament_id)
@@ -125,6 +155,10 @@ def _tournament_rows(subject: ProfileSubject, results: list, sides: dict[int, st
             known = directory.get(match['opponent']) or {}
             match['opponent_global_id'] = known.get('global_player_id')
             match['opponent_country'] = known.get('country') or ''
+        pairs = _match_rows(
+            [m for m in doubles_results if m.tournament_id == tournament_id], subject, live_phases, pair_sides,
+            doubles=True,
+        )
         wins = sum(1 for m in matches if m['won'])
         category_label = played_labels.get(tournament_id, '')
         rows.append({
@@ -147,6 +181,10 @@ def _tournament_rows(subject: ProfileSubject, results: list, sides: dict[int, st
             'wins': wins,
             'losses': len(matches) - wins,
             'matches': matches,
+            # doubles are told apart from singles and do not count in the singles numbers
+            'doubles': pairs,
+            'doubles_wins': sum(1 for m in pairs if m['won']),
+            'doubles_losses': sum(1 for m in pairs if not m['won']),
         })
     return rows
 
@@ -170,6 +208,11 @@ def _career(tournaments: list[dict[str, Any]]) -> dict[str, Any]:
         'losses': matches - wins,
         'medals': medals,
         'medals_by_category': sorted(by_category.values(), key=lambda item: item['category']),
+        'doubles': {
+            'matches': sum(len(t['doubles']) for t in tournaments),
+            'wins': sum(t['doubles_wins'] for t in tournaments),
+            'losses': sum(t['doubles_losses'] for t in tournaments),
+        },
     }
 
 
@@ -197,7 +240,7 @@ def build_player_profile(player_id: int, *, is_global: bool) -> dict[str, Any] |
     subject = subject_from_global_player(player_id) if is_global else subject_from_entry(player_id)
     if not subject or not subject.entries:
         return None
-    tournaments = _tournament_rows(subject, *_career_results(subject))
+    tournaments = _tournament_rows(subject, *_career_results(subject), _doubles_results(subject))
     return {
         'player': {
             'id': subject.id,

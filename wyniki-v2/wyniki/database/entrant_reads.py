@@ -29,7 +29,7 @@ def _side_key(name: str | None) -> str:
     return " / ".join(sorted(parts)) if len(parts) > 1 else parts[0]
 
 
-def same_side(saved: str | None, played: str | None) -> bool:
+def same_side(saved: str | None, played: str | None, *, surname: bool = True) -> bool:
     """A saved name for a side: the match's own (case and spacing aside), or, for a single
     player, their surname alone as older tablets saved it. A pair's label never matches a surname,
     and a pair is the same with its partners in either order."""
@@ -38,7 +38,7 @@ def same_side(saved: str | None, played: str | None) -> bool:
         return False
     if saved_key == played_key:
         return True
-    return " " not in saved_key and "/" not in played_key and played_key.split()[-1:] == [saved_key]
+    return surname and " " not in saved_key and "/" not in played_key and played_key.split()[-1:] == [saved_key]
 
 
 def same_sides(a: str | None, b: str | None, first: str | None, second: str | None) -> bool:
