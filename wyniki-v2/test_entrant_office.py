@@ -91,3 +91,16 @@ def test_a_member_without_an_id_keeps_the_name_answer(conn, logged):
 
     assert finished_group_pair(50, "Grupowa", group, "Jan Nowak", "Adam Lis", 77) == 77
     assert logged == []
+
+
+def test_an_unknown_member_elsewhere_does_not_pull_a_match_into_a_group(conn, logged):
+    # namesakes of both players share group B, which also has a member without an id
+    group_b, _ = _group(conn, "B", "Jan Nowak", "Adam Lis", "Ola Mak")
+    conn.execute("UPDATE bracket_group_players SET entrant_id = NULL WHERE group_id = ? AND player_name = 'Ola Mak'",
+                 (group_b,))
+    _, (jan,) = _group(conn, "A", "Jan Nowak")
+    _, (adam,) = _group(conn, "C", "Adam Lis")
+    mid = _match(conn, "Jan Nowak", "Adam Lis", entrant1_id=jan, entrant2_id=adam)
+
+    assert _index().group_of("Jan Nowak", "Adam Lis", mid) is None, "the ids know both sides: no shared group"
+    assert logged == ["office_group"]

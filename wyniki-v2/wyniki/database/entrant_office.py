@@ -27,7 +27,6 @@ class OfficeGroups:
 
     by_name: dict[str, set[int]] = field(default_factory=dict)
     by_entrant: dict[int, set[int]] = field(default_factory=dict)
-    incomplete: set[int] = field(default_factory=set)  # groups with a member that has no id
     sides: dict[int, tuple[int | None, int | None]] = field(default_factory=dict)
 
     def group_of(self, player1: str | None, player2: str | None, match_id: int | None = None) -> int | None:
@@ -40,8 +39,8 @@ class OfficeGroups:
         by_ids = shared[0] if shared else None
         if by_ids == by_names:
             return by_ids
-        if by_ids is None and by_names in self.incomplete:
-            return by_names  # the ids cannot judge a group with a member they do not know
+        if by_ids is None and (first not in self.by_entrant or second not in self.by_entrant):
+            return by_names  # a side in no group by id: its membership cannot be told by ids
         mismatch("office_group", match_id=match_id, by_ids=by_ids, by_names=by_names)
         return by_ids
 
@@ -63,8 +62,6 @@ def office_groups(tournament_id: int, groups: list[dict[str, Any]]) -> OfficeGro
         for group_id, entrant_id in cursor.fetchall():
             if entrant_id:
                 index.by_entrant.setdefault(int(entrant_id), set()).add(int(group_id))
-            else:
-                index.incomplete.add(int(group_id))
         cursor.execute("SELECT id, entrant1_id, entrant2_id FROM matches WHERE tournament_id = ?", (tournament_id,))
         index.sides = {int(row[0]): (row[1], row[2]) for row in cursor.fetchall()}
     return index
