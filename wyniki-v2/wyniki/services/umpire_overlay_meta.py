@@ -7,6 +7,7 @@ from ..database import (
     fetch_tournament_schedule,
     first_row_where,
 )
+from ..database.phase_columns import split_bracket_label
 from ..db_models import Player
 
 
@@ -55,11 +56,13 @@ def _resolve_live_overlay_category(
 ) -> str | None:
     category_id = (schedule_entry or {}).get("category_id")
     group_id = (bracket_ctx or {}).get("group_id")
+    group_name = ""
     if not category_id and tournament_id and group_id:
         for group in fetch_bracket_groups(tournament_id) or []:
             if int(group.get("id") or 0) != int(group_id):
                 continue
             category_id = group.get("tournament_category_id")
+            group_name = str(group.get("name") or "")
             break
     named = _category_name(category_id)
     if named:
@@ -68,6 +71,12 @@ def _resolve_live_overlay_category(
         name = str(schedule_entry.get("category_name") or "").strip()
         if name:
             return name
+        prefix, _rest = split_bracket_label(str(schedule_entry.get("group_name") or ""))
+        if prefix:
+            return prefix
+    prefix, _rest = split_bracket_label(group_name)
+    if prefix:
+        return prefix
 
     if tournament_id and player1_name and player2_name:
         p1 = first_row_where(Player, tournament_id=tournament_id, name=player1_name)

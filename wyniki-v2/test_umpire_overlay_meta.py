@@ -51,3 +51,13 @@ def test_the_overlay_uses_the_category_name_even_when_the_group_label_differs(co
     )
     assert from_plan == "B1 Mężczyźni"
     assert from_group == "B1 Mężczyźni"
+
+
+def test_a_group_without_a_category_still_gives_the_overlay_its_prefix(conn):
+    group_id = conn.execute(
+        "INSERT INTO bracket_groups (tournament_id, name) VALUES (50, 'B1 Men — Grupa A')"
+    ).lastrowid
+    conn.commit()
+    from wyniki.services.umpire_overlay_meta import _resolve_live_overlay_category
+
+    assert _resolve_live_overlay_category(50, None, {"group_id": group_id}, None, None) == "B1 Men"

@@ -180,10 +180,10 @@ def _schedule_entry_priority(row: sqlite3.Row | dict[str, Any]) -> tuple[int, in
 def _rows_are_one_fixture(left: dict[str, Any], right: dict[str, Any]) -> bool:
     """The same pair's two rows are one fixture.
 
-    Same category, draw and round ("Finał" and "Final"). Or the same label when one of
-    them has no category yet, so a coded draft does not sit beside the completed row it
-    repeats. Two categories that share the word "Grupowa" stay separate, and so do a
-    main final and a consolation final.
+    Same category, draw, round and group ("Finał" and "Final" of Grupa A). Or the same
+    label when one of them has no category yet, so a coded draft does not sit beside the
+    completed row it repeats. Grupa A and Grupa B stay apart, and so do two categories
+    and a main final beside a consolation final.
     """
     same_round = (
         left["category_id"] is not None
@@ -191,6 +191,7 @@ def _rows_are_one_fixture(left: dict[str, Any], right: dict[str, Any]) -> bool:
         and left["stage"] == right["stage"]
         and left["draw"] == right["draw"]
         and left["round"] == right["round"]
+        and label_partition(left).casefold() == label_partition(right).casefold()
     )
     if same_round:
         return True
@@ -1797,7 +1798,7 @@ def delete_unassigned_schedule_entries(
 from .schedule_notes import SCHEDULE_NOTE_MODES as SCHEDULE_NOTE_MODES, apply_schedule_notes as apply_schedule_notes
 
 # Imported last: brackets imports this module too.
-from .phase_columns import category_label, refresh_phase_codes, row_is_group_stage  # noqa: E402
+from .phase_columns import category_label, label_partition, refresh_phase_codes, row_is_group_stage  # noqa: E402
 from .brackets import (  # noqa: E402
     GROUP_PHASE,
     GROUP_REMATCH_PHASE,

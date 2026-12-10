@@ -50,6 +50,42 @@ def test_two_spellings_of_the_same_final_are_one_row(conn):
     assert len(_rows(conn)) == 1
 
 
+def test_two_groups_finals_stay_two_matches(conn):
+    for phase in ("B1 Men — Grupa A — Finał", "B1 Men — Grupa B — Finał"):
+        conn.execute(
+            "INSERT INTO tournament_schedule (tournament_id, day_date, phase, player1_name, player2_name) "
+            "VALUES (50, '2026-01-01', ?, 'Ada One', 'Bea Two')",
+            (phase,),
+        )
+    conn.commit()
+    from wyniki.database.connection import db_conn
+    from wyniki.database.schedule import _prune_duplicate_schedule_entries
+
+    with db_conn() as writing:
+        deleted = _prune_duplicate_schedule_entries(writing.cursor(), 50)
+        writing.commit()
+    assert deleted == 0
+    assert len(_rows(conn)) == 2
+
+
+def test_two_spellings_of_one_groups_final_are_one_row(conn):
+    for phase in ("B1 Men — Grupa A — Finał", "B1 Men — Grupa A — Final"):
+        conn.execute(
+            "INSERT INTO tournament_schedule (tournament_id, day_date, phase, player1_name, player2_name) "
+            "VALUES (50, '2026-01-01', ?, 'Ada One', 'Bea Two')",
+            (phase,),
+        )
+    conn.commit()
+    from wyniki.database.connection import db_conn
+    from wyniki.database.schedule import _prune_duplicate_schedule_entries
+
+    with db_conn() as writing:
+        deleted = _prune_duplicate_schedule_entries(writing.cursor(), 50)
+        writing.commit()
+    assert deleted == 1
+    assert len(_rows(conn)) == 1
+
+
 def test_a_consolation_final_is_not_the_main_final(conn):
     for phase in ("B1 Men — Finał", "B1 Men — Consolation Finał"):
         conn.execute(
