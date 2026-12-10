@@ -64,10 +64,16 @@ def _knockout_round(text: str) -> str | None:
     return None
 
 
+# group play as the office and the tablet name it in their languages
+_GROUP_WORDS = ("grupowa", "group", "group stage", "gruppenphase", "girone", "grupos", "poule")
+# a group rematch, anywhere in the label: "Rewanż", "Grupowa — Rückspiel", "Dogrywka"
+_REMATCH = re.compile(r"rewanż|rewanz|rematch|rückspiel|revanch|ritorno|revancha|replay|dogryw")
+
+
 def _group(text: str) -> PhaseCode | None:
-    if text in ("grupowa", "group", "group stage") or re.match(r"^grupa [a-z]$", text):
+    if text in _GROUP_WORDS or re.match(r"^grupa [a-z]$", text):
         return PhaseCode("group", "main", None)
-    if text in ("rewanż", "rewanz", "rematch", "grupowa rewanż"):
+    if _REMATCH.search(text):
         return PhaseCode("group", "main", "RM")
     place_group = re.match(r"^grupa (\d+)\.\s*miejsc", text)
     if place_group:
@@ -111,3 +117,11 @@ def parse_phase(label: str | None) -> PhaseCode | None:
     if round_code is None:
         return None
     return PhaseCode("knockout", ".".join(draws) or "main", round_code or None, category)
+
+
+def is_group_play(label: str | None, *, rematch: bool = True) -> bool:
+    """Round-robin group play (not the place groups); with rematch=False only the first round."""
+    code = parse_phase(label)
+    if code is None or code.stage != "group" or code.draw != "main":
+        return False
+    return rematch or code.round is None

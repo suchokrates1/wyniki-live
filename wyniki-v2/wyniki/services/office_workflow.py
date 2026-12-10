@@ -7,6 +7,7 @@ from typing import Any
 
 from flask import jsonify
 
+from .phase_codes import is_group_play
 from ..database import (
     GROUP_PHASE,
     advance_knockout,
@@ -163,7 +164,7 @@ def _office_history_payload(
     player1_sets, player2_sets = _history_sets_score(sets_history)
     group_id = (
         player_groups.group_of(history.player_a, history.player_b, history.match_id)
-        if history.phase == 'Grupowa'
+        if is_group_play(history.phase, rematch=False)
         else None
     )
     group_name = group_lookup.get(group_id) if group_id else None
@@ -331,7 +332,7 @@ def _office_match_payload(
         winner_by_sets(match.player1_name, match.player2_name, match.player1_sets, match.player2_sets)
     )
     group_id = int(match.bracket_group_id) if match.bracket_group_id else None
-    if not group_id and player_groups and match.phase == 'Grupowa':
+    if not group_id and player_groups and is_group_play(match.phase, rematch=False):
         group_id = player_groups.group_of(match.player1_name, match.player2_name, match.id)
     group_name = group_lookup.get(group_id) if group_id else None
     return {
@@ -711,7 +712,7 @@ def _create_office_group_match(tournament_id: int, data: dict[str, Any]) -> tupl
 
     generation = (
         maybe_generate_knockout_from_completed_groups(tournament_id)
-        if phase == GROUP_PHASE
+        if is_group_play(phase, rematch=False)
         else {"status": "pending"}
     )
     return {
@@ -839,7 +840,7 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
                 phase=history.phase,
                 bracket_group_id=(
                     player_groups.group_of(history.player_a, history.player_b, history.match_id)
-                    if history.phase == GROUP_PHASE else None),
+                    if is_group_play(history.phase, rematch=False) else None),
             )
             if _is_knockout_phase(history.phase):
                 correct_knockout_result(history.match_id, tournament_id, previous_history_winner)
@@ -888,7 +889,7 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
     )
 
     generation = None
-    if match.phase == GROUP_PHASE:
+    if is_group_play(match.phase, rematch=False):
         generation = maybe_generate_knockout_from_completed_groups(tournament_id)
     elif _is_knockout_phase(match.phase):
         correct_knockout_result(match.id, tournament_id, previous_winner)

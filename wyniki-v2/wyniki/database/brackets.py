@@ -5,7 +5,7 @@ import sqlite3
 from typing import Any
 
 from ..config import logger
-from ..services.phase_codes import parse_phase
+from ..services.phase_codes import is_group_play, parse_phase
 from .phase_columns import group_stage
 
 from .bracket_players import bracket_player_directory
@@ -254,16 +254,8 @@ def normalize_group_stage_phase(phase: str | None) -> str:
     return GROUP_PHASE
 
 def is_group_stage_phase(phase: str | None) -> bool:
-    """Return True for regular or rematch group-stage phases."""
-    value = (phase or "").strip()
-    if value in {GROUP_PHASE, GROUP_REMATCH_PHASE}:
-        return True
-    lowered = value.casefold()
-    if lowered in {GROUP_PHASE.casefold(), GROUP_REMATCH_PHASE.casefold()}:
-        return True
-    if lowered in {"gruppenphase", "group", "girone", "grupos", "poule"}:
-        return True
-    return any(marker in lowered for marker in _GROUP_REMATCH_PHASE_MARKERS)
+    """Return True for regular or rematch group-stage phases (read by the phase parser)."""
+    return is_group_play(phase)
 
 def is_knockout_stage_phase(phase: str | None) -> bool:
     """Return True for knockout-style phases (final, semifinal, bronze, etc.)."""
