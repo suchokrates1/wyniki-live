@@ -82,11 +82,47 @@ export function rivalsOf(profile, limit = 8) {
     .slice(0, limit);
 }
 
+function matchRows(tournament, matches, self, kind) {
+  return matches.map((match, matchIndex) => ({
+    key: `${tournament.tournament_id}-${kind}-${matchIndex}`,
+    phase: match.phase,
+    date: match.date,
+    duration: match.duration || 0,
+    won: Boolean(match.won),
+    opponent: String(match.opponent || '').trim(),
+    href: match.match_id && tournament.tournament_id
+      ? `#tournaments/${encodeURIComponent(tournament.tournament_id)}/matches/${encodeURIComponent(match.match_id)}` : '',
+    // in doubles her row is the pair she played in
+    card: card(kind === 'doubles' ? (match.side || self) : self, match),
+  }));
+}
+
+/** Matches, record, sets and win rate of one kind of play: singles or doubles. */
+function tilesOf(matches) {
+  let setsWon = 0;
+  let setsLost = 0;
+  let wins = 0;
+  matches.forEach((match) => {
+    const [won, lost] = setsOf(match.score);
+    setsWon += won;
+    setsLost += lost;
+    if (match.won) wins += 1;
+  });
+  const losses = matches.length - wins;
+  return {
+    matches: matches.length,
+    record: `${wins}–${losses}`,
+    sets: `${setsWon}–${setsLost}`,
+    winRate: matches.length ? Math.round((wins / matches.length) * 100) : null,
+  };
+}
+
 export function buildProfileView(profile) {
   if (!profile?.player) return null;
   const self = profile.player.full_name || [profile.player.first_name, profile.player.last_name].filter(Boolean).join(' ');
   const tournaments = (profile.tournaments || []).map((tournament, index) => {
     const matches = tournament.matches || [];
+    const doubles = tournament.doubles || [];
     return {
       id: tournament.tournament_id,
       name: tournament.tournament_name,
@@ -99,19 +135,13 @@ export function buildProfileView(profile) {
       wins: tournament.wins ?? matches.filter((match) => match.won).length,
       losses: tournament.losses ?? matches.filter((match) => !match.won).length,
       path: tournamentPath(tournament),
-      matches: matches.map((match, matchIndex) => ({
-        key: `${tournament.tournament_id}-${matchIndex}`,
-        phase: match.phase,
-        date: match.date,
-        duration: match.duration || 0,
-        won: Boolean(match.won),
-        opponent: String(match.opponent || '').trim(),
-        href: match.match_id && tournament.tournament_id
-          ? `#tournaments/${encodeURIComponent(tournament.tournament_id)}/matches/${encodeURIComponent(match.match_id)}` : '',
-        card: card(self, match),
-      })),
+      matches: matchRows(tournament, matches, self, 'singles'),
+      doubles: matchRows(tournament, doubles, self, 'doubles'),
+      doublesWins: doubles.filter((match) => match.won).length,
+      doublesLosses: doubles.filter((match) => !match.won).length,
     };
   });
+  const allDoubles = (profile.tournaments || []).flatMap((tournament) => tournament.doubles || []);
 
   let setsWon = 0;
   let setsLost = 0;
@@ -136,6 +166,8 @@ export function buildProfileView(profile) {
       sets: `${setsWon}–${setsLost}`,
       winRate: played ? Math.round(((career.wins || 0) / played) * 100) : null,
     },
+    // doubles are summed apart from singles; null when she played none
+    doubles: allDoubles.length ? tilesOf(allDoubles) : null,
     tournaments,
     rivals: rivalsOf(profile),
     medalsByCategory: career.medals_by_category || [],

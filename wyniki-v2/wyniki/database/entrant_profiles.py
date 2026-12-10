@@ -5,7 +5,7 @@ by full name and by surname alone, so two players sharing a surname shared resul
 matches are the ones where a side is their own entrant. History rows the ids cannot judge are
 still found by name: no match behind them, a match side without an entrant, or a match whose
 names differ from the row's (an old link to a court's reused match row). A name result the
-ids reject is logged. Pairs are left out for now: the profile has never shown doubles.
+ids reject is logged. Doubles are found by the pairs' entrants alone and shown apart from singles.
 """
 from __future__ import annotations
 
@@ -17,18 +17,29 @@ def _marks(values: list[int]) -> str:
 
 
 def own_match_sides(player_ids: list[int]) -> dict[int, str]:
-    """match id -> the name their side carries in that match, for every match of their entrants."""
+    """match id -> the name their side carries in that match, for every match of their own entrants."""
     ids = sorted({int(pid) for pid in player_ids if pid})
     if not ids:
         return {}
+    return _match_sides(f"SELECT e.id FROM entrants e WHERE e.player_id IN ({_marks(ids)})", ids)
+
+
+def pair_match_sides(player_ids: list[int]) -> dict[int, str]:
+    """The same for the pairs they played doubles in: match id -> the pair's name in that match."""
+    ids = sorted({int(pid) for pid in player_ids if pid})
+    if not ids:
+        return {}
+    return _match_sides(
+        f"""SELECT e.id FROM entrants e JOIN tournament_teams t ON t.id = e.team_id
+        WHERE t.player1_id IN ({_marks(ids)}) OR t.player2_id IN ({_marks(ids)})""",
+        [*ids, *ids],
+    )
+
+
+def _match_sides(entrant_query: str, params: list[int]) -> dict[int, str]:
     with db_conn() as conn:
         cursor = conn.cursor()
-        cursor.execute(
-            f"""
-            SELECT e.id FROM entrants e WHERE e.player_id IN ({_marks(ids)})
-            """,
-            ids,
-        )
+        cursor.execute(entrant_query, params)
         entrants = [int(row[0]) for row in cursor.fetchall()]
         if not entrants:
             return {}

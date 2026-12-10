@@ -36,7 +36,12 @@
     "silver": 0,
     "bronze": 0
    }
-  ]
+  ],
+  "doubles": {
+   "matches": 2,
+   "wins": 1,
+   "losses": 1
+  }
  },
  "classification_history": [
   {
@@ -100,7 +105,59 @@
      "date": "",
      "duration": 0
     }
-   ]
+   ],
+   "doubles": [
+    {
+     "opponent": "Ewa Test / Iza Test",
+     "side": "Anna Test / Ola Test",
+     "score": [
+      {
+       "g1": 4,
+       "g2": 2,
+       "tb": null,
+       "stb": false
+      },
+      {
+       "g1": 5,
+       "g2": 4,
+       "tb": 4,
+       "stb": false
+      }
+     ],
+     "won": true,
+     "phase": "Finał",
+     "category": "Debel",
+     "date": "",
+     "duration": 0,
+     "match_id": null
+    },
+    {
+     "opponent": "Kim Test / Lee Test",
+     "side": "Anna Test / Ola Test",
+     "score": [
+      {
+       "g1": 2,
+       "g2": 4,
+       "tb": null,
+       "stb": false
+      },
+      {
+       "g1": 3,
+       "g2": 4,
+       "tb": null,
+       "stb": false
+      }
+     ],
+     "won": false,
+     "phase": "Grupowa",
+     "category": "Debel",
+     "date": "",
+     "duration": 0,
+     "match_id": null
+    }
+   ],
+   "doubles_wins": 1,
+   "doubles_losses": 1
   },
   {
    "tournament_id": 25,
@@ -120,7 +177,10 @@
    "matches_played": 2,
    "wins": 1,
    "losses": 1,
-   "matches": []
+   "matches": [],
+   "doubles": [],
+   "doubles_wins": 0,
+   "doubles_losses": 0
   }
  ]
 }
