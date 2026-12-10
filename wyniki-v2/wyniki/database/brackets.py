@@ -5,8 +5,8 @@ import sqlite3
 from typing import Any
 
 from ..config import logger
-from ..services.phase_codes import is_group_play, parse_phase
-from .phase_columns import group_stage
+from ..services.phase_codes import is_group_play
+from .phase_columns import group_stage, label_partition, refresh_phase_codes, round_kind, row_is_round
 
 from .bracket_players import bracket_player_directory
 from .entrant_reads import (
@@ -210,11 +210,11 @@ def detect_bracket_context(player1_name: str, player2_name: str, tournament_id: 
         logger.error("detect_bracket_context_error", error=str(e))
         return {"group_id": None, "phase": None, "warning": None}
 
-def _split_bracket_label(value: str | None) -> tuple[str, str]:
-    """Split a bracket label into category prefix and suffix.
+def _group_name_parts(value: str | None) -> tuple[str, str]:
+    """Category prefix and the rest of a group name, split on the last em dash.
 
-    Uses the last em-dash so nested labels like
-    ``B1 Men — Grupa A — Finał`` keep the group name in the prefix.
+    ``B1 Men — Grupa A`` keeps the category in the prefix. This is the group's own
+    name, not a phase: phase reads go through the stage, draw and round columns.
     """
     label = (value or "").strip()
     if not label:
@@ -410,33 +410,9 @@ def compute_groups_progress(tournament_id: int, groups: list[dict[str, Any]]) ->
         out[gid] = (expected, len(counted_ids) + extra)
     return out
 
-_KIND_OF_ROUND = {
-    "F": "final", "SF": "semifinal", "QF": "quarterfinal",
-    "P3": "third_place", "P5": "fifth_place", "P7": "seventh_place",
-}
-
-
-def _phase_kind(phase: str | None) -> str | None:
-    """The kind of round a phase label names, read by the one phase parser (stage 3.2).
-
-    Before, this matched words in the label itself, so "B3 Mężczyźni Finał" read as a match
-    for 3rd place ("B3 " looked like "3.") and "Semi-Final" as a final."""
-    code = parse_phase(phase)
-    if code is None:
-        return None
-    if code.stage == "group":
-        return "placement" if code.draw == "place_group" else None
-    if code.round is None:
-        return "knockout"
-    if code.round in _KIND_OF_ROUND:
-        return _KIND_OF_ROUND[code.round]
-    if code.round.startswith("P"):
-        return "placement"
-    return None
-
 def _group_sort_key(name: str) -> tuple[int, str]:
     """Sort groups so A/B stay in a stable order inside a category."""
-    _, suffix = _split_bracket_label(name)
+    _, suffix = _group_name_parts(name)
     label = (suffix or name or "").strip()
     last_token = label.split()[-1].upper() if label else ""
     if len(last_token) == 1 and last_token.isalpha():
@@ -445,7 +421,7 @@ def _group_sort_key(name: str) -> tuple[int, str]:
 
 def _is_group_partition_name(name: str) -> bool:
     """Return True when a group label is one partition of a wider A/B category."""
-    prefix, suffix = _split_bracket_label(name)
+    prefix, suffix = _group_name_parts(name)
     if not prefix or not suffix:
         return False
     label = suffix.strip()
@@ -457,7 +433,7 @@ def _is_group_partition_name(name: str) -> bool:
 def _knockout_bucket_key(group_name: str) -> tuple[str, str]:
     """Group standings into either one single-group final or a shared A/B bracket."""
     name = (group_name or "").strip()
-    prefix, _ = _split_bracket_label(name)
+    prefix, _ = _group_name_parts(name)
     if _is_group_partition_name(name):
         return ("multi", prefix)
     return ("single", name)
@@ -727,7 +703,7 @@ def _is_knockout_placeholder_name(name: str | None) -> bool:
 def _standing_placeholder(rank: int, group_name: str, category_prefix: str) -> str:
     """Stable standing placeholder, e.g. 1. B2 Mężczyźni or 1. B3 Men — Grupa A."""
     if _is_group_partition_name(group_name):
-        prefix, suffix = _split_bracket_label(group_name)
+        prefix, suffix = _group_name_parts(group_name)
         category = (category_prefix or prefix or "").strip()
         label = (suffix or "").strip()
         last_token = label.split()[-1].upper() if label else ""
@@ -766,11 +742,6 @@ def _bucket_groups_play_complete(
         if not _is_group_play_complete(cursor, tournament_id, group_id, player_count):
             return False
     return True
-
-def _slot_phase_matches(slot_phase: str, expected_kind: str, category_prefix: str) -> bool:
-    """Check whether a stored phase belongs to the requested category/kind."""
-    slot_prefix, _ = _split_bracket_label(slot_phase)
-    return slot_prefix == category_prefix and _phase_kind(slot_phase) == expected_kind
 
 def _expected_group_matches_count(
     cursor: sqlite3.Cursor,
@@ -885,7 +856,7 @@ def _knockout_schedule_player_names(slot: sqlite3.Row) -> tuple[str, str]:
     """Return schedule-facing player names, using stable placeholders for pending finals."""
     player1_name = (slot["player1_name"] or "").strip()
     player2_name = (slot["player2_name"] or "").strip()
-    phase_kind = _phase_kind(str(slot["phase"] or ""))
+    phase_kind = round_kind(slot)
 
     if phase_kind == "final":
         return (
@@ -1459,14 +1430,15 @@ def advance_knockout(match_id: int, tournament_id: int) -> bool:
             """, (winner, score_summary, match["finish_reason"] or 'normal', match["result_note"], slot["id"]))
 
             loser = p2 if winner == p1 else p1
-            kind = _phase_kind(slot["phase"])
+            source = _coded_knockout_slot(cursor, tournament_id, int(slot["id"]))
+            kind = round_kind(source) if source is not None else None
             if slot["winner_to"] or slot["loser_to"]:
                 _advance_by_feeds(cursor, tournament_id, slot["winner_to"], winner)
                 _advance_by_feeds(cursor, tournament_id, slot["loser_to"], loser)
-            elif kind == "semifinal":
-                _advance_to_next_round(cursor, tournament_id, slot["phase"], slot["position"], winner, loser)
-            elif kind == "quarterfinal":
-                _advance_quarterfinal(cursor, tournament_id, slot["phase"], slot["position"], winner)
+            elif kind == "semifinal" and source is not None:
+                _advance_to_next_round(cursor, tournament_id, source, slot["position"], winner, loser)
+            elif kind == "quarterfinal" and source is not None:
+                _advance_quarterfinal(cursor, tournament_id, source, slot["position"], winner)
 
             conn.commit()
             ensure_knockout_schedule_entries(tournament_id)
@@ -1492,22 +1464,40 @@ def _advance_by_feeds(cursor, tournament_id: int, feed: str | None, player_name:
         _assign_knockout_slot_player(cursor, row, side, player_name)
 
 
-def _advance_to_next_round(cursor, tournament_id: int, semifinal_phase: str, sf_position: int, winner: str, loser: str) -> None:
-    """Fill in final/3rd-place slots based on semifinal results."""
-    category_prefix, _ = _split_bracket_label(semifinal_phase)
+def _coded_knockout_slot(cursor, tournament_id: int, slot_id: int):
+    """One knockout slot after its phase columns have been brought in line with the label."""
+    refresh_phase_codes(cursor, ("bracket_knockout",))
     cursor.execute(
-        "SELECT id, phase, position, player1_name, player2_name FROM bracket_knockout WHERE tournament_id = ?",
+        """
+        SELECT id, tournament_id, phase, position, player1_name, player2_name, winner_name,
+               stage, draw, round, category_id
+        FROM bracket_knockout WHERE tournament_id = ? AND id = ?
+        """,
+        (tournament_id, slot_id),
+    )
+    return cursor.fetchone()
+
+
+def _knockout_rows(cursor, tournament_id: int):
+    """Every knockout slot, with phase columns current, for finding the next round."""
+    refresh_phase_codes(cursor, ("bracket_knockout",))
+    cursor.execute(
+        """
+        SELECT id, phase, position, player1_name, player2_name, winner_name,
+               stage, draw, round, category_id
+        FROM bracket_knockout WHERE tournament_id = ?
+        """,
         (tournament_id,),
     )
-    slots = cursor.fetchall()
-    final_slot = next(
-        (slot for slot in slots if _slot_phase_matches(slot["phase"], "final", category_prefix)),
-        None,
-    )
-    third_slot = next(
-        (slot for slot in slots if _slot_phase_matches(slot["phase"], "third_place", category_prefix)),
-        None,
-    )
+    return cursor.fetchall()
+
+
+def _advance_to_next_round(cursor, tournament_id: int, source, sf_position: int, winner: str, loser: str) -> None:
+    """Fill the final and the match for 3rd in this slot's category and draw."""
+    rows = _knockout_rows(cursor, tournament_id)
+    category_id, draw, partition = source["category_id"], source["draw"], label_partition(source)
+    final_slot = next((slot for slot in rows if row_is_round(slot, "final", category_id, draw, partition)), None)
+    third_slot = next((slot for slot in rows if row_is_round(slot, "third_place", category_id, draw, partition)), None)
     target_side = 1 if int(sf_position) == 1 else 2
     if final_slot:
         _assign_knockout_slot_player(cursor, final_slot, target_side, winner)
@@ -1515,17 +1505,12 @@ def _advance_to_next_round(cursor, tournament_id: int, semifinal_phase: str, sf_
         _assign_knockout_slot_player(cursor, third_slot, target_side, loser)
 
 
-def _advance_quarterfinal(cursor, tournament_id: int, quarter_phase: str, qf_position: int, winner: str) -> None:
-    """Feed a quarterfinal winner into the matching semifinal side."""
-    category_prefix, _ = _split_bracket_label(quarter_phase)
-    cursor.execute(
-        "SELECT id, phase, position, player1_name, player2_name FROM bracket_knockout WHERE tournament_id = ?",
-        (tournament_id,),
-    )
-    slots = cursor.fetchall()
+def _advance_quarterfinal(cursor, tournament_id: int, source, qf_position: int, winner: str) -> None:
+    """Feed a quarterfinal winner into the matching semifinal of the same category and draw."""
+    rows = _knockout_rows(cursor, tournament_id)
     semis = [
-        slot for slot in slots
-        if _slot_phase_matches(slot["phase"], "semifinal", category_prefix)
+        slot for slot in rows
+        if row_is_round(slot, "semifinal", source["category_id"], source["draw"], label_partition(source))
     ]
     semis.sort(key=lambda slot: int(slot["position"] or 0))
     if not semis:
@@ -1539,11 +1524,7 @@ def _advance_quarterfinal(cursor, tournament_id: int, quarter_phase: str, qf_pos
 
 def _knockout_slot_targets(cursor, tournament_id: int, slot) -> list[tuple]:
     """Where a slot's winner and loser go: ``[(target_row, side, "winner"|"loser")]``."""
-    cursor.execute(
-        "SELECT id, phase, position, player1_name, player2_name, winner_name FROM bracket_knockout WHERE tournament_id = ?",
-        (tournament_id,),
-    )
-    rows = cursor.fetchall()
+    rows = _knockout_rows(cursor, tournament_id)
     targets: list[tuple] = []
     if slot["winner_to"] or slot["loser_to"]:
         for feed, role in ((slot["winner_to"], "winner"), (slot["loser_to"], "loser")):
@@ -1555,19 +1536,22 @@ def _knockout_slot_targets(cursor, tournament_id: int, slot) -> list[tuple]:
             if row:
                 targets.append((row, side, role))
         return targets
-    kind = _phase_kind(slot["phase"])
-    prefix, _ = _split_bracket_label(slot["phase"])
+    source = next((row for row in rows if row["id"] == slot["id"]), None)
+    if source is None:
+        return targets
+    kind = round_kind(source)
+    category_id, draw, partition = source["category_id"], source["draw"], label_partition(source)
     if kind == "semifinal":
         side = 1 if int(slot["position"] or 1) == 1 else 2
-        final = next((row for row in rows if _slot_phase_matches(row["phase"], "final", prefix)), None)
-        third = next((row for row in rows if _slot_phase_matches(row["phase"], "third_place", prefix)), None)
+        final = next((row for row in rows if row_is_round(row, "final", category_id, draw, partition)), None)
+        third = next((row for row in rows if row_is_round(row, "third_place", category_id, draw, partition)), None)
         if final:
             targets.append((final, side, "winner"))
         if third:
             targets.append((third, side, "loser"))
     elif kind == "quarterfinal":
         semis = sorted(
-            (row for row in rows if _slot_phase_matches(row["phase"], "semifinal", prefix)),
+            (row for row in rows if row_is_round(row, "semifinal", category_id, draw, partition)),
             key=lambda row: int(row["position"] or 0),
         )
         position = int(slot["position"] or 1)
@@ -1678,10 +1662,14 @@ def swap_knockout_players(
     """
     with db_conn() as conn:
         cursor = conn.cursor()
+        refresh_phase_codes(cursor, ("bracket_knockout",))
         rows = []
         for ref in (first, second):
             cursor.execute(
-                "SELECT id, phase, player1_name, player2_name, winner_name FROM bracket_knockout WHERE tournament_id = ? AND id = ?",
+                """
+                SELECT id, phase, player1_name, player2_name, winner_name, category_id
+                FROM bracket_knockout WHERE tournament_id = ? AND id = ?
+                """,
                 (tournament_id, int(ref.get("slot_id") or 0)),
             )
             row = cursor.fetchone()
@@ -1692,8 +1680,13 @@ def swap_knockout_players(
         (row_a, side_a), (row_b, side_b) = rows
         if row_a["id"] == row_b["id"] and side_a == side_b:
             return "same_place"
-        if row_a["phase"].split(" — ")[0] != row_b["phase"].split(" — ")[0]:
-            return "different_category"
+        same_category = row_a["category_id"] is not None and row_a["category_id"] == row_b["category_id"]
+        if not same_category:
+            # No category on either row: the columns cannot decide, so the label prefix still does.
+            leftover = row_a["category_id"] is None and row_b["category_id"] is None
+            same_prefix = row_a["phase"].split(" — ")[0] == row_b["phase"].split(" — ")[0]
+            if not (leftover and same_prefix):
+                return "different_category"
         name_a = row_a["player1_name" if side_a == 1 else "player2_name"]
         name_b = row_b["player1_name" if side_b == 1 else "player2_name"]
         if _is_knockout_placeholder_name(name_a) or _is_knockout_placeholder_name(name_b):

@@ -106,6 +106,86 @@ def refresh_phase_codes(cursor: sqlite3.Cursor, tables: tuple[str, ...] = TABLES
     return sum(_recode(cursor, table, stale_only=True)[1] for table in tables)
 
 
+def split_bracket_label(value: str | None) -> tuple[str, str]:
+    """Category prefix and the rest of a bracket label, split on the last em dash.
+
+    ``B1 Men — Grupa A — Finał`` keeps the group name in the prefix. Schedule and the
+    overlay still read labels this way; the bracket itself reads the columns below.
+    """
+    label = (value or "").strip()
+    if not label:
+        return "", ""
+    if " — " not in label:
+        return "", label
+    prefix, suffix = label.rsplit(" — ", 1)
+    return prefix.strip(), suffix.strip()
+
+
+_KIND_OF_ROUND = {
+    "F": "final",
+    "SF": "semifinal",
+    "QF": "quarterfinal",
+    "P3": "third_place",
+    "P5": "fifth_place",
+    "P7": "seventh_place",
+}
+
+
+def _column(row: Any, name: str) -> Any:
+    try:
+        return row[name]
+    except (KeyError, IndexError):
+        return None
+
+
+def round_kind(row: Any) -> str | None:
+    """What kind of round a stored row is, from its ``stage``, ``draw`` and ``round`` columns.
+
+    A knockout row whose round column is empty is only "some knockout match". ``R64`` and
+    ``RD2`` are not a final; a place match (``P3``, ``P5_8``) is a placement.
+    """
+    stage = _column(row, "stage")
+    if stage == "group":
+        return "placement" if _column(row, "draw") == "place_group" else None
+    if stage != "knockout":
+        return None
+    rnd = _column(row, "round")
+    if not rnd:
+        return "knockout"
+    if rnd in _KIND_OF_ROUND:
+        return _KIND_OF_ROUND[rnd]
+    if str(rnd).startswith("P"):
+        return "placement"
+    return None
+
+
+def label_partition(row: Any) -> str:
+    """The part of the label before the round name.
+
+    ``category_id`` is the whole category, so ``B1 Men — Grupa A`` and ``B1 Men — Grupa B``
+    share it. The partition keeps a group's final with that group's semifinal.
+    """
+    phase = _column(row, "phase")
+    prefix, _suffix = split_bracket_label(None if phase is None else str(phase))
+    return prefix
+
+
+def row_is_round(row: Any, kind: str, category_id: int | None, draw: str | None, partition: str) -> bool:
+    """The row is that kind of round, in that category, draw and group partition.
+
+    A consolation semifinal fills the consolation final, not the main one, and a
+    Grupa A semifinal fills the Grupa A final, not Grupa B. A row the columns could
+    not tie to a category matches nothing.
+    """
+    if category_id is None or _column(row, "category_id") != category_id:
+        return False
+    if _column(row, "draw") != draw:
+        return False
+    if label_partition(row) != partition:
+        return False
+    return round_kind(row) == kind
+
+
 def group_stage(cursor: sqlite3.Cursor, *tables: str) -> str:
     """The SQL condition for round-robin group play (with rematches, without the place groups),
     after bringing the tables' codes up to date. It replaces phase IN ('Grupowa', 'Grupowa — Rewanż').
