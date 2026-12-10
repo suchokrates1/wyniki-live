@@ -4,7 +4,13 @@ matches, bracket_knockout and tournament_schedule keep their phase label; next t
 have the label's codes (see services/phase_codes.py) and the category it names, as an id.
 Migration 15 adds the columns, migration 16 fills them from the labels already stored. A label
 that cannot be read is left with empty codes and named in the migration's report, for a person
-to decide. Nothing reads the columns yet; writes keep them current from the next step on.
+to decide.
+
+Keeping them current: ``phase_coded`` holds the label the codes were read from. Dozens of writes
+(SQL and ORM, the tablet, the office, the draw) set a phase; none of them has to know about the
+codes. A reader calls ``refresh_phase_codes`` first, which recodes only the rows whose label
+changed since (``phase IS NOT phase_coded``). A trigger cannot do it: SQLite has no way to run
+the parser without a function every connection, scripts and tests included, would have to register.
 """
 from __future__ import annotations
 
@@ -20,6 +26,7 @@ COLUMNS = (
     ("draw", "TEXT"),
     ("round", "TEXT"),
     ("category_id", "INTEGER REFERENCES tournament_categories(id) ON DELETE SET NULL"),
+    ("phase_coded", "TEXT"),
 )
 
 
@@ -50,31 +57,50 @@ def category_of(labels: dict[str, int], category: str) -> int | None:
     return None
 
 
-def fill_phase_columns(cursor: sqlite3.Cursor) -> str:
+def _recode(cursor: sqlite3.Cursor, table: str, *, stale_only: bool) -> tuple[int, int, set[str]]:
+    """Code the table's rows (all, or those whose label changed); (coded, looked at, unread labels)."""
     categories = _categories(cursor)
     cursor.execute("SELECT id, tournament_category_id FROM bracket_groups")
     group_category = {int(row[0]): row[1] for row in cursor.fetchall()}
+    cursor.execute(f'PRAGMA table_info("{table}")')
+    has_group = "bracket_group_id" in {row[1] for row in cursor.fetchall()}
+    group_column = "bracket_group_id" if has_group else "NULL"
+    where = " WHERE phase IS NOT phase_coded" if stale_only else ""
+    cursor.execute(f"SELECT id, tournament_id, phase, {group_column} FROM {table}{where}")
+    rows: list[Any] = cursor.fetchall()
+    updates: list[tuple[Any, ...]] = []
+    unread: set[str] = set()
+    coded = 0
+    for row_id, tournament_id, phase, group_id in rows:
+        code = parse_phase(phase)
+        if code is None:
+            if (phase or "").strip():
+                unread.add(str(phase).strip())
+            updates.append((None, None, None, None, phase, row_id))
+            continue
+        category = category_of(categories.get(int(tournament_id or 0), {}), code.category) if code.category else None
+        if category is None and group_id:
+            category = group_category.get(int(group_id))
+        updates.append((code.stage, code.draw, code.round, category, phase, row_id))
+        coded += 1
+    cursor.executemany(
+        f"UPDATE {table} SET stage = ?, draw = ?, round = ?, category_id = ?, phase_coded = ? WHERE id = ?", updates,
+    )
+    return coded, len(rows), unread
+
+
+def fill_phase_columns(cursor: sqlite3.Cursor) -> str:
     report: list[str] = []
     unread: set[str] = set()
     for table in TABLES:
-        cursor.execute(f'PRAGMA table_info("{table}")')
-        has_group = "bracket_group_id" in {row[1] for row in cursor.fetchall()}
-        group_column = "bracket_group_id" if has_group else "NULL"
-        cursor.execute(f"SELECT id, tournament_id, phase, {group_column} FROM {table}")
-        rows: list[Any] = cursor.fetchall()
-        updates = []
-        for row_id, tournament_id, phase, group_id in rows:
-            code = parse_phase(phase)
-            if code is None:
-                if (phase or "").strip():
-                    unread.add(str(phase).strip())
-                continue
-            category = category_of(categories.get(int(tournament_id or 0), {}), code.category) if code.category else None
-            if category is None and group_id:
-                category = group_category.get(int(group_id))
-            updates.append((code.stage, code.draw, code.round, category, row_id))
-        cursor.executemany(f"UPDATE {table} SET stage = ?, draw = ?, round = ?, category_id = ? WHERE id = ?", updates)
-        report.append(f"{table} {len(updates)}/{len(rows)}")
+        coded, total, missed = _recode(cursor, table, stale_only=False)
+        unread |= missed
+        report.append(f"{table} {coded}/{total}")
     if unread:
         report.append("unread: " + "; ".join(sorted(unread)))
     return ", ".join(report)
+
+
+def refresh_phase_codes(cursor: sqlite3.Cursor, tables: tuple[str, ...] = TABLES) -> int:
+    """Recode the rows whose phase label changed since they were coded; how many there were."""
+    return sum(_recode(cursor, table, stale_only=True)[1] for table in tables)

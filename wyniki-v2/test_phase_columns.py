@@ -55,3 +55,22 @@ def test_the_columns_are_filled_from_the_labels_and_unread_ones_are_reported(con
 def test_the_migrations_are_recorded(conn):
     names = {row[0] for row in conn.execute("SELECT name FROM schema_migrations")}
     assert {"add_phase_columns", "fill_phase_columns"} <= names
+
+
+def test_a_label_written_later_is_coded_on_the_next_refresh(conn):
+    from wyniki.database.phase_columns import refresh_phase_codes
+
+    men = conn.execute("INSERT INTO tournament_categories (tournament_id, label) VALUES (50, 'B1 Men')").lastrowid
+    slot = conn.execute("INSERT INTO bracket_knockout (tournament_id, phase, position) VALUES (50, 'B1 Men — Półfinał', 1)").lastrowid
+    assert refresh_phase_codes(conn.cursor()) == 1
+    assert _codes(conn, "bracket_knockout", slot) == ("knockout", "main", "SF", men)
+    assert refresh_phase_codes(conn.cursor()) == 0, "nothing changed: nothing to recode"
+
+    conn.execute("UPDATE bracket_knockout SET phase = 'B1 Men — Finał' WHERE id = ?", (slot,))
+    assert refresh_phase_codes(conn.cursor()) == 1
+    assert _codes(conn, "bracket_knockout", slot) == ("knockout", "main", "F", men)
+
+    conn.execute("UPDATE bracket_knockout SET phase = 'Mecz pokazowy' WHERE id = ?", (slot,))
+    refresh_phase_codes(conn.cursor())
+    assert _codes(conn, "bracket_knockout", slot) == (None, None, None, None), "unreadable: the old codes go"
+    assert refresh_phase_codes(conn.cursor()) == 0, "an unreadable label is not read again and again"
