@@ -10,6 +10,7 @@ from werkzeug.security import generate_password_hash
 
 from .errors import StorageError
 from ..config import settings, logger
+from ..services.phase_codes import GROUP_PHASE
 
 def _default_simulation_office_password_hash(is_simulation: bool, office_password_hash: str) -> str:
     if is_simulation and not (office_password_hash or '').strip():
@@ -179,7 +180,7 @@ def baseline_schema(cursor) -> None:
     """)
     
     # Match history table
-    cursor.execute("""
+    cursor.execute(f"""
         CREATE TABLE IF NOT EXISTS match_history (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             kort_id TEXT NOT NULL,
@@ -190,7 +191,7 @@ def baseline_schema(cursor) -> None:
             score_a TEXT,
             score_b TEXT,
             category TEXT,
-            phase TEXT DEFAULT 'Grupowa',
+            phase TEXT DEFAULT '{GROUP_PHASE}',
             match_id INTEGER,
             stats_mode TEXT,
             finish_reason TEXT DEFAULT 'normal',
@@ -468,7 +469,7 @@ def baseline_schema(cursor) -> None:
         )
     """)
 
-    cursor.execute("""
+    cursor.execute(f"""
         CREATE TABLE IF NOT EXISTS tournament_schedule (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             tournament_id INTEGER NOT NULL,
@@ -479,7 +480,7 @@ def baseline_schema(cursor) -> None:
             category_name TEXT DEFAULT '',
             bracket_group_id INTEGER,
             group_name TEXT DEFAULT '',
-            phase TEXT DEFAULT 'Grupowa',
+            phase TEXT DEFAULT '{GROUP_PHASE}',
             player1_name TEXT NOT NULL DEFAULT '',
             player2_name TEXT NOT NULL DEFAULT '',
             status TEXT DEFAULT 'draft',
@@ -555,7 +556,7 @@ def baseline_schema(cursor) -> None:
         'category_name': "TEXT DEFAULT ''",
         'bracket_group_id': "INTEGER",
         'group_name': "TEXT DEFAULT ''",
-        'phase': "TEXT DEFAULT 'Grupowa'",
+        'phase': f"TEXT DEFAULT '{GROUP_PHASE}'",
         'status': "TEXT DEFAULT 'draft'",
         'source_type': "TEXT DEFAULT 'manual'",
         'source_ref_id': "INTEGER",

@@ -18,7 +18,7 @@ import re
 import sqlite3
 from typing import Any
 
-from ..services.phase_codes import parse_phase
+from ..services.phase_codes import is_group_play, parse_phase
 
 TABLES = ("matches", "bracket_knockout", "tournament_schedule")
 
@@ -249,7 +249,7 @@ def row_is_group_stage(entry: Any) -> bool:
     """Round-robin group play, from the source and then the stage column.
 
     A knockout row whose label still says "Grupa A" is not group play. A row with no
-    stage yet falls back to the word "grup" in the label.
+    stage yet is read by the phase parser.
     """
     source = str(_column(entry, "source_type") or "").lower()
     if source == "knockout":
@@ -259,12 +259,13 @@ def row_is_group_stage(entry: Any) -> bool:
     stage = _column(entry, "stage")
     if stage:
         return stage == "group"
-    return "grup" in str(_column(entry, "phase") or "").lower()
+    phase = _column(entry, "phase")
+    return is_group_play(None if phase is None else str(phase))
 
 
 def group_stage(cursor: sqlite3.Cursor, *tables: str) -> str:
     """The SQL condition for round-robin group play (with rematches, without the place groups),
-    after bringing the tables' codes up to date. It replaces phase IN ('Grupowa', 'Grupowa — Rewanż').
+    after bringing the tables' codes up to date.
 
     The refresh runs on the caller's cursor, inside its transaction: a second connection could
     wait for a lock the caller itself holds."""

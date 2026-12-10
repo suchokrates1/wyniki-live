@@ -6,6 +6,7 @@ from datetime import datetime, UTC
 from typing import Any
 
 from ..config import logger
+from .phase_codes import GROUP_PHASE
 
 
 def _score_arrays_from_sets_history(sets_history: list[dict[str, Any]] | None) -> tuple[list[int], list[int]]:
@@ -68,7 +69,7 @@ def _build_history_entry(kort_id: str, state: dict[str, Any]) -> dict[str, Any]:
     sets_history_data = None
     player_a = a_data.get("full_name") or a_data.get("surname") or "-"
     player_b = b_data.get("full_name") or b_data.get("surname") or "-"
-    phase = history_meta.get("phase", "Grupowa")
+    phase = history_meta.get("phase", GROUP_PHASE)
     winner_name = history_meta.get("winner_name")
     injured_player_name = history_meta.get("injured_player_name")
     result_note = history_meta.get("result_note")

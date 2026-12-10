@@ -177,6 +177,24 @@ def test_detect_bracket_context_matches_reversed_pair_labels(umpire_app_with_tem
     assert ctx["warning"] is None
 
 
+def test_an_unparsed_knockout_label_is_kept_when_they_share_a_group(umpire_app_with_temp_db):
+    from wyniki import database
+
+    app = umpire_app_with_temp_db
+    with app.app_context():
+        tournament_id, _group, _team_a, _team_b, entry = _seed_doubles_suggestion(database)
+        with database.db_conn() as conn:
+            conn.execute(
+                "UPDATE tournament_schedule SET phase = ?, phase_coded = NULL WHERE id = ?",
+                ("knockout", entry["id"]),
+            )
+            conn.commit()
+        ctx = database.detect_bracket_context(entry["player1_name"], entry["player2_name"], tournament_id)
+
+    assert ctx["phase"] == "knockout"
+    assert ctx["group_id"] is None
+
+
 def test_detect_knockout_result_matches_reversed_pair_labels(umpire_app_with_temp_db):
     from wyniki import database
 

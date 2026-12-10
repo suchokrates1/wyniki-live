@@ -11,6 +11,7 @@ from typing import Any
 from collections.abc import Iterable
 
 from ..config import settings, logger
+from .phase_codes import GROUP_PHASE
 from datetime import UTC
 
 
@@ -74,7 +75,7 @@ def _empty_court_state() -> dict[str, Any]:
             "last_completed": None,
         },
         "history_meta": {
-            "phase": "Grupowa",
+            "phase": GROUP_PHASE,
             "category": None,
         },
         "overlay_visible": None,
@@ -478,7 +479,7 @@ def seed_demo_data() -> tuple[bool, str, dict[str, dict[str, Any]]]:
     selected = db_players[:num_courts * 2]
 
     scenarios = ["set1_in_progress", "set2_in_progress", "set2_deuce", "set1_in_progress"]
-    phases = ["Grupowa", "Półfinał", "Ćwierćfinał", "Finał"]
+    phases = [GROUP_PHASE, "Półfinał", "Ćwierćfinał", "Finał"]
 
     court_ids = _sorted_court_ids(COURTS.keys()) if COURTS else ["1", "2", "3", "4"]
     if len(court_ids) < num_courts:

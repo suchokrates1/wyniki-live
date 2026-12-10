@@ -5,6 +5,7 @@ from typing import Any
 
 from ..config import logger
 from ..services.match_result import plausible_duration
+from ..services.phase_codes import GROUP_PHASE
 
 from .errors import StorageError
 from .connection import db_conn, website_visible_sql
@@ -65,7 +66,7 @@ def insert_match_history(entry: dict[str, Any]) -> None:
                 json.dumps(entry.get("score_a", [])),
                 json.dumps(entry.get("score_b", [])),
                 entry.get("category"),
-                entry.get("phase", "Grupowa"),
+                entry.get("phase", GROUP_PHASE),
                 entry.get("match_id"),
                 entry.get("stats_mode"),
                 json.dumps(entry.get("sets_history")) if entry.get("sets_history") else None,
@@ -229,7 +230,7 @@ def fetch_match_history(
                     "player_a": row["player_a"],
                     "player_b": row["player_b"],
                     "category": row["category"] if "category" in col_names else None,
-                    "phase": row["phase"] if "phase" in col_names else "Grupowa",
+                    "phase": row["phase"] if "phase" in col_names else GROUP_PHASE,
                     "finish_reason": row["finish_reason"] if "finish_reason" in col_names else "normal",
                     "winner_name": row["winner_name"] if "winner_name" in col_names else None,
                     "injured_player_name": row["injured_player_name"] if "injured_player_name" in col_names else None,

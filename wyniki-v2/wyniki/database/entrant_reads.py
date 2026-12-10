@@ -159,7 +159,7 @@ def group_members(cursor: sqlite3.Cursor, group_id: int) -> list[tuple[str, int 
 
 def group_matches(
     cursor: sqlite3.Cursor, tournament_id: int, group_id: int, members: list[tuple[str, int | None]],
-    phases: tuple[str, str], by_names: list[dict[str, Any]],
+    by_names: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     """The group's finished matches by its members' entrant ids, named as the group names them.
 
@@ -168,6 +168,8 @@ def group_matches(
     names = {entrant: name for name, entrant in members if entrant}
     if len(members) < 2 or len(names) != len(members):
         return by_names
+    from .phase_columns import group_stage
+
     marks = ",".join("?" * len(names))
     cursor.execute(
         f"""
@@ -175,11 +177,11 @@ def group_matches(
                winner_name, finish_reason, result_note, entrant1_id, entrant2_id, winner_entrant_id
         FROM matches
         WHERE status = 'finished' AND COALESCE(finish_reason, 'normal') != 'test'
-          AND tournament_id = ? AND phase IN (?, ?)
+          AND tournament_id = ? AND {group_stage(cursor, "matches")}
           AND entrant1_id IN ({marks}) AND entrant2_id IN ({marks}) AND entrant1_id <> entrant2_id
         ORDER BY created_at, id
         """,
-        (tournament_id, *phases, *names, *names),
+        (tournament_id, *names, *names),
     )
     found = []
     for row in cursor.fetchall():
