@@ -1,8 +1,8 @@
 """Public court history from finished matches.
 
 match_history is not a result. Rows there are merged in only when they have
-no match (see fetch_archive_match_history). Email reports and the tournament
-history page still use fetch_match_history; this module does not.
+no match (see fetch_archive_match_history). The court page, the tournament
+history page and the tournament email all read this list.
 """
 import json
 from typing import Any

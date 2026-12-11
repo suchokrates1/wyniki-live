@@ -14,7 +14,7 @@ from ..config import logger
 from .phase_codes import GROUP_PHASE
 from ..database import (
     fetch_app_settings,
-    fetch_match_history,
+    fetch_court_history,
     fetch_tournament,
     get_full_bracket,
     mark_tournament_summary_sent,
@@ -246,7 +246,7 @@ def maybe_send_tournament_summary(tournament_id: int) -> bool:
     if not winner:
         return False
 
-    history = fetch_match_history(limit=200, tournament_id=tournament_id)
+    history = fetch_court_history(limit=200, tournament_id=tournament_id)
     tournament_name = tournament.get("name") or "Tournament"
 
     group_sections = []
