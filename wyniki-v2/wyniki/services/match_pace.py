@@ -6,12 +6,12 @@ measured), but minutes per game is tight: median 3.78, quartiles 2.98 and 4.50.
 So the estimate is "games still to play x minutes per game", and the games are
 read off the live score and the match format rather than guessed.
 
-The pace is recalibrated from finished matches and falls back to the measured
-median when there are fewer than 30 sane samples. The duration is the umpire
-clock on the match, and otherwise the duration stored on the match, through the
-same helper as court history. `match_history` is not read: a row that points at
-a match can be left stale by a correction, and a row with no match belongs to
-an old tournament, not to this pace.
+The pace is recalibrated from real matches and falls back to the measured
+median when there is not enough history. Only `match_statistics.match_duration_ms`
+is used, because it is timed by the referee app; `match_history.duration_seconds`
+is polluted by timers left running (its median for one-set matches is 8.5 hours).
+`matches.duration_seconds` is a copy of that clock, so it is not used either.
+`match_history` is not read.
 """
 
 from __future__ import annotations
@@ -82,7 +82,8 @@ def measure_pace() -> float:
             continue
         minutes = duration_ms / 60000
         pace = minutes / games
-        # A timer left running turns a 40-minute match into an 8-hour one.
+        # Guard against the same contamination that ruins match_history: a timer
+        # left running turns a 40-minute match into an 8-hour one.
         if 0.5 <= pace <= 15:
             paces.append(pace)
 

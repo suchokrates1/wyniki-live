@@ -9,7 +9,6 @@ from __future__ import annotations
 from typing import Any
 
 from .connection import db_conn
-from .history_shape import _history_timing
 
 
 def published_fixtures_with_times() -> list[dict[str, Any]]:
@@ -57,41 +56,18 @@ def live_match_on_court(court_id: str) -> dict[str, Any] | None:
 
 
 def measured_match_durations() -> list[tuple[int, str]]:
-    """(duration in ms, sets history) for the pace of a match.
+    """(duration in ms, sets history) for matches the referee app timed.
 
-    The umpire clock wins, in whole milliseconds, as it did before. A finished
-    match with no clock uses `matches.duration_seconds` through `_history_timing`,
-    the same helper as court history. `match_history` is not read. A row there
-    whose match still exists can hold a duration a correction never copied back,
-    and a row with no match is an old tournament: this pace is for the one
-    being played.
+    Only `match_statistics` is read: `match_history.duration_seconds` is
+    polluted by timers left running, with a median of 8.5 hours for one-set
+    matches, so it would wreck any pace calculation. `matches.duration_seconds`
+    is a copy of that history clock and is not a sample either. `match_history`
+    is not read.
     """
     with db_conn() as conn:
         rows = conn.execute("""
-            SELECT s.match_duration_ms, m.duration_seconds, m.sets_history,
-                   m.started_at, m.created_at, m.finished_at, m.updated_at
-            FROM matches m
-            LEFT JOIN match_statistics s ON s.match_id = m.id
+            SELECT s.match_duration_ms, m.sets_history
+            FROM match_statistics s JOIN matches m ON m.id = s.match_id
             WHERE IFNULL(s.match_duration_ms, 0) > 0
-               OR (
-                    m.status = 'finished'
-                    AND LOWER(COALESCE(m.finish_reason, 'normal')) != 'test'
-                    AND IFNULL(m.duration_seconds, 0) > 0
-               )
         """).fetchall()
-    found: list[tuple[int, str]] = []
-    for row in rows:
-        clock_ms = int(row["match_duration_ms"] or 0)
-        if clock_ms > 0:
-            found.append((clock_ms, row["sets_history"]))
-            continue
-        seconds, _started = _history_timing(
-            row["duration_seconds"],
-            None,
-            row["started_at"],
-            row["created_at"],
-            row["finished_at"] or row["updated_at"],
-        )
-        if seconds:
-            found.append((int(seconds) * 1000, row["sets_history"]))
-    return found
+    return [(int(r[0] or 0), r[1]) for r in rows]
