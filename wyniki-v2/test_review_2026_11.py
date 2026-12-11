@@ -235,6 +235,13 @@ def test_a_doubles_final_advances_when_the_tablet_names_the_partners_the_other_w
     court_id, _pin = _court(app)
     with app.app_context():
         tournament_id = database.get_tournament_id_for_court(court_id)
+        left = database.insert_player(tournament_id, "Nowak Jan", "B1", "PL", first_name="Jan", last_name="Nowak")
+        right = database.insert_player(tournament_id, "Kowal Adam", "B1", "PL", first_name="Adam", last_name="Kowal")
+        other = database.insert_player(tournament_id, "Lis Ewa", "B1", "PL", first_name="Ewa", last_name="Lis")
+        fourth = database.insert_player(tournament_id, "Mak Ola", "B1", "PL", first_name="Ola", last_name="Mak")
+        category = database.confirm_tournament_categories(tournament_id, [{"label": "Debel", "is_doubles": True}])[0]
+        database.insert_tournament_team(tournament_id, category["id"], left, right)
+        database.insert_tournament_team(tournament_id, category["id"], other, fourth)
         with db_conn() as conn:
             conn.execute(
                 "INSERT INTO bracket_knockout (tournament_id, phase, position, player1_name, player2_name) VALUES (?,?,?,?,?)",

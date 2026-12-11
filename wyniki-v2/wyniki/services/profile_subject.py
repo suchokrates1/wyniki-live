@@ -1,14 +1,15 @@
 """Who a public profile is about, and which tournament entries are theirs.
 
 A profile opens from a tournament entry or from the global player. Either way the
-answer is one person with their names (results are matched by full name or surname),
-their details, and their entries in the tournaments the public may see.
+answer is one person with their names, their entrant ids (results are matched by
+those), their details, and their entries in the tournaments the public may see.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
 from ..database import counting_entries_named, counting_entries_of_global_player, get_row
+from ..database.entrant_profiles import entrant_ids_of
 from ..db_models import GlobalPlayer, Player
 from .categories import normalize_player_classification
 
@@ -26,19 +27,16 @@ class ProfileSubject:
     country: str
     global_id: int | None
     entries: list = field(default_factory=list)
+    entrant_ids: set[int] = field(default_factory=set)
     photo_url: str = ''
     birth_date: str = ''
     age: int | None = None
 
-    def is_named(self, name: str | None) -> bool:
-        return bool(name) and name in (self.full_name, self.last_name)
-
-    def named_in(self, label: str) -> bool:
-        """Whether a bracket label, which may hold a pair or a seed note, mentions them."""
-        return bool(
-            (self.last_name and self.last_name in label)
-            or (self.full_name and self.full_name in label)
-        )
+    def plays(self, entrant_id: int | None) -> bool:
+        """Whether this entrant is the person the profile is about."""
+        if entrant_id is None:
+            return False
+        return int(entrant_id) in self.entrant_ids
 
 
 def subject_from_global_player(global_id: int) -> ProfileSubject | None:
@@ -59,6 +57,7 @@ def subject_from_global_player(global_id: int) -> ProfileSubject | None:
         country=(gp.country or '').upper(),
         global_id=gp.id,
         entries=entries,
+        entrant_ids=entrant_ids_of([entry.id for entry in entries]),
         photo_url=gp.photo_url or '',
         birth_date=gp.birth_date or '',
         age=gp.age,
@@ -97,6 +96,7 @@ def subject_from_entry(player_id: int) -> ProfileSubject | None:
         country=(player.country or '').upper(),
         global_id=player.global_player_id or None,
         entries=entries,
+        entrant_ids=entrant_ids_of([entry.id for entry in entries]),
         photo_url=(gp.photo_url or '') if gp else '',
         birth_date=(gp.birth_date or '') if gp else '',
         age=gp.age if gp else None,

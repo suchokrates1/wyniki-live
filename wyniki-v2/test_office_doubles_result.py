@@ -94,11 +94,10 @@ def test_player_surname_does_not_use_second_partner(db):
     assert _player_surname("Anna Kowalska / Ewa Nowak") == ""
 
 
-def test_find_group_matches_does_not_use_surname_token_from_pair_label(db):
-    tournament_id, group, team_a, team_b = _seed_doubles_group(db)
+def test_a_singles_surname_inside_a_pair_label_is_not_the_pair(db):
+    tournament_id, group, _team_a, _team_b = _seed_doubles_group(db)
     with db.db_conn() as conn:
-        cursor = conn.cursor()
-        cursor.execute(
+        conn.execute(
             """
             INSERT INTO matches (
                 court_id, tournament_id, status, phase, player1_name, player2_name,
@@ -119,23 +118,16 @@ def test_find_group_matches_does_not_use_surname_token_from_pair_label(db):
             ),
         )
         conn.commit()
-        matches = db._find_group_matches(
-            cursor,
-            [team_a["display_name"], team_b["display_name"]],
-            "2026-08-13",
-            "2026-08-15",
-            tournament_id,
-        )
-    assert matches == []
+    shown = next(item for item in db.get_full_bracket(tournament_id)["groups"] if item["id"] == group["id"])
+    assert shown["matches"] == []
 
 
-def test_find_group_matches_accepts_reversed_partner_order(db):
+def test_a_reversed_pair_counts_for_the_group_by_its_entrants(db):
     tournament_id, group, team_a, team_b = _seed_doubles_group(db)
     reversed_a = " / ".join(reversed(team_a["display_name"].split(" / ", 1)))
     reversed_b = " / ".join(reversed(team_b["display_name"].split(" / ", 1)))
     with db.db_conn() as conn:
-        cursor = conn.cursor()
-        cursor.execute(
+        conn.execute(
             """
             INSERT INTO matches (
                 court_id, tournament_id, status, phase, player1_name, player2_name,
@@ -156,16 +148,11 @@ def test_find_group_matches_accepts_reversed_partner_order(db):
             ),
         )
         conn.commit()
-        matches = db._find_group_matches(
-            cursor,
-            [team_a["display_name"], team_b["display_name"]],
-            "2026-08-13",
-            "2026-08-15",
-            tournament_id,
-        )
-    assert len(matches) == 1
-    assert matches[0]["player1_name"] == reversed_a
-    assert matches[0]["player2_name"] == reversed_b
+    shown = next(item for item in db.get_full_bracket(tournament_id)["groups"] if item["id"] == group["id"])
+    assert len(shown["matches"]) == 1
+    assert {shown["matches"][0]["player_a"], shown["matches"][0]["player_b"]} == {
+        team_a["display_name"], team_b["display_name"],
+    }
 
 
 def test_normalize_office_sets_walkover_accepts_team_names():

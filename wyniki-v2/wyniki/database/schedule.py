@@ -9,13 +9,12 @@ from ..services.teams import (
     PLAY_FORMAT_KNOCKOUT,
     competitor_identity_key,
     normalize_play_format,
-    sql_two_sided_name_match,
 )
 from ..services.match_result import resolve_match_winner
 
 from .connection import _utc_now, db_conn, fetch_app_settings, upsert_app_settings
 from .write_conn import join_conn
-from .entrant_reads import IDS_FIRST, _as_id, compare_pick, mismatch, pair_clause_for, schedule_pair
+from .entrant_reads import _as_id, pair_clause_for, schedule_pair
 from .errors import StorageError
 from .courts import fetch_courts_for_tournament
 from .tournaments import fetch_tournament
@@ -144,10 +143,6 @@ def _autoschedule_phases_include_knockout(phases: list[str] | None) -> bool:
     wanted = {str(token).strip().lower() for token in phases}
     return bool({"knockout", "pucharowa", "knockouts", "all", "wszystko"} & wanted)
 
-def _schedule_pair_clause(player1_name: str, player2_name: str) -> tuple[str, tuple[str, ...]]:
-    """Match a schedule pair, ignoring side flip and partner order inside each team."""
-    return sql_two_sided_name_match(player1_name, player2_name)
-
 def _schedule_entry_is_assigned(court_id: Any, scheduled_time: Any) -> bool:
     return bool(str(court_id or "").strip() and str(scheduled_time or "").strip())
 
@@ -211,11 +206,15 @@ def _rows_are_one_fixture(left: dict[str, Any], right: dict[str, Any]) -> bool:
 
 
 def _one_fixture(left: dict[str, Any], right: dict[str, Any], by_label: bool) -> bool:
+    """The same fixture only when the entrant ids agree.
+
+    A row with no ids is not folded into a row that has them: the shared display
+    name is not enough. Two rows that both lack ids still share a label.
+    """
     left_ids, right_ids = _entrant_pair(left), _entrant_pair(right)
-    if left_ids and right_ids and left_ids != right_ids:
-        if by_label:
-            mismatch("schedule_duplicate", left_id=left.get("id"), right_id=right.get("id"),
-                     by_ids=sorted(left_ids), by_names=sorted(right_ids))
+    if left_ids and right_ids:
+        return left_ids == right_ids and by_label
+    if left_ids or right_ids:
         return False
     return by_label
 
@@ -586,31 +585,17 @@ def upsert_tournament_schedule_entries(tournament_id: int, entries: list[dict[st
                     (*values, schedule_id, tournament_id),
                 )
             else:
-                name_clause, name_params = _schedule_pair_clause(entry["player1_name"], entry["player2_name"])
-                pair_clause, pair_params = pair_clause_for(
-                    raw_entry.get("entrant1_id"), raw_entry.get("entrant2_id"), name_clause, name_params,
-                )
-                ranked = "ORDER BY id" if pair_clause == name_clause else f"ORDER BY {IDS_FIRST}, id"
+                pair_clause, pair_params = pair_clause_for(raw_entry.get("entrant1_id"), raw_entry.get("entrant2_id"))
                 cursor.execute(
                     f"""
                     SELECT id FROM tournament_schedule
                     WHERE tournament_id = ? AND phase = ? AND {pair_clause}
-                    {ranked}
+                    ORDER BY id
                     LIMIT 1
                     """,
                     (tournament_id, entry["phase"], *pair_params),
                 )
                 existing = cursor.fetchone()
-                if pair_clause != name_clause:
-                    cursor.execute(
-                        f"""
-                        SELECT id FROM tournament_schedule
-                        WHERE tournament_id = ? AND phase = ? AND {name_clause}
-                        ORDER BY id LIMIT 1
-                        """,
-                        (tournament_id, entry["phase"], *name_params),
-                    )
-                    compare_pick("schedule_upsert", int(entry.get("match_id") or 0), existing, cursor.fetchone())
                 if existing:
                     schedule_id = int(existing["id"])
                     side1, side2 = _as_id(raw_entry.get("entrant1_id")), _as_id(raw_entry.get("entrant2_id"))
@@ -804,10 +789,7 @@ def _insert_group_round_robin_schedule_entries(
                 continue
             if removed and _group_fixture_key(phase, player1_name, player2_name) in removed:
                 continue
-            name_clause, name_params = _schedule_pair_clause(player1_name, player2_name)
-            pair_clause, pair_params = pair_clause_for(
-                player1.get("entrant_id"), player2.get("entrant_id"), name_clause, name_params,
-            )
+            pair_clause, pair_params = pair_clause_for(player1.get("entrant_id"), player2.get("entrant_id"))
             cursor.execute(
                 f"""
                 SELECT id FROM tournament_schedule
@@ -1116,8 +1098,7 @@ def link_schedule_to_match(
                 conn.commit()
                 return next((entry for entry in fetch_tournament_schedule(tournament_id) if int(entry["id"]) == int(row["id"])), None)
 
-            name_clause, name_params = _schedule_pair_clause(player1_name, player2_name)
-            pair_clause, pair_params = schedule_pair(cursor, match_id, name_clause, name_params)
+            pair_clause, pair_params = schedule_pair(cursor, match_id)
             params: list[Any] = [tournament_id, *pair_params]
             filters = ["tournament_id = ?", pair_clause]
             if bracket_group_id:
@@ -1128,7 +1109,7 @@ def link_schedule_to_match(
                 params.append(phase)
             filters.append("(match_id IS NULL OR match_id = ?)")
             params.append(match_id)
-            order_by = """
+            ranked = """
                 ORDER BY
                     CASE
                         WHEN COALESCE(court_id, '') != '' AND COALESCE(scheduled_time, '') != '' THEN 0
@@ -1138,19 +1119,11 @@ def link_schedule_to_match(
                     id
                 LIMIT 1
             """
-            # a row both of whose ids match goes before a row matched only by its names
-            ranked = order_by if pair_clause == name_clause else order_by.replace("ORDER BY", f"ORDER BY {IDS_FIRST},", 1)
             cursor.execute(
                 f"SELECT id, match_id FROM tournament_schedule WHERE {' AND '.join(filters)} {ranked}",
                 params,
             )
             row = cursor.fetchone()
-            if pair_clause != name_clause:  # stage 3.1: the names alone, as a check
-                cursor.execute(
-                    f"SELECT id FROM tournament_schedule WHERE {' AND '.join([filters[0], name_clause, *filters[2:]])} {order_by}",
-                    [tournament_id, *name_params, *params[1 + len(pair_params):]],
-                )
-                compare_pick("schedule_link", match_id, row, cursor.fetchone())
             if not row:
                 occupied_filters = [item for item in filters if "match_id" not in item]
                 occupied_params = params[:-1]

@@ -95,24 +95,49 @@ def _is_pair(slot: dict) -> bool:
     return any("/" in str(slot.get(side) or "") for side in ("player1", "player2"))
 
 
+def _entrant_ids(subject) -> set[int]:
+    return {int(item) for item in (getattr(subject, "entrant_ids", None) or ()) if item}
+
+
+def _slot_entrant_ids(slot: dict) -> set[int]:
+    return {int(slot[key]) for key in ("entrant1_id", "entrant2_id") if slot.get(key)}
+
+
+def _subject_in_slot(subject, slot: dict) -> bool:
+    return bool(_entrant_ids(subject) & _slot_entrant_ids(slot))
+
+
+def _subject_won(subject, slot: dict) -> bool:
+    return bool(slot.get("winner")) and slot.get("winner_entrant_id") in _entrant_ids(subject)
+
+
+def _entrant_of_name(slots: list[dict]) -> dict[str, int]:
+    """Display name on these slots -> the entrant that name is, first one wins."""
+    found: dict[str, int] = {}
+    for slot in slots:
+        for side, key in (("player1", "entrant1_id"), ("player2", "entrant2_id")):
+            name, entrant = slot.get(side) or "", slot.get(key)
+            if name and entrant and name not in found:
+                found[name] = int(entrant)
+    return found
+
+
 def _from_place_groups(bracket: dict, subject) -> tuple[int, str] | None:
     """The place from a finished "Grupa N. miejsc". First of the first group is 1st."""
     for phase, slots in (bracket or {}).get("knockout", {}).items():
         rank = place_group_rank(phase)
         if not rank:
             continue
-        if not any(
-            not _is_pair(slot) and (subject.named_in(slot.get("player1") or "") or subject.named_in(slot.get("player2") or ""))
-            for slot in slots
-        ):
+        if not any(not _is_pair(slot) and _subject_in_slot(subject, slot) for slot in slots):
             continue
         ordered = ordered_place_group(slots, table_order((bracket.get("tournament") or {}).get("table_order")))
         if not ordered:
             continue
         earlier = earlier_place_count(bracket.get("knockout") or {}, phase)
         base = earlier if earlier is not None else (rank - 1) * len(ordered)
+        entrant_of = _entrant_of_name(slots)
         for index, name in enumerate(ordered):
-            if subject.named_in(name):
+            if entrant_of.get(name) in _entrant_ids(subject):
                 return base + index + 1, phase
     return None
 
@@ -127,10 +152,10 @@ def _from_knockout(bracket: dict, subject) -> tuple[str | None, str | None, int 
         for slot in slots:
             if _is_pair(slot):
                 continue
-            if not (subject.named_in(slot.get("player1") or "") or subject.named_in(slot.get("player2") or "")):
+            if not _subject_in_slot(subject, slot):
                 continue
             winner = slot.get("winner") or ""
-            won = bool(winner) and subject.named_in(winner)
+            won = _subject_won(subject, slot)
             slot_place = _place_of(phase, won) if winner else None
             if slot_place:
                 place = slot_place
@@ -168,7 +193,7 @@ def _category_has_final(bracket: dict, category: str) -> bool:
 def _player_group(bracket: dict, subject):
     for group in (bracket or {}).get("groups") or []:
         for index, row in enumerate(group.get("standings") or []):
-            if subject.is_named(row.get("name", "")):
+            if row.get("entrant_id") in _entrant_ids(subject):
                 return group, index
     return None
 

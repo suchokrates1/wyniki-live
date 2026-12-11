@@ -1,4 +1,4 @@
-"""The office reads groups and existing results by entrant id, names only where ids are missing."""
+"""The office reads groups and existing results by entrant id."""
 from __future__ import annotations
 
 import sqlite3
@@ -21,15 +21,6 @@ def conn(tmp_path, monkeypatch):
     connection.execute("INSERT INTO tournaments (id, name, start_date, end_date) VALUES (50, 'Cup', '2026-01-01', '2026-01-02')")
     yield connection
     connection.close()
-
-
-@pytest.fixture()
-def logged(monkeypatch):
-    from wyniki.database import entrant_office
-
-    seen: list[str] = []
-    monkeypatch.setattr(entrant_office, "mismatch", lambda area, **fields: seen.append(area))
-    return seen
 
 
 def _group(conn, name, *players):
@@ -55,45 +46,41 @@ def _index():
     return office_groups(50, fetch_bracket_groups(50))
 
 
-def test_a_match_spelt_otherwise_is_placed_in_its_group_by_id(conn, logged):
+def test_a_match_spelt_otherwise_is_placed_in_its_group_by_id(conn):
     group, (jan, adam) = _group(conn, "A", "Jan Nowak", "Adam Lis")
     _group(conn, "B", "Ola Mak", "Ewa Lis")
     mid = _match(conn, "J. Nowak", "A. Lis", entrant1_id=jan, entrant2_id=adam)
 
     assert _index().group_of("J. Nowak", "A. Lis", mid) == group
-    assert logged == ["office_group"]
 
 
-def test_the_same_group_either_way_logs_nothing(conn, logged):
+def test_the_same_group_either_way(conn):
     group, _ = _group(conn, "A", "Jan Nowak", "Adam Lis")
     mid = _match(conn, "Adam Lis", "Jan Nowak")
 
     assert _index().group_of("Adam Lis", "Jan Nowak", mid) == group
-    assert _index().group_of("Adam Lis", "Jan Nowak") == group, "without a match id: names, as before"
-    assert logged == []
+    assert _index().group_of("Adam Lis", "Jan Nowak") == group, "without a match id the typed names still resolve"
 
 
-def test_a_result_spelt_otherwise_still_blocks_a_second_entry(conn, logged):
+def test_a_result_spelt_otherwise_still_blocks_a_second_entry(conn):
     from wyniki.database.entrant_office import finished_group_pair
 
     group, (jan, adam) = _group(conn, "A", "Jan Nowak", "Adam Lis")
     mid = _match(conn, "J. Nowak", "A. Lis", group=group, entrant1_id=jan, entrant2_id=adam)
 
-    assert finished_group_pair(50, "Grupowa", group, "Jan Nowak", "Adam Lis", None) == mid
-    assert logged == ["office_duplicate"]
+    assert finished_group_pair(50, "Grupowa", group, "Jan Nowak", "Adam Lis") == mid
 
 
-def test_a_member_without_an_id_keeps_the_name_answer(conn, logged):
+def test_a_member_without_an_id_is_not_a_duplicate(conn):
     from wyniki.database.entrant_office import finished_group_pair
 
     group, _ = _group(conn, "A", "Jan Nowak", "Adam Lis")
     conn.execute("UPDATE bracket_group_players SET entrant_id = NULL WHERE player_name = 'Adam Lis'")
 
-    assert finished_group_pair(50, "Grupowa", group, "Jan Nowak", "Adam Lis", 77) == 77
-    assert logged == []
+    assert finished_group_pair(50, "Grupowa", group, "Jan Nowak", "Adam Lis") is None
 
 
-def test_an_unknown_member_elsewhere_does_not_pull_a_match_into_a_group(conn, logged):
+def test_an_unknown_member_elsewhere_does_not_pull_a_match_into_a_group(conn):
     # namesakes of both players share group B, which also has a member without an id
     group_b, _ = _group(conn, "B", "Jan Nowak", "Adam Lis", "Ola Mak")
     conn.execute("UPDATE bracket_group_players SET entrant_id = NULL WHERE group_id = ? AND player_name = 'Ola Mak'",
@@ -103,31 +90,30 @@ def test_an_unknown_member_elsewhere_does_not_pull_a_match_into_a_group(conn, lo
     mid = _match(conn, "Jan Nowak", "Adam Lis", entrant1_id=jan, entrant2_id=adam)
 
     assert _index().group_of("Jan Nowak", "Adam Lis", mid) is None, "the ids know both sides: no shared group"
-    assert logged == ["office_group"]
 
 
-def test_an_archive_row_linked_to_a_reused_match_keeps_its_names(conn, logged):
+def test_a_reused_match_is_the_group_of_its_entrants(conn):
     group_a, (jan, adam) = _group(conn, "A", "Jan Nowak", "Adam Lis")
     _, (ola, ewa) = _group(conn, "B", "Ola Mak", "Ewa Kot")
     # the court's match row now holds another pair; the archive row still names Jan and Adam
     reused = _match(conn, "Ola Mak", "Ewa Kot", entrant1_id=ola, entrant2_id=ewa)
 
-    assert _index().group_of("Jan Nowak", "Adam Lis", reused) == group_a
-    assert logged == []
+    assert _index().group_of("Jan Nowak", "Adam Lis", reused) == conn.execute(
+        "SELECT id FROM bracket_groups WHERE name = 'B'",
+    ).fetchone()[0]
 
 
-def test_a_named_result_without_ids_still_blocks_a_second_one(conn, logged):
+def test_a_named_result_without_ids_does_not_block_a_second_one(conn):
     from wyniki.database.entrant_office import finished_group_pair
 
     group, _ = _group(conn, "A", "Jan Nowak", "Adam Lis")
     earlier = _match(conn, "Jan Nowak", "Adam Lis", group=group)
     conn.execute("UPDATE matches SET entrant1_id = NULL, entrant2_id = NULL WHERE id = ?", (earlier,))
 
-    assert finished_group_pair(50, "Grupowa", group, "Jan Nowak", "Adam Lis", earlier) == earlier
-    assert logged == []
+    assert finished_group_pair(50, "Grupowa", group, "Jan Nowak", "Adam Lis") is None
 
 
-def test_a_pair_saved_with_its_partners_reversed_is_grouped_by_its_ids(conn, logged):
+def test_a_pair_saved_with_its_partners_reversed_is_grouped_by_its_ids():
     from wyniki.database.entrant_office import OfficeGroups
 
     index = OfficeGroups(by_entrant={1: {7}, 2: {7}}, sides={9: (1, 2, "Ada Nowak / Ola Kot", "Ewa Lis / Iza Bak")})

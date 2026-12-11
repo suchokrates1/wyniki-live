@@ -125,33 +125,24 @@ def finished_pair_match(
     entrant1_id: int | None = None,
     entrant2_id: int | None = None,
 ) -> Match | None:
-    """A finished match of this pair in this phase.
+    """A finished match of this pair in this phase, by its entrant ids.
 
-    The entrant ids decide when the caller has them. The name comparison stays for a match
-    that has none, and a difference is logged as ``office_pair``. Two entrants with one
-    display name are not the same match.
+    Two entrants with one display name are not the same match. A caller with no ids
+    has not named a pair the database can tell apart.
     """
-    from .entrant_reads import _as_id, choose_id_row
+    from .entrant_reads import _as_id, missing_ids
 
-    def _query():
-        query = db.session.query(Match).filter(
-            Match.tournament_id == tournament_id,
-            Match.phase == phase,
-            Match.status == "finished",
-        )
-        if bracket_group_id is not None:
-            query = query.filter(Match.bracket_group_id == bracket_group_id)
-        return query
-
-    by_names = _query().filter(
-        ((Match.player1_name == player1_name) & (Match.player2_name == player2_name))
-        | ((Match.player1_name == player2_name) & (Match.player2_name == player1_name))
-    ).order_by(Match.id).first()
     side1, side2 = _as_id(entrant1_id), _as_id(entrant2_id)
     if not side1 or not side2 or side1 == side2:
-        return by_names
-    by_ids = _query().filter(
+        missing_ids("office_pair", phase=phase, player1=player1_name, player2=player2_name)
+        return None
+    query = db.session.query(Match).filter(
+        Match.tournament_id == tournament_id,
+        Match.phase == phase,
+        Match.status == "finished",
         ((Match.entrant1_id == side1) & (Match.entrant2_id == side2))
-        | ((Match.entrant1_id == side2) & (Match.entrant2_id == side1))
-    ).order_by(Match.id).first()
-    return choose_id_row("office_pair", by_ids, by_names, known=True)
+        | ((Match.entrant1_id == side2) & (Match.entrant2_id == side1)),
+    )
+    if bracket_group_id is not None:
+        query = query.filter(Match.bracket_group_id == bracket_group_id)
+    return query.order_by(Match.id).first()

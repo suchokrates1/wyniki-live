@@ -112,7 +112,6 @@ from .brackets import (
     swap_knockout_players,
     save_bracket_groups,
     fetch_bracket_groups,
-    _find_group_matches,
     save_bracket_knockout,
     fetch_bracket_knockout,
     _detect_knockout_result,

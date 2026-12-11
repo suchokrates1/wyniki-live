@@ -517,6 +517,23 @@ def test_link_schedule_to_match_does_not_overwrite_different_match(umpire_app_wi
     database.save_bracket_groups(tournament_id, [{"name": "B1 — Grupa A", "players": [player1_id, player2_id]}])
     group_id = database.fetch_bracket_groups(tournament_id)[0]["id"]
     database.ensure_group_schedule_entries(tournament_id)
+    with database.db_conn() as conn:
+        entrants = [
+            conn.execute("SELECT id FROM entrants WHERE player_id = ?", (player_id,)).fetchone()[0]
+            for player_id in (player1_id, player2_id)
+        ]
+        conn.execute(
+            "INSERT INTO matches (id, court_id, tournament_id, status, phase, player1_name, player2_name, "
+            "player1_sets, entrant1_id, entrant2_id) "
+            "VALUES (101, 'c1', ?, 'in_progress', 'Grupowa', 'Guard Player One', 'Guard Player Two', 1, ?, ?)",
+            (tournament_id, *entrants),
+        )
+        conn.execute(
+            "INSERT INTO matches (id, court_id, tournament_id, status, phase, player1_name, player2_name, entrant1_id, entrant2_id) "
+            "VALUES (202, 'c1', ?, 'in_progress', 'Grupowa', 'Guard Player Two', 'Guard Player One', ?, ?)",
+            (tournament_id, entrants[1], entrants[0]),
+        )
+        conn.commit()
 
     first_link = database.link_schedule_to_match(
         tournament_id,
@@ -2361,6 +2378,8 @@ def test_office_dashboard_exposes_and_closes_generated_knockout_slot(full_app_wi
         office_password_hash=generate_password_hash("office"),
     )
     court_id = database.create_tournament_courts(tournament_id, 1)[0]
+    database.insert_player(tournament_id, "Alpha One", "B1", "PL", first_name="Alpha", last_name="One")
+    database.insert_player(tournament_id, "Beta Two", "B1", "PL", first_name="Beta", last_name="Two")
     assert database.save_bracket_knockout(
         tournament_id,
         [

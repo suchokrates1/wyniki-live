@@ -368,9 +368,18 @@ def get_all_players():
         sides = own_match_sides([player.id for player in group])
         counting_matches = counting_matches_of(sides)
         match_count = len(counting_matches)
-        wins = sum(
-            1 for match in counting_matches if result_winner(match) == sides.get(match.match_id)
-        )
+
+        def _winner_entrant(match) -> int | None:
+            if match.winner_entrant:
+                return int(match.winner_entrant)
+            winner = result_winner(match)
+            if winner == match.player_a:
+                return match.entrant_a
+            if winner == match.player_b:
+                return match.entrant_b
+            return None
+
+        wins = sum(1 for match in counting_matches if _winner_entrant(match) == sides.get(match.match_id))
 
         result.append({
             'id': canonical.id,

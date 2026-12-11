@@ -19,14 +19,13 @@ from .knockout_slot_lookup import (
 
 from .bracket_players import bracket_player_directory
 from .entrant_reads import (
-    _as_id, choose_id_row, decided_knockout_slot, group_matches, group_members, knockout_slot_for,
-    match_sides, mismatch, slot_side, winning_side,
+    _as_id, decided_knockout_slot, group_matches, group_members, knockout_slot_for,
+    match_sides, missing_ids, slot_side, winning_side,
 )
 from .entry_lists import categories_awaiting_draw
 from .tournament_titles import title_fields_with
 from .connection import db_conn, fetch_app_settings
 from .write_conn import join_conn
-from .players import _normalize_player_name, _player_surname
 from ..services.draw_builder import (
     build_cross_draw,
     build_direct_draw,
@@ -39,12 +38,7 @@ from ..services.teams import (
     DEFAULT_PLAY_FORMAT,
     PLAY_FORMAT_GROUPS_KNOCKOUT,
     PLAY_FORMAT_KNOCKOUT,
-    competitor_identity_key,
-    competitor_label_variants,
-    is_team_display_name,
     normalize_play_format,
-    same_competitor_label,
-    sql_two_sided_name_match,
 )
 from .bracket_standings import (
     _build_set_detail,
@@ -55,142 +49,43 @@ from .bracket_standings import (
     _winner_from_set_details,
 )
 
-def _surname_match_token(name: str | None) -> str:
-    """Last-name token for legacy singles matching; empty for doubles pair labels."""
-    value = (name or "").strip()
-    if not value or is_team_display_name(value):
-        return ""
-    return value.split()[-1]
-
-
-def _bracket_row_match_priority(row: sqlite3.Row, player_name: str) -> int:
-    """Rank player matches: full-name exact wins over surname-only fallback."""
-    if is_team_display_name(player_name):
-        if same_competitor_label(player_name, row["bracket_player_name"]):
-            return 2
-        return 0
-
-    normalized = _normalize_player_name(player_name)
-    if not normalized:
-        return 0
-
-    first_name = (row["player_first_name"] or "").strip()
-    last_name = (row["player_last_name"] or "").strip()
-    exact_candidates = {
-        _normalize_player_name(row["bracket_player_name"]),
-        _normalize_player_name(row["player_full_name"]),
-        _normalize_player_name(f"{first_name} {last_name}"),
-        _normalize_player_name(last_name),
-    }
-    exact_candidates.discard("")
-    if normalized in exact_candidates:
-        return 2
-
-    surname = _player_surname(player_name)
-    surname_candidates = {
-        _player_surname(row["bracket_player_name"]),
-        _player_surname(row["player_full_name"]),
-        _player_surname(last_name),
-    }
-    surname_candidates.discard("")
-    if surname and surname in surname_candidates:
-        return 1
-    return 0
-
-def _find_bracket_groups_for_player(cursor: sqlite3.Cursor, tournament_id: int, player_name: str) -> tuple[set[int], int]:
-    """Find candidate bracket groups for a player using exact names first, surname fallback second."""
-    cursor.execute(
-        """
-        SELECT DISTINCT bgp.group_id, bg.name,
-               bgp.player_name AS bracket_player_name,
-               p.name AS player_full_name,
-               p.first_name AS player_first_name,
-               p.last_name AS player_last_name
-        FROM bracket_group_players bgp
-        JOIN bracket_groups bg ON bg.id = bgp.group_id
-        LEFT JOIN players p ON p.id = bgp.player_id
-        WHERE bg.tournament_id = ?
-        """,
-        (tournament_id,),
-    )
-
-    best_priority = 0
-    matched_group_ids: set[int] = set()
-    for row in cursor.fetchall():
-        priority = _bracket_row_match_priority(row, player_name)
-        if priority <= 0:
-            continue
-        if priority > best_priority:
-            best_priority = priority
-            matched_group_ids = {int(row["group_id"])}
-        elif priority == best_priority:
-            matched_group_ids.add(int(row["group_id"]))
-
-    return matched_group_ids, best_priority
-
 def detect_bracket_context(
     player1_name: str, player2_name: str, tournament_id: int,
     entrant1_id: int | None = None, entrant2_id: int | None = None,
 ) -> dict[str, Any]:
     """Which group or phase a match belongs to.
 
-    The two entrant ids decide when the caller has them (the match row, after the trigger).
-    Names are the fallback for a row that has none, and the check logged as ``bracket_phase``
-    or ``bracket_group`` when the two answers differ. Two entrants can share a display name;
-    the later namesake's phase is not this match's.
+    The two entrant ids decide. A match with none is not placed: the names are only
+    what was typed, and two people in one category can share a surname.
     """
     try:
         with db_conn() as conn:
             cursor = conn.cursor()
-            p1 = (player1_name or "").strip()
-            p2 = (player2_name or "").strip()
-            p1_surname = _surname_match_token(p1)
-            p2_surname = _surname_match_token(p2)
             side1, side2 = _as_id(entrant1_id), _as_id(entrant2_id)
-            known = bool(side1 and side2 and side1 != side2)
+            if not side1 or not side2 or side1 == side2:
+                missing_ids("bracket_phase", tournament_id=tournament_id, player1=player1_name, player2=player2_name)
+                return {"group_id": None, "phase": None, "warning": "no_bracket"}
 
             refresh_phase_codes(cursor, ("tournament_schedule", "bracket_knockout"))
             # Plain group is the default. A label the parser cannot read has no stage and still counts.
             not_plain_group = "(stage IS NULL OR NOT (stage = 'group' AND draw = 'main' AND round IS NULL))"
 
             def _find_explicit_phase(table_name: str) -> str | None:
-                columns = "id, phase, entrant1_id, entrant2_id"
-                where = f"""
+                cursor.execute(
+                    f"""
+                    SELECT phase
                     FROM {table_name}
                     WHERE tournament_id = ?
                       AND phase IS NOT NULL
                       AND TRIM(phase) != ''
                       AND {not_plain_group}
-                """
-                pair_clause, pair_params = sql_two_sided_name_match(p1, p2)
-                cursor.execute(
-                    f"SELECT {columns} {where} AND {pair_clause} ORDER BY id DESC LIMIT 1",
-                    (tournament_id, *pair_params),
-                )
-                by_names = cursor.fetchone()
-                if not by_names and p1_surname and p2_surname:
-                    cursor.execute(
-                        f"""
-                        SELECT {columns} {where}
-                          AND ((player1_name LIKE ? AND player2_name LIKE ?)
-                            OR (player1_name LIKE ? AND player2_name LIKE ?))
-                        ORDER BY id DESC LIMIT 1
-                        """,
-                        (tournament_id, f"%{p1_surname}", f"%{p2_surname}", f"%{p2_surname}", f"%{p1_surname}"),
-                    )
-                    by_names = cursor.fetchone()
-                if not known:
-                    return by_names["phase"] if by_names else None
-                cursor.execute(
-                    f"""
-                    SELECT {columns} {where}
                       AND ((entrant1_id = ? AND entrant2_id = ?) OR (entrant1_id = ? AND entrant2_id = ?))
                     ORDER BY id DESC LIMIT 1
                     """,
-                    (tournament_id, int(side1 or 0), int(side2 or 0), int(side2 or 0), int(side1 or 0)),
+                    (tournament_id, side1, side2, side2, side1),
                 )
-                chosen = choose_id_row("bracket_phase", cursor.fetchone(), by_names, known=True, table=table_name)
-                return chosen["phase"] if chosen else None
+                row = cursor.fetchone()
+                return row["phase"] if row else None
 
             scheduled_phase = _find_explicit_phase("tournament_schedule")
             if scheduled_phase:
@@ -213,33 +108,13 @@ def detect_bracket_context(
                 )
                 return {int(row[0]) for row in cursor.fetchall()}
 
-            p1_gids, p1_priority = _find_bracket_groups_for_player(cursor, tournament_id, player1_name)
-            p2_gids, p2_priority = _find_bracket_groups_for_player(cursor, tournament_id, player2_name)
-            common = p1_gids & p2_gids
-            if known and side1 and side2:
-                groups1, groups2 = _groups_of(side1), _groups_of(side2)
-                if groups1 and groups2:
-                    shared = groups1 & groups2
-                    gid = min(shared) if shared else None
-                    name_gid = min(common) if common else None
-                    if gid != name_gid:
-                        mismatch("bracket_group", by_ids=gid, by_names=name_gid)
-                    if gid is not None:
-                        return {"group_id": gid, "phase": GROUP_PHASE, "warning": None}
-                    return {"group_id": None, "phase": "Pucharowa", "warning": "different_groups"}
-
-            if not p1_gids or not p2_gids:
-                return {"group_id": None, "phase": None, "warning": "no_bracket"}
-
-            if common:
-                gid = min(common)
-                return {"group_id": gid, "phase": GROUP_PHASE, "warning": None}
-
-            surname_only_ambiguous = (p1_priority == 1 and len(p1_gids) > 1) or (p2_priority == 1 and len(p2_gids) > 1)
-            if surname_only_ambiguous:
-                return {"group_id": None, "phase": None, "warning": "no_bracket"}
-
-            return {"group_id": None, "phase": "Pucharowa", "warning": "different_groups"}
+            groups1, groups2 = _groups_of(side1), _groups_of(side2)
+            if groups1 and groups2:
+                shared = groups1 & groups2
+                if shared:
+                    return {"group_id": min(shared), "phase": GROUP_PHASE, "warning": None}
+                return {"group_id": None, "phase": "Pucharowa", "warning": "different_groups"}
+            return {"group_id": None, "phase": None, "warning": "no_bracket"}
 
     except Exception as e:
         logger.error("detect_bracket_context_error", error=str(e))
@@ -355,18 +230,17 @@ def compute_groups_progress(tournament_id: int, groups: list[dict[str, Any]]) ->
         group_ids = [int(g["id"]) for g in groups]
         placeholders = ",".join("?" for _ in group_ids)
         cursor.execute(
-            f"SELECT group_id, player_name FROM bracket_group_players WHERE group_id IN ({placeholders})",
+            f"SELECT group_id, entrant_id FROM bracket_group_players WHERE group_id IN ({placeholders})",
             group_ids,
         )
-        keys_by_group: dict[int, set[str]] = {gid: set() for gid in group_ids}
+        members_by_group: dict[int, set[int]] = {gid: set() for gid in group_ids}
         for row in cursor.fetchall():
-            key = competitor_identity_key(row["player_name"])
-            if key:
-                keys_by_group[int(row["group_id"])].add(key)
+            if row["entrant_id"]:
+                members_by_group[int(row["group_id"])].add(int(row["entrant_id"]))
 
         cursor.execute(
             f"""
-            SELECT id, player1_name, player2_name, bracket_group_id
+            SELECT id, entrant1_id, entrant2_id, bracket_group_id
             FROM matches
             WHERE tournament_id = ?
               AND status = 'finished'
@@ -410,14 +284,12 @@ def compute_groups_progress(tournament_id: int, groups: list[dict[str, Any]]) ->
             else:
                 expected = expected_rr
 
-        gkeys = keys_by_group.get(gid, set())
+        members = members_by_group.get(gid, set())
         counted_ids: set[int] = set()
         for row in finished_matches:
             bgid = row["bracket_group_id"]
             linked = bgid not in (None, "", 0) and int(bgid) == gid
-            inferred = bgid in (None, "", 0) and _both_competitors_in_group(
-                row["player1_name"], row["player2_name"], gkeys
-            )
+            inferred = _match_entrants_in_group(row["entrant1_id"], row["entrant2_id"], members) if bgid in (None, "", 0) else False
             if linked or inferred:
                 counted_ids.add(int(row["id"]))
         out[gid] = (expected, len(counted_ids))
@@ -787,23 +659,10 @@ def _expected_group_matches_count(
     first = min(scheduled.get("", 0), expected_rr) or expected_rr
     return first + min(scheduled.get("RM", 0), expected_rr)
 
-def _group_competitor_keys(cursor: sqlite3.Cursor, group_id: int) -> set[str]:
-    cursor.execute(
-        "SELECT player_name FROM bracket_group_players WHERE group_id = ?",
-        (group_id,),
-    )
-    keys: set[str] = set()
-    for row in cursor.fetchall():
-        key = competitor_identity_key(row["player_name"])
-        if key:
-            keys.add(key)
-    return keys
-
-
-def _both_competitors_in_group(player1_name: Any, player2_name: Any, group_keys: set[str]) -> bool:
-    left = competitor_identity_key(player1_name)
-    right = competitor_identity_key(player2_name)
-    return bool(left and right and left in group_keys and right in group_keys)
+def _match_entrants_in_group(first: Any, second: Any, members: set[int]) -> bool:
+    """Both sides of a match are members of the group. Names are not consulted."""
+    left, right = _as_id(first), _as_id(second)
+    return bool(left and right and left != right and left in members and right in members)
 
 
 def _count_finished_group_matches(
@@ -813,14 +672,18 @@ def _count_finished_group_matches(
 ) -> int:
     """Count finished group-stage matches for a group.
 
-    A match with no group id still counts when both players are in the group.
+    A match with no group id still counts when both entrants are in the group.
     A test match does not. The match row is the result.
     """
-    group_keys = _group_competitor_keys(cursor, group_id)
+    cursor.execute(
+        "SELECT entrant_id FROM bracket_group_players WHERE group_id = ? AND entrant_id IS NOT NULL",
+        (group_id,),
+    )
+    members = {int(row[0]) for row in cursor.fetchall()}
     counted_match_ids: set[int] = set()
     cursor.execute(
         f"""
-        SELECT id, player1_name, player2_name, bracket_group_id
+        SELECT id, entrant1_id, entrant2_id, bracket_group_id
         FROM matches
         WHERE tournament_id = ?
           AND status = 'finished'
@@ -832,8 +695,8 @@ def _count_finished_group_matches(
     for row in cursor.fetchall():
         bracket_group_id = row["bracket_group_id"]
         linked = bracket_group_id not in (None, "", 0) and int(bracket_group_id) == int(group_id)
-        inferred = bracket_group_id in (None, "", 0) and _both_competitors_in_group(
-            row["player1_name"], row["player2_name"], group_keys
+        inferred = bracket_group_id in (None, "", 0) and _match_entrants_in_group(
+            row["entrant1_id"], row["entrant2_id"], members,
         )
         if linked or inferred:
             counted_match_ids.add(int(row["id"]))
@@ -1492,7 +1355,7 @@ def advance_knockout(
                     continue
                 score_parts.append(f"{g1}:{g2}")
             score_summary = " ".join(score_parts)
-            slot = knockout_slot_for(cursor, tournament_id, match, same_competitor_label)
+            slot = knockout_slot_for(cursor, tournament_id, match)
             if not slot:
                 if is_knockout_stage_phase(match["phase"]):
                     # a knockout result with no slot to carry it: the bracket will not move
@@ -1505,7 +1368,7 @@ def advance_knockout(
             # From here on the bracket's own spelling of each side is used, so the next
             # round shows the pair exactly as the draw has it ("Nowak / Kowal", whichever
             # order the tablet sent).
-            side = winning_side(slot, match, winner, same_competitor_label)
+            side = winning_side(slot, match, winner)
             if not side:
                 logger.warning("knockout_winner_not_in_slot", match_id=match_id, slot_id=slot["id"])
                 return False
@@ -1666,11 +1529,11 @@ def knockout_correction_blocker(
     with db_conn() as conn:
         cursor = conn.cursor()
         match = match_sides(cursor, match_id, player1, player2)
-        slot = decided_knockout_slot(cursor, tournament_id, match, phase, same_competitor_label)
+        slot = decided_knockout_slot(cursor, tournament_id, match, phase)
         if not slot or not slot["winner_name"]:
             return None
-        old_side = slot_side(slot, slot["winner_name"], same_competitor_label)
-        new_side = slot_side(slot, new_winner, same_competitor_label, match)
+        old_side = slot_side(slot, slot["winner_name"])
+        new_side = slot_side(slot, new_winner, match)
         if slot["winner_name"] == new_winner or (new_side is not None and new_side == old_side):
             return None
         # in the bracket's own spelling: that is what the later slots hold
@@ -1711,10 +1574,10 @@ def correct_knockout_result(
                 for s in sets_history
                 if s.get("player1_games", 0) or s.get("player2_games", 0) or s.get("tiebreak_loser_points") is not None
             )
-            slot = decided_knockout_slot(cursor, tournament_id, match, match["phase"], same_competitor_label)
+            slot = decided_knockout_slot(cursor, tournament_id, match, match["phase"])
             if not slot:
                 return False
-            won = winning_side(slot, match, winner, same_competitor_label)
+            won = winning_side(slot, match, winner)
             if not won:
                 logger.warning("knockout_winner_not_in_slot", match_id=match_id, slot_id=slot["id"])
                 return False
@@ -1722,7 +1585,7 @@ def correct_knockout_result(
             p1, p2 = slot["player1_name"], slot["player2_name"]
             winner, loser = (p1, p2) if won == 1 else (p2, p1)
             old_winner = slot["winner_name"] or previous_winner
-            old_side = slot_side(slot, old_winner, same_competitor_label, match)
+            old_side = slot_side(slot, old_winner, match)
             if old_side:
                 old_winner = p1 if old_side == 1 else p2
             cursor.execute(
@@ -1799,47 +1662,25 @@ def swap_knockout_players(
             return "player_not_known"
         if row_a["winner_name"] or row_b["winner_name"]:
             return "already_played"
-        # A namesake who already played is not these two entrants. winner_name only says the slot
-        # was decided. Every decided slot with these names counts, unless both of its entrant ids
-        # are present and they are a different pair.
-        cursor.execute(
-            """
-            SELECT id, entrant1_id, entrant2_id FROM bracket_knockout
-            WHERE tournament_id = ? AND winner_name IS NOT NULL
-              AND (player1_name IN (?, ?) OR player2_name IN (?, ?))
-            """,
-            (tournament_id, name_a, name_b, name_a, name_b),
-        )
-        by_names = cursor.fetchall()
-        known = bool(id_a and id_b and id_a != id_b)
-        wanted = {int(id_a), int(id_b)} if known else set()
-
-        def _other_pair(row: sqlite3.Row) -> bool:
-            left, right = row["entrant1_id"], row["entrant2_id"]
-            if not known or not left or not right or int(left) == int(right):
-                return False
-            return {int(left), int(right)} != wanted
-
-        by_ids = None
-        if known:
+        # A namesake who already played is not these entrants. Only a decided slot that
+        # holds one of these ids blocks the swap. A slot with no ids is not a guess.
+        moving = [value for value in (id_a, id_b) if value]
+        if not moving:
+            missing_ids("knockout_played", tournament_id=tournament_id)
+        else:
+            marks = ",".join("?" * len(moving))
             cursor.execute(
-                """
-                SELECT id, entrant1_id, entrant2_id FROM bracket_knockout
+                f"""
+                SELECT id FROM bracket_knockout
                 WHERE tournament_id = ? AND winner_name IS NOT NULL
-                  AND (entrant1_id IN (?, ?) OR entrant2_id IN (?, ?))
+                  AND id NOT IN (?, ?)
+                  AND (entrant1_id IN ({marks}) OR entrant2_id IN ({marks}))
                 LIMIT 1
                 """,
-                (tournament_id, id_a, id_b, id_a, id_b),
+                (tournament_id, row_a["id"], row_b["id"], *moving, *moving),
             )
-            by_ids = cursor.fetchone()
-        blocking = [row for row in by_names if not _other_pair(row)]
-        if by_ids is not None or blocking:
-            if known:
-                named = blocking[0] if blocking else (by_names[0] if by_names else None)
-                choose_id_row("knockout_played", by_ids, named, known=True, tournament_id=tournament_id)
-            return "already_played"
-        if known and by_names:
-            choose_id_row("knockout_played", None, by_names[0], known=True, tournament_id=tournament_id)
+            if cursor.fetchone():
+                return "already_played"
         cursor.execute(
             """
             SELECT COUNT(*) AS started FROM tournament_schedule
@@ -2070,137 +1911,6 @@ def fetch_bracket_groups(tournament_id: int) -> list[dict]:
         logger.error("fetch_bracket_groups_error", error=str(e))
         return []
 
-def _find_group_matches(cursor, player_names: list[str], start_date: str, end_date: str, tournament_id: int | None = None) -> list[dict]:
-    """Find finished matches between a set of players within a date range.
-    
-    Uses exact name matching plus surname-based fallback to handle mixed storage,
-    where some rows use full names and others only surnames. Doubles labels also
-    match when partner order inside a pair is reversed.
-    """
-    if len(player_names) < 2:
-        return []
-    lookup_names: list[str] = []
-    seen_lookup: set[str] = set()
-    for name in player_names:
-        for variant in competitor_label_variants(name) or [str(name or "").strip()]:
-            if not variant or variant in seen_lookup:
-                continue
-            seen_lookup.add(variant)
-            lookup_names.append(variant)
-    if len(lookup_names) < 2:
-        return []
-    placeholders = ",".join("?" for _ in lookup_names)
-    end_ts = end_date + "T23:59:59"
-    tournament_clause = "AND tournament_id = ?" if tournament_id is not None else ""
-    tournament_params = [tournament_id] if tournament_id is not None else []
-    phase_clause = f"AND {group_stage(cursor, 'matches')}"
-    phase_params: tuple[str, ...] = ()
-    # When a tournament_id is known, date filtering is wrong for late office corrections:
-    # results entered after end_date would vanish from standings. Keep the date window
-    # only for legacy rows without a tournament link.
-    date_clause = "" if tournament_id is not None else "AND created_at >= ? AND created_at <= ?"
-    date_params: list[Any] = [] if tournament_id is not None else [start_date, end_ts]
-    # Try exact match first
-    cursor.execute(f"""
-         SELECT id, player1_name, player2_name, player1_sets, player2_sets,
-             sets_history, created_at, winner_name, finish_reason, result_note
-        FROM matches
-        WHERE status = 'finished'
-           AND COALESCE(finish_reason, 'normal') != 'test'
-          {tournament_clause}
-          {phase_clause}
-          AND player1_name IN ({placeholders})
-          AND player2_name IN ({placeholders})
-          {date_clause}
-        ORDER BY created_at
-    """, (*tournament_params, *phase_params, *lookup_names, *lookup_names, *date_params))
-    exact_results = [dict(row) for row in cursor.fetchall()]
-    if any(is_team_display_name(name) for name in player_names):
-        exact_results.sort(key=lambda row: row.get("created_at") or "")
-        return exact_results
-
-    # Fallback: surname-based matching (bracket stores "Kowalski" but match has "Jan Kowalski")
-    # Build a map of surname -> bracket_name for renaming results
-    surnames = []
-    for name in player_names:
-        parts = name.strip().split()
-        surname = parts[-1] if parts else name
-        surnames.append(surname)
-
-    like_conditions = []
-    like_params = []
-    for surname in surnames:
-        like_conditions.append("player1_name LIKE ?")
-        like_params.append(f"%{surname}")
-    p1_cond = " OR ".join(like_conditions)
-
-    like_conditions2 = []
-    like_params2 = []
-    for surname in surnames:
-        like_conditions2.append("player2_name LIKE ?")
-        like_params2.append(f"%{surname}")
-    p2_cond = " OR ".join(like_conditions2)
-
-    cursor.execute(f"""
-         SELECT id, player1_name, player2_name, player1_sets, player2_sets,
-             sets_history, created_at, winner_name, finish_reason, result_note
-        FROM matches
-        WHERE status = 'finished'
-                  AND COALESCE(finish_reason, 'normal') != 'test'
-                    {tournament_clause}
-                    {phase_clause}
-          AND ({p1_cond})
-          AND ({p2_cond})
-          {date_clause}
-        ORDER BY created_at
-        """, (*tournament_params, *phase_params, *like_params, *like_params2, *date_params))
-    raw_results = cursor.fetchall()
-    if not exact_results and not raw_results:
-        return []
-
-    # Build surname -> bracket_name lookup
-    surname_to_bracket = {}
-    for name in player_names:
-        parts = name.strip().split()
-        surname = parts[-1].lower() if parts else name.lower()
-        surname_to_bracket[surname] = name
-
-    # Remap match player names to bracket names
-    seen_pairs = {
-        tuple(sorted((row["player1_name"], row["player2_name"])))
-        for row in exact_results
-        if row.get("player1_name") and row.get("player2_name")
-    }
-    remapped = []
-    for row in raw_results:
-        r = dict(row)
-        p1_surname = r["player1_name"].strip().split()[-1].lower() if r["player1_name"] else ""
-        p2_surname = r["player2_name"].strip().split()[-1].lower() if r["player2_name"] else ""
-        bracket_p1 = surname_to_bracket.get(p1_surname)
-        bracket_p2 = surname_to_bracket.get(p2_surname)
-        if bracket_p1 and bracket_p2 and bracket_p1 != bracket_p2:
-            pair_key = tuple(sorted((bracket_p1, bracket_p2)))
-            if pair_key in seen_pairs:
-                continue
-            r["player1_name"] = bracket_p1
-            r["player2_name"] = bracket_p2
-            remapped.append(r)
-            seen_pairs.add(pair_key)
-
-    merged = list(exact_results)
-    seen_ids = {int(row["id"]) for row in exact_results if row.get("id") is not None}
-    for row in remapped:
-        row_id = row.get("id")
-        if row_id is not None and int(row_id) in seen_ids:
-            continue
-        merged.append(row)
-        if row_id is not None:
-            seen_ids.add(int(row_id))
-
-    merged.sort(key=lambda row: row.get("created_at") or "")
-    return merged
-
-
 def save_bracket_knockout(tournament_id: int, slots: list[dict]) -> bool:
     """Save knockout bracket slots."""
     try:
@@ -2253,116 +1963,78 @@ def _detect_knockout_result(
     entrant1_id: int | None = None,
     entrant2_id: int | None = None,
 ) -> dict | None:
-    """The finished match of this knockout slot: by its entrant ids, else by the names.
+    """The finished match of this knockout slot, by its entrant ids.
 
-    A later match of two namesakes is not this slot. The name row is kept when the slot
-    or that match has no entrant ids, and a difference is logged as ``knockout_result``.
+    A slot with no ids has no result. A later match of two namesakes is not this slot.
     """
     if not p1 or not p2:
+        return None
+    side1, side2 = _as_id(entrant1_id), _as_id(entrant2_id)
+    if not side1 or not side2 or side1 == side2:
+        missing_ids("knockout_result", phase=phase or "")
         return None
 
     end_ts = end_date + "T23:59:59"
     tournament_clause = "AND tournament_id = ?" if tournament_id is not None else ""
     tournament_params = [tournament_id] if tournament_id is not None else []
-    allow_surname_fallback = bool(_surname_match_token(p1) and _surname_match_token(p2))
-    surname1 = _surname_match_token(p1) or p1
-    surname2 = _surname_match_token(p2) or p2
-    side1, side2 = _as_id(entrant1_id), _as_id(entrant2_id)
-    known = bool(side1 and side2 and side1 != side2)
     picked = (
-        "id, entrant1_id, entrant2_id, player1_name, player2_name, player1_sets, player2_sets, "
-        "sets_history, winner_name, finish_reason, result_note"
+        "id, entrant1_id, entrant2_id, winner_entrant_id, player1_name, player2_name, "
+        "player1_sets, player2_sets, sets_history, winner_name, finish_reason, result_note"
     )
 
     def _fetch_finished_match(match_phase: str | None) -> sqlite3.Row | None:
         phase_clause = "AND phase = ?" if match_phase else ""
         phase_params = [match_phase] if match_phase else []
-        shared = f"""
+        cursor.execute(
+            f"""
+            SELECT {picked}
             FROM matches
             WHERE status = 'finished'
               AND COALESCE(finish_reason, 'normal') != 'test'
               {tournament_clause}
               {phase_clause}
-        """
-        pair_clause, pair_params = sql_two_sided_name_match(p1, p2)
-        cursor.execute(
-            f"SELECT {picked} {shared} AND {pair_clause} AND created_at >= ? AND created_at <= ? ORDER BY created_at DESC LIMIT 1",
-            (*tournament_params, *phase_params, *pair_params, start_date, end_ts),
-        )
-        by_names = cursor.fetchone()
-        if not by_names and allow_surname_fallback:
-            cursor.execute(
-                f"""
-                SELECT {picked} {shared}
-                  AND ((player1_name LIKE ? AND player2_name LIKE ?)
-                    OR (player1_name LIKE ? AND player2_name LIKE ?))
-                  AND created_at >= ? AND created_at <= ?
-                ORDER BY created_at DESC LIMIT 1
-                """,
-                (*tournament_params, *phase_params, f"%{surname1}", f"%{surname2}", f"%{surname2}", f"%{surname1}", start_date, end_ts),
-            )
-            by_names = cursor.fetchone()
-        if not known:
-            return by_names
-        cursor.execute(
-            f"""
-            SELECT {picked} {shared}
               AND ((entrant1_id = ? AND entrant2_id = ?) OR (entrant1_id = ? AND entrant2_id = ?))
               AND created_at >= ? AND created_at <= ?
             ORDER BY created_at DESC LIMIT 1
             """,
-            (*tournament_params, *phase_params, int(side1 or 0), int(side2 or 0), int(side2 or 0), int(side1 or 0), start_date, end_ts),
+            (*tournament_params, *phase_params, side1, side2, side2, side1, start_date, end_ts),
         )
-        return choose_id_row("knockout_result", cursor.fetchone(), by_names, known=True, phase=match_phase or "")
+        return cursor.fetchone()
 
     row = _fetch_finished_match(phase)
     if not row and phase and phase != "Pucharowa":
         row = _fetch_finished_match("Pucharowa")
     if not row and not phase:
         row = _fetch_finished_match(None)
-
     if not row:
         return None
 
-    if same_competitor_label(row["player1_name"], p1):
-        flipped = False
-    elif same_competitor_label(row["player1_name"], p2):
-        flipped = True
-    elif allow_surname_fallback:
-        p1_surname = _surname_match_token(p1).lower()
-        match_p1_surname = _surname_match_token(row["player1_name"]).lower()
-        flipped = bool(p1_surname) and match_p1_surname != p1_surname
-    else:
-        flipped = False
-
+    flipped = row["entrant1_id"] == side2
     sh = json.loads(row["sets_history"]) if row["sets_history"] else []
     sh = [s for s in sh if not _is_empty_set(s)]
     score_parts = [_format_set_score(s, flipped) for s in sh]
     sets_detail = [_build_set_detail(s, flipped) for s in sh]
 
-    match_winner = row["winner_name"] or winner_by_sets(
-        row["player1_name"], row["player2_name"], row["player1_sets"], row["player2_sets"]
-    )
-    if same_competitor_label(match_winner, p1):
+    winner_id = _as_id(row["winner_entrant_id"])
+    if not winner_id:
+        if row["winner_name"] == row["player1_name"]:
+            winner_id = _as_id(row["entrant1_id"])
+        elif row["winner_name"] == row["player2_name"]:
+            winner_id = _as_id(row["entrant2_id"])
+    if winner_id == side1:
         mapped_winner = p1
-    elif same_competitor_label(match_winner, p2):
+    elif winner_id == side2:
         mapped_winner = p2
-    elif allow_surname_fallback:
-        winner_surname = _surname_match_token(match_winner).lower()
-        if winner_surname and winner_surname == _surname_match_token(p1).lower():
-            mapped_winner = p1
-        elif winner_surname and winner_surname == _surname_match_token(p2).lower():
-            mapped_winner = p2
-        else:
-            mapped_winner = match_winner or ""
     else:
-        mapped_winner = match_winner or ""
+        mapped_winner = ""
     if mapped_winner in (p1, p2):
         winner = mapped_winner
     else:
         winner = _winner_from_set_details(sets_detail, p1, p2, mapped_winner)
+        winner_id = side1 if winner == p1 else side2 if winner == p2 else winner_id
     return {
         "winner": winner,
+        "winner_entrant_id": winner_id,
         "score": "  ".join(score_parts),
         "sets": sets_detail,
         "finish_reason": row["finish_reason"],
@@ -2396,16 +2068,17 @@ def get_full_bracket(tournament_id: int, conn: sqlite3.Connection | None = None)
             for g in group_rows:
                 members = group_members(cursor, g["id"])
                 player_names = [name for name, _ in members]
-                matches = group_matches(
-                    cursor, tournament_id, g["id"], members,
-                    _find_group_matches(cursor, player_names, start_date, end_date, tournament_id))
+                matches = group_matches(cursor, tournament_id, g["id"], members)
                 standings, match_results = _compute_standings(player_names, matches, t["table_order"])
+                entrant_of = {name: entrant for name, entrant in members}
+                for row in standings:
+                    row["entrant_id"] = entrant_of.get(row["name"])
                 play_format = g["play_format"] if "play_format" in g.keys() else DEFAULT_PLAY_FORMAT
                 groups_data.append({
                     "id": g["id"],
                     "name": g["name"],
                     "play_format": normalize_play_format(play_format),
-                    "players": [{"name": name} for name in player_names],
+                    "players": [{"name": name, "entrant_id": entrant} for name, entrant in members],
                     "standings": standings,
                     "matches": match_results,
                 })
@@ -2413,7 +2086,7 @@ def get_full_bracket(tournament_id: int, conn: sqlite3.Connection | None = None)
             # Knockout
             cursor.execute(
                 "SELECT phase, stage, draw, round, category_id, position, player1_name, player2_name, "
-                "entrant1_id, entrant2_id, winner_name, score_summary, finish_reason, result_note "
+                "entrant1_id, entrant2_id, winner_name, winner_entrant_id, score_summary, finish_reason, result_note "
                 "FROM bracket_knockout WHERE tournament_id = ? ORDER BY phase, position",
                 (tournament_id,)
             )
@@ -2430,7 +2103,10 @@ def get_full_bracket(tournament_id: int, conn: sqlite3.Connection | None = None)
                     "category_id": r["category_id"],
                     "player1": r["player1_name"],
                     "player2": r["player2_name"],
+                    "entrant1_id": r["entrant1_id"],
+                    "entrant2_id": r["entrant2_id"],
                     "winner": r["winner_name"],
+                    "winner_entrant_id": r["winner_entrant_id"],
                     "score": r["score_summary"],
                     "finish_reason": r["finish_reason"],
                     "result_note": r["result_note"],
@@ -2444,6 +2120,7 @@ def get_full_bracket(tournament_id: int, conn: sqlite3.Connection | None = None)
                     )
                     if result:
                         slot["winner"] = result["winner"]
+                        slot["winner_entrant_id"] = result.get("winner_entrant_id") or slot["winner_entrant_id"]
                         slot["score"] = result["score"]
                         slot["finish_reason"] = result.get("finish_reason")
                         slot["result_note"] = result.get("result_note")

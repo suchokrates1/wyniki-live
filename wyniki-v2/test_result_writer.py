@@ -35,7 +35,7 @@ _DROP = {
 # A new knockout result stores the winner and leaves the phase codes empty.
 # A correction of a normal score leaves the winner column empty and fills the codes.
 # Both are the previous writes; the bracket row is the same either way.
-_KNOCKOUT_SPLIT = {"winner_name", "stage", "draw", "round", "phase_coded"}
+_KNOCKOUT_SPLIT = {"winner_name", "winner_entrant_id", "stage", "draw", "round", "phase_coded"}
 
 
 def _present(value):
@@ -221,6 +221,7 @@ def _shell(app, tournament_id: int, player1: str, player2: str, phase: str, grou
 def _prepare(app, kind: str) -> tuple[int, int | None, dict | None, dict]:
     if kind == "knockout":
         tournament_id = _cup(f"Writer {kind}")
+        _players(tournament_id, (ADA, EWA))
         database.save_bracket_knockout(tournament_id, [{
             "phase": "B1 — Finał",
             "position": 1,

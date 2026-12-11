@@ -16,7 +16,6 @@ from ..database import (
     phases_of_matches,
 )
 from ..database.entrant_profiles import own_match_sides, pair_match_sides
-from ..database.entrant_reads import same_side
 from ..database.public_profiles import counting_matches_of
 from ..db_models import Tournament
 from .categories import normalize_player_classification
@@ -29,8 +28,8 @@ from .profile_subject import ProfileSubject, subject_from_entry, subject_from_gl
 MEDALS = ('gold', 'silver', 'bronze')
 
 
-def _career_results(subject: ProfileSubject) -> tuple[list, dict[int, str]]:
-    """Their counting results, and the name their side carries in each of their matches.
+def _career_results(subject: ProfileSubject) -> tuple[list, dict[int, int]]:
+    """Their counting results, and which entrant of theirs played each match.
 
     A result is a finished match of one of their entrants."""
     sides = own_match_sides([e.id for e in subject.entries])
@@ -42,16 +41,17 @@ def _group_placement(bracket: dict, subject: ProfileSubject) -> tuple[str | None
     for group in (bracket or {}).get('groups', []):
         standings = group.get('standings', [])
         for index, row in enumerate(standings):
-            if subject.is_named(row.get('name', '')):
+            if subject.plays(row.get('entrant_id')):
                 return group['name'], index + 1, len(standings)
     return None, None, None
 
 
 def _match_rows(
-    results: list, subject: ProfileSubject, live_phases: dict[int, str], sides: dict[int, str],
+    results: list, subject: ProfileSubject, live_phases: dict[int, str], sides: dict[int, int],
     *, doubles: bool = False,
 ) -> list[dict[str, Any]]:
     """One tournament's results, oldest first, each told from the profile player's side."""
+    del subject
     rows = []
     for result in sorted(results, key=lambda r: r.ended_ts or ''):
         # a walkover has no sets: the winner recorded with it decides
@@ -59,17 +59,14 @@ def _match_rows(
             result.winner_name if result.winner_name in (result.player_a, result.player_b) else None
         )
         side = sides.get(result.match_id) if result.match_id else None
-        # their side by their entrant's name in that match, else (singles) by their own name
-        # the exact name first: an opponent saved under a shared surname also "matches" by surname
-        on_a, on_b = same_side(result.player_a, side, surname=False), same_side(result.player_b, side, surname=False)
-        if on_a == on_b:
-            on_a, on_b = same_side(result.player_a, side), same_side(result.player_b, side)
+        on_a = bool(side) and side == getattr(result, "entrant_a", None)
+        on_b = bool(side) and side == getattr(result, "entrant_b", None)
         if on_a != on_b:
             is_a = on_a
         elif doubles:
             continue  # their pair's side cannot be told: left out rather than shown reversed
         else:
-            is_a = subject.is_named(result.player_a)
+            continue
         sets = result_sets(result)
         if not is_a:
             sets = [{'g1': s['g2'], 'g2': s['g1'], 'tb': s.get('tb'), 'stb': s.get('stb', False)} for s in sets]
@@ -101,15 +98,15 @@ def _match_rows(
     return rows
 
 
-def _doubles_results(subject: ProfileSubject) -> tuple[list, dict[int, str]]:
+def _doubles_results(subject: ProfileSubject) -> tuple[list, dict[int, int]]:
     """Their counting doubles results: the finished matches of the pairs they played in."""
     sides = pair_match_sides([e.id for e in subject.entries])
     return counting_matches_of(sides), sides
 
 
 def _tournament_rows(
-    subject: ProfileSubject, results: list, sides: dict[int, str],
-    doubles: tuple[list, dict[int, str]] = ([], {}),
+    subject: ProfileSubject, results: list, sides: dict[int, int],
+    doubles: tuple[list, dict[int, int]] = ([], {}),
 ) -> list[dict[str, Any]]:
     played_labels = classification_db.played_category_labels([e.id for e in subject.entries])
     entry_classes = {

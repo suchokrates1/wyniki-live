@@ -1,4 +1,4 @@
-"""Reads by entrant id: the knockout finds its slot and winner by id, names only as a fallback."""
+"""Reads by entrant id: the knockout finds its slot and winner by id."""
 from __future__ import annotations
 
 import sqlite3
@@ -45,12 +45,8 @@ def _final(conn):
     return conn.execute("SELECT player1_name, entrant1_id FROM bracket_knockout WHERE phase = 'B2 — Finał'").fetchone()
 
 
-def test_the_slot_and_the_winner_are_found_by_id_when_the_names_differ(conn, monkeypatch):
-    from wyniki.database import entrant_reads
+def test_the_slot_and_the_winner_are_found_by_id_when_the_names_differ(conn):
     from wyniki.database.brackets import advance_knockout
-
-    logged = []
-    monkeypatch.setattr(entrant_reads, "mismatch", lambda area, **fields: logged.append(area))
 
     jan, adam = _entrant(conn, "Jan Nowak"), _entrant(conn, "Adam Lis")
     semi = _semifinal(conn)
@@ -60,10 +56,9 @@ def test_the_slot_and_the_winner_are_found_by_id_when_the_names_differ(conn, mon
     assert advance_knockout(mid, 50) is True
     assert conn.execute("SELECT winner_name FROM bracket_knockout WHERE id = ?", (semi,)).fetchone()[0] == "Adam Lis"
     assert _final(conn) == ("Adam Lis", adam), "the bracket's own spelling moves on, with its entrant"
-    assert logged == ["knockout_slot", "knockout_winner"], "both disagreements are logged"
 
 
-def test_without_ids_the_names_still_find_the_slot(conn):
+def test_without_ids_the_names_do_not_find_the_slot(conn):
     from wyniki.database.brackets import advance_knockout
 
     _entrant(conn, "Jan Nowak")
@@ -73,8 +68,8 @@ def test_without_ids_the_names_still_find_the_slot(conn):
     conn.execute("UPDATE matches SET entrant1_id = NULL, entrant2_id = NULL, winner_entrant_id = NULL, "
                  "player1_name = player1_name WHERE id = ?", (mid,))
 
-    assert advance_knockout(mid, 50) is True
-    assert _final(conn)[0] == "Jan Nowak"
+    assert advance_knockout(mid, 50) is False
+    assert _final(conn)[0] is None
 
 
 def test_ids_pointing_at_no_open_slot_do_not_move_anyone(conn):

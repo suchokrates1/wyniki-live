@@ -48,6 +48,11 @@ def _maybe_backfill_match_bracket_context(match: Match) -> dict:
         return {"group_id": match.bracket_group_id, "phase": match.phase, "warning": None}
     if match.bracket_group_id and match.phase:
         return {"group_id": match.bracket_group_id, "phase": match.phase, "warning": None}
+    # The insert trigger fills the ids. The ORM object does not see that write.
+    if match.id and not (match.entrant1_id and match.entrant2_id):
+        from ..database.entrant_profiles import entrant_ids_on_match
+
+        match.entrant1_id, match.entrant2_id = entrant_ids_on_match(match.id)
 
     bracket_ctx = detect_bracket_context(
         match.player1_name, match.player2_name, match.tournament_id,

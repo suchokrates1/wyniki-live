@@ -35,7 +35,6 @@ from typing import Any
 import structlog
 
 from ..database import schedule_forecast as forecast_db
-from ..database.entrant_reads import mismatch
 from .teams import split_team_display_name
 
 logger = structlog.get_logger()
@@ -183,39 +182,32 @@ def predict_minutes(category: str | None, gid1: int | None, gid2: int | None,
 def _fixture_gid(name: str, entrant_id: Any, by_name: dict[str, int], by_entrant: dict[int, int]) -> int | None:
     """The global player of one side.
 
-    A plan row that names an entrant uses only that entrant. No global player on it
-    means no history, not the history of someone else who shares the display name.
-    The name is used only when the row has no entrant id at all.
+    A plan row that names an entrant uses only that entrant. No entrant id means no
+    history: a shared display name is not a person. `by_name` is unused and kept so
+    callers that already looked the names up do not change shape.
     """
-    if split_team_display_name(name):
+    del by_name
+    if split_team_display_name(name) or not entrant_id:
         return None
-    named = by_name.get(str(name or "").strip())
-    if entrant_id:
-        gid = by_entrant.get(int(entrant_id))
-        if named and named != gid:
-            mismatch("forecast_gid", entrant_id=int(entrant_id), by_ids=gid, by_names=named)
-        return gid
-    return named
+    return by_entrant.get(int(entrant_id))
 
 
 def predict_fixtures(tournament_id: int, fixtures: list[dict[str, Any]]) -> dict[int, int]:
     """schedule id -> predicted whole minutes, for the office."""
-    names = [str(f.get(side) or "") for f in fixtures for side in ("player1_name", "player2_name")]
     entrants = [f.get(side) for f in fixtures for side in ("entrant1_id", "entrant2_id")]
     try:
-        gids = forecast_db.global_player_ids(tournament_id, names)
         by_entrant = forecast_db.globals_by_entrant(tournament_id, [int(item) for item in entrants if item])
     except Exception as exc:  # noqa: BLE001
         logger.warning("duration_model_gid_lookup_failed", error=str(exc))
-        gids, by_entrant = {}, {}
+        by_entrant = {}
     m = model()
     out = {}
     for fixture in fixtures:
         category = fixture.get("category_name") or fixture.get("group_name")
         minutes = predict_minutes(
             category,
-            _fixture_gid(str(fixture.get("player1_name") or ""), fixture.get("entrant1_id"), gids, by_entrant),
-            _fixture_gid(str(fixture.get("player2_name") or ""), fixture.get("entrant2_id"), gids, by_entrant),
+            _fixture_gid(str(fixture.get("player1_name") or ""), fixture.get("entrant1_id"), {}, by_entrant),
+            _fixture_gid(str(fixture.get("player2_name") or ""), fixture.get("entrant2_id"), {}, by_entrant),
             m,
         )
         out[int(fixture["id"])] = int(round(minutes))
