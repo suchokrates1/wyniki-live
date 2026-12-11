@@ -6,6 +6,14 @@ export function isPendingCompetitorName(name) {
   return /^(Zwycięzca|Przegrany)( PF)?[: ]/.test(text) || /^\d+\.\s/.test(text);
 }
 
+/** The court strip shows a surname. A slot label stays whole: its last word is only a letter or a number. */
+export function shortDisplayedName(rawName, displayedName) {
+  const text = String(displayedName || '').trim();
+  if (isPendingCompetitorName(rawName)) return text;
+  const parts = text.split(/\s+/).filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : '';
+}
+
 /** The server stores finish notes in Polish ("Krecz: Jan Nowak", "Walkower", "Mecz testowy"). */
 export function translateResultNote(note, labels = {}) {
   const text = String(note || '').trim();

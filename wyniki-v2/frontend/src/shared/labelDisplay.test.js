@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { TRANSLATIONS, TRANSLATION_PATCHES } from '../i18n/translations.js';
 import { mergeTranslations } from '../i18n/runtime.js';
 import { formatTemplate } from './text.js';
-import { translateResultNote, translateStoredScheduleLabel } from './labelDisplay.js';
+import { shortDisplayedName, translateResultNote, translateStoredScheduleLabel } from './labelDisplay.js';
 
 function labelsFor(lang) {
   const t = mergeTranslations(TRANSLATIONS[lang], TRANSLATION_PATCHES[lang]);
@@ -91,6 +91,9 @@ test('a standing slot and a winner slot use the page language', () => {
     );
   }
   assert.equal(translateStoredScheduleLabel('Ada Test', labelsFor('de')), 'Ada Test');
+  assert.equal(shortDisplayedName('1. B1 Men — Grupa A', '1. B1 Männer — Gruppe A'), '1. B1 Männer — Gruppe A');
+  assert.equal(shortDisplayedName('Zwycięzca: Półfinał 1', 'Sieger Halbfinale 1'), 'Sieger Halbfinale 1');
+  assert.equal(shortDisplayedName('Ada Test', 'Ada Test'), 'Test');
 });
 
 test('finish notes stored in Polish are shown in the page language', () => {
