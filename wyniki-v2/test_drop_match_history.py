@@ -68,6 +68,90 @@ def test_stats_mode_moves_and_the_copy_goes(tmp_path):
     connection.close()
 
 
+def test_a_match_with_no_sets_keeps_the_score_from_its_history_copy(tmp_path):
+    """A legacy copy is the only score. Dropping it must not blank the profile."""
+    from types import SimpleNamespace
+
+    from wyniki.services.history_results import result_sets
+
+    connection = sqlite3.connect(tmp_path / "scores.sqlite3")
+    connection.row_factory = sqlite3.Row
+    migrate(connection, MIGRATIONS[:-1])
+    connection.execute(
+        "INSERT INTO matches (court_id, player1_name, player2_name, status, sets_history) "
+        "VALUES ('c1', 'Ada Kol', 'Ewa Lis', 'finished', NULL)"
+    )
+    from_sets = connection.execute("SELECT last_insert_rowid()").fetchone()[0]
+    connection.execute(
+        "INSERT INTO matches (court_id, player1_name, player2_name, status) "
+        "VALUES ('c1', 'Nina Pol', 'Zofia Kruk', 'finished')"
+    )
+    from_arrays = connection.execute("SELECT last_insert_rowid()").fetchone()[0]
+    connection.execute(
+        "INSERT INTO matches (court_id, player1_name, player2_name, status, sets_history) "
+        "VALUES ('c1', 'Hania Bąk', 'Tosia Wrona', 'finished', ?)",
+        (json.dumps([{"set_number": 1, "player1_games": 6, "player2_games": 4}]),),
+    )
+    kept = connection.execute("SELECT last_insert_rowid()").fetchone()[0]
+    older_sets = json.dumps([
+        {"set_number": 1, "player1_games": 1, "player2_games": 4},
+        {"set_number": 2, "player1_games": 0, "player2_games": 4},
+    ])
+    newer_sets = json.dumps([
+        {"set_number": 1, "player1_games": 4, "player2_games": 2, "tiebreak_loser_points": 5},
+        {"set_number": 2, "player1_games": 4, "player2_games": 1},
+    ])
+    connection.execute(
+        """
+        INSERT INTO match_history (
+            kort_id, ended_ts, duration_seconds, match_id, sets_history, score_a, score_b
+        ) VALUES ('c1', '2026-06-01T09:00:00', 1, ?, ?, '[1, 0]', '[4, 4]')
+        """,
+        (from_sets, older_sets),
+    )
+    connection.execute(
+        """
+        INSERT INTO match_history (
+            kort_id, ended_ts, duration_seconds, match_id, sets_history
+        ) VALUES ('c1', '2026-06-01T10:00:00', 1, ?, ?)
+        """,
+        (from_sets, newer_sets),
+    )
+    connection.execute(
+        """
+        INSERT INTO match_history (
+            kort_id, ended_ts, duration_seconds, match_id, score_a, score_b
+        ) VALUES ('c1', '2026-06-01T11:00:00', 1, ?, '[4, 4]', '[1, 2]')
+        """,
+        (from_arrays,),
+    )
+    connection.execute(
+        """
+        INSERT INTO match_history (
+            kort_id, ended_ts, duration_seconds, match_id, score_a, score_b
+        ) VALUES ('c1', '2026-06-01T12:00:00', 1, ?, '[0]', '[6]')
+        """,
+        (kept,),
+    )
+    connection.commit()
+
+    assert migrate(connection, MIGRATIONS) == ["drop_match_history"]
+
+    copied_sets = connection.execute("SELECT sets_history FROM matches WHERE id = ?", (from_sets,)).fetchone()[0]
+    assert json.loads(copied_sets)[0]["tiebreak_loser_points"] == 5
+    profile_sets = result_sets(SimpleNamespace(sets_history=copied_sets, score_a=None, score_b=None))
+    assert [(item["g1"], item["g2"], item["tb"]) for item in profile_sets] == [(4, 2, 5), (4, 1, None)]
+
+    copied_arrays = connection.execute("SELECT sets_history FROM matches WHERE id = ?", (from_arrays,)).fetchone()[0]
+    assert [(item["g1"], item["g2"]) for item in result_sets(
+        SimpleNamespace(sets_history=copied_arrays, score_a=None, score_b=None)
+    )] == [(4, 1), (4, 2)]
+
+    untouched = connection.execute("SELECT sets_history FROM matches WHERE id = ?", (kept,)).fetchone()[0]
+    assert json.loads(untouched) == [{"set_number": 1, "player1_games": 6, "player2_games": 4}]
+    connection.close()
+
+
 def test_a_fresh_database_ends_without_the_history_table(tmp_path):
     connection = sqlite3.connect(tmp_path / "fresh.sqlite3")
     migrate(connection)
