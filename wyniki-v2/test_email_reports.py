@@ -384,3 +384,49 @@ def test_the_summary_reads_the_match_and_keeps_the_row_for_an_unchanged_one(
     assert unchanged in html
     assert "<tr><td>Kort 1</td><td>Rita Blum</td><td>Emma Stahl</td><td>6:4 6:3</td></tr>" in html
     assert "0:6 1:6" not in html
+
+
+SUPER_TIEBREAK = [
+    {"set_number": 1, "player1_games": 4, "player2_games": 2},
+    {"set_number": 2, "player1_games": 2, "player2_games": 4},
+    {"set_number": 3, "player1_games": 10, "player2_games": 8, "is_super_tiebreak": True},
+]
+
+
+def test_the_summary_prints_a_super_tiebreak_and_keeps_a_two_set_row(full_app_with_temp_db, sent, monkeypatch):
+    """A match decided in a super tie-break must not be mailed as a drawn two-setter."""
+    from wyniki import database
+
+    tournament_id = database.insert_tournament(
+        "Tiebreak Cup", "2026-06-04", "2026-06-05", active=True, report_email="desk@example.com",
+    )
+    database.upsert_court("report-1", name="Kort 1", tournament_id=tournament_id, display_order=1)
+    with database.db_conn() as conn:
+        _report_match(
+            conn, tournament_id, "Klara Voss", "Mila Kern", "Klara Voss", SUPER_TIEBREAK, "2026-06-04T10:00:00+00:00",
+        )
+        _report_match(
+            conn, tournament_id, "Tosia Holm", "Ewa Lind", "Tosia Holm", UNCHANGED_SETS, "2026-06-04T12:00:00+00:00",
+        )
+        conn.execute(
+            """
+            INSERT INTO match_history (
+                kort_id, ended_ts, duration_seconds, player_a, player_b, score_a, score_b,
+                phase, tournament_id, finish_reason, winner_name
+            ) VALUES ('report-1', '2026-06-04T11:00:00+00:00', 900, 'Hania Wróbel', 'Zosia Kaczor',
+                      '[6, 3]', '[4, 6]', 'Grupowa', ?, 'normal', 'Hania Wróbel')
+            """,
+            (tournament_id,),
+        )
+        conn.commit()
+
+    monkeypatch.setattr(
+        email_reports,
+        "get_full_bracket",
+        lambda tid: {"knockout": {"final": [{"winner": "Klara Voss"}]}},
+    )
+    assert maybe_send_tournament_summary(tournament_id) is True
+    html = sent[0]["html"]
+    assert "<tr><td>Kort 1</td><td>Klara Voss</td><td>Mila Kern</td><td>4:2 2:4 [10:8]</td></tr>" in html
+    assert "<tr><td>Kort 1</td><td>Tosia Holm</td><td>Ewa Lind</td><td>4:1 4:2</td></tr>" in html
+    assert "<tr><td>Kort 1</td><td>Hania Wróbel</td><td>Zosia Kaczor</td><td>6:4 3:6</td></tr>" in html

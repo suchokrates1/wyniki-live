@@ -142,10 +142,10 @@ def _render_score_line(score_a: list[Any], score_b: list[Any]) -> str:
 
 
 def _score_from_match(match: Any) -> str | None:
-    """The result as the match row holds it: every set, a super tiebreak included.
+    """Every set on a match row or a history dict, a super tiebreak included.
 
-    None when the row has no set detail, so the caller can fall back to the court state."""
-    raw = getattr(match, "sets_history", None)
+    None when there is no set detail, so the caller can fall back."""
+    raw = match.get("sets_history") if isinstance(match, dict) else getattr(match, "sets_history", None)
     try:
         sets = json.loads(raw) if isinstance(raw, str) else raw
     except ValueError:
@@ -273,7 +273,7 @@ def maybe_send_tournament_summary(tournament_id: int) -> bool:
             f"<td>{escape(str(match.get('court_name') or match.get('kort_id') or '-'))}</td>"
             f"<td>{escape(str(match.get('player_a') or '-'))}</td>"
             f"<td>{escape(str(match.get('player_b') or '-'))}</td>"
-            f"<td>{escape(_render_score_line(match.get('score_a') or [], match.get('score_b') or []))}</td>"
+            f"<td>{escape(_score_from_match(match) or _render_score_line(match.get('score_a') or [], match.get('score_b') or []))}</td>"
             "</tr>"
         )
 
