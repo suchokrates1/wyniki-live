@@ -15,6 +15,7 @@ from ..services.match_result import resolve_match_winner
 from .connection import _utc_now, db_conn, fetch_app_settings, upsert_app_settings
 from .write_conn import join_conn
 from .entrant_reads import _as_id, pair_clause_for, schedule_pair
+from .linked_entrants import copy_linked_entrant_ids
 from .errors import StorageError
 from .courts import fetch_courts_for_tournament
 from .tournaments import fetch_tournament
@@ -1093,6 +1094,7 @@ def link_schedule_to_match(
                     _void_empty_shell(cursor, shell_id, match_id)
                     row = occupied
                 _claim_schedule_slot(cursor, row["id"], match_id, status)
+                copy_linked_entrant_ids(cursor, match_id, int(row["id"]))
                 if not owns:
                     return None
                 conn.commit()
@@ -1146,6 +1148,7 @@ def link_schedule_to_match(
                 _void_empty_shell(cursor, shell_id, match_id)
                 row = occupied
             _claim_schedule_slot(cursor, row["id"], match_id, status)
+            copy_linked_entrant_ids(cursor, match_id, int(row["id"]))
             _prune_duplicate_schedule_entries(cursor, tournament_id)
             schedule_id = int(row["id"])
             if not owns:
