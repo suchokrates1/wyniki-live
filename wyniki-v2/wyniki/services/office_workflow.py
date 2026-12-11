@@ -10,9 +10,7 @@ from flask import jsonify
 from .phase_codes import is_group_play
 from ..database import (
     GROUP_PHASE,
-    advance_knockout,
     compute_groups_progress,
-    correct_knockout_result,
     fetch_bracket_groups,
     fetch_bracket_knockout,
     fetch_courts_for_tournament,
@@ -25,11 +23,6 @@ from ..database import (
     is_group_stage_phase,
     is_knockout_stage_phase,
     knockout_correction_blocker,
-    add_row,
-    commit_writes,
-    flush_writes,
-    link_schedule_to_match,
-    maybe_generate_knockout_from_completed_groups,
     normalize_group_stage_phase,
     rows_where,
     _is_knockout_placeholder_name,
@@ -41,9 +34,9 @@ from ..database.entrant_office import (
     name_key,
     office_groups,
 )
-from ..database.phase_columns import code_written_matches
 from ..db_models import Match, MatchHistory, TournamentSchedule, utc_now_iso
 from ..services.match_result import winner_by_sets
+from .result_writer import correct_result, sync_office_match_history
 
 
 class OfficeWorkflowError(ValueError):
@@ -318,35 +311,8 @@ def _normalize_office_sets(
 
 
 def _sync_office_match_history(match: Match, group_name: str | None = None) -> None:
-    sets_history = _json_loads(match.sets_history, [])
-    score_a = [set_score.get('player1_games', 0) for set_score in sets_history]
-    score_b = [set_score.get('player2_games', 0) for set_score in sets_history]
-    history = first_row_where(MatchHistory, match_id=match.id)
-    new_history = history is None
-    if not history:
-        history = MatchHistory(match_id=match.id, duration_seconds=0)
-        add_row(history)
-    # The end is the moment the result is first written. A correction changes updated_at
-    # and the history row's ended_ts, and leaves finished_at where it is.
-    if not match.finished_at:
-        match.finished_at = match.updated_at or utc_now_iso()
-    if new_history:
-        match.duration_seconds = 0
-
-    history.kort_id = match.court_id or f"office-{match.tournament_id}"
-    history.ended_ts = match.updated_at or utc_now_iso()
-    history.player_a = match.player1_name
-    history.player_b = match.player2_name
-    history.score_a = json.dumps(score_a)
-    history.score_b = json.dumps(score_b)
-    history.category = _bracket_category_from_group(group_name)
-    history.phase = match.phase or GROUP_PHASE
-    history.sets_history = match.sets_history
-    history.tournament_id = match.tournament_id
-    history.finish_reason = match.finish_reason or 'normal'
-    history.winner_name = match.winner_name
-    history.injured_player_name = match.injured_player_name
-    history.result_note = match.result_note
+    """The history copy. Callers that already hold the row keep this name."""
+    sync_office_match_history(match, group_name)
 
 
 def _office_match_payload(
@@ -597,33 +563,22 @@ def _create_office_knockout_match(tournament_id: int, data: dict[str, Any]) -> t
         court_id=(data.get('court_id') or (schedule_entry.court_id if schedule_entry else '') or f"office-{tournament_id}"),
         player1_name=player1_name,
         player2_name=player2_name,
-        status='finished',
         tournament_id=tournament_id,
         phase=match_phase,
-        finish_reason=outcome["finish_reason"],
-        winner_name=winner_name,
-        injured_player_name=outcome["injured_player_name"],
-        result_note=outcome["result_note"],
+        created_at=_recorded_at(data, now),
+    )
+    correct_result(
+        match,
+        outcome={**outcome, "winner_name": winner_name},
+        sets_history=sets_history,
         player1_sets=player1_sets,
         player2_sets=player2_sets,
-        sets_history=json.dumps(sets_history),
-        created_at=_recorded_at(data, now),
         updated_at=now,
-    )
-    add_row(match)
-    flush_writes()
-    _sync_office_match_history(match, match.phase)
-    commit_writes()
-
-    link_schedule_to_match(
-        tournament_id,
-        match.id,
+        history_label=match_phase,
+        code_phase=False,
         schedule_id=int(schedule_entry.id) if schedule_entry else None,
-        player1_name=player1_name,
-        player2_name=player2_name,
-        phase=match.phase,
+        effect="advance",
     )
-    advance_knockout(match.id, tournament_id)
 
     groups = fetch_bracket_groups(tournament_id)
     group_lookup, player_groups = _group_players_index(tournament_id, groups)
@@ -699,39 +654,22 @@ def _create_office_group_match(tournament_id: int, data: dict[str, Any]) -> tupl
         court_id=(data.get('court_id') or (schedule_entry or {}).get('court_id') or f"office-{tournament_id}"),
         player1_name=player1_name,
         player2_name=player2_name,
-        status='finished',
         tournament_id=tournament_id,
         bracket_group_id=group_id,
         phase=phase,
-        finish_reason=outcome["finish_reason"],
-        winner_name=outcome["winner_name"],
-        injured_player_name=outcome["injured_player_name"],
-        result_note=outcome["result_note"],
+        created_at=_recorded_at(data, now),
+    )
+    generation = correct_result(
+        match,
+        outcome=outcome,
+        sets_history=sets_history,
         player1_sets=player1_sets,
         player2_sets=player2_sets,
-        sets_history=json.dumps(sets_history),
-        created_at=_recorded_at(data, now),
         updated_at=now,
-    )
-    add_row(match)
-    flush_writes()
-    _sync_office_match_history(match, group.get('name'))
-    commit_writes()
-    code_written_matches()
-    link_schedule_to_match(
-        tournament_id,
-        match.id,
+        history_label=group.get("name"),
         schedule_id=schedule_id,
-        player1_name=player1_name,
-        player2_name=player2_name,
-        phase=phase,
-        bracket_group_id=group_id,
-    )
-
-    generation = (
-        maybe_generate_knockout_from_completed_groups(tournament_id)
-        if is_group_play(phase)
-        else {"status": "pending"}
+        link_group_id=group_id,
+        effect="generate" if is_group_play(phase) else "pending",
     )
     return {
         "message": "Group match added",
@@ -844,33 +782,26 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
             if blocker:
                 raise _knockout_blocked(blocker)
         previous_history_winner = history.winner_name
-
-        history.score_a = json.dumps([set_score.get('player1_games', 0) for set_score in sets_history])
-        history.score_b = json.dumps([set_score.get('player2_games', 0) for set_score in sets_history])
-        history.sets_history = json.dumps(sets_history)
-        history.finish_reason = outcome["finish_reason"]
-        history.winner_name = outcome["winner_name"]
-        history.injured_player_name = outcome["injured_player_name"]
-        history.result_note = outcome["result_note"]
-        commit_writes()
-        code_written_matches()
-        if history.match_id and linked is None:
-            # The id points at no match in this tournament. Keep the old schedule link.
-            played_a, played_b = history.player_a, history.player_b
-            linked_group = (
-                player_groups.group_of(played_a, played_b, history.match_id)
-                if is_group_play(history.phase) else None
-            )
-            link_schedule_to_match(
-                tournament_id,
-                history.match_id,
-                player1_name=played_a,
-                player2_name=played_b,
-                phase=history.phase,
-                bracket_group_id=linked_group,
-            )
-            if _is_knockout_phase(history.phase):
-                correct_knockout_result(history.match_id, tournament_id, previous_history_winner)
+        # The id points at no match in this tournament. Keep the old schedule link.
+        # A match_id that points at a different pair is left alone.
+        dangling = bool(history.match_id) and linked is None
+        linked_group = (
+            player_groups.group_of(history.player_a, history.player_b, history.match_id)
+            if dangling and is_group_play(history.phase) else None
+        )
+        correct_result(
+            None,
+            history=history,
+            outcome=outcome,
+            sets_history=sets_history,
+            player1_sets=player1_sets,
+            player2_sets=player2_sets,
+            link=dangling,
+            link_group_id=linked_group,
+            effect="correct" if dangling and _is_knockout_phase(history.phase) else "none",
+            previous_winner=previous_history_winner,
+            effect_match_id=int(history.match_id) if dangling else None,
+        )
         return {
             "message": "Match result updated",
             "match": _office_history_payload(history, group_lookup, player_groups),
@@ -893,34 +824,23 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
         if blocker:
             raise _knockout_blocked(blocker)
 
-    match.status = 'finished'
-    match.finish_reason = outcome["finish_reason"]
-    match.winner_name = outcome["winner_name"]
-    match.injured_player_name = outcome["injured_player_name"]
-    match.result_note = outcome["result_note"]
-    match.player1_sets = player1_sets
-    match.player2_sets = player2_sets
-    match.sets_history = json.dumps(sets_history)
-    match.updated_at = utc_now_iso()
-
     group_name = group_lookup.get(int(match.bracket_group_id)) if match.bracket_group_id else None
-    _sync_office_match_history(match, group_name)
-    commit_writes()
-    code_written_matches()
-    link_schedule_to_match(
-        tournament_id,
-        match.id,
-        player1_name=match.player1_name,
-        player2_name=match.player2_name,
-        phase=match.phase,
-        bracket_group_id=int(match.bracket_group_id) if match.bracket_group_id else None,
+    generation = correct_result(
+        match,
+        outcome=outcome,
+        sets_history=sets_history,
+        player1_sets=player1_sets,
+        player2_sets=player2_sets,
+        updated_at=utc_now_iso(),
+        history_label=group_name,
+        link_group_id=int(match.bracket_group_id) if match.bracket_group_id else None,
+        effect=(
+            "generate" if is_group_play(match.phase)
+            else "correct" if _is_knockout_phase(match.phase)
+            else "none"
+        ),
+        previous_winner=previous_winner,
     )
-
-    generation = None
-    if is_group_play(match.phase):
-        generation = maybe_generate_knockout_from_completed_groups(tournament_id)
-    elif _is_knockout_phase(match.phase):
-        correct_knockout_result(match.id, tournament_id, previous_winner)
 
     return {
         "message": "Match result updated",
