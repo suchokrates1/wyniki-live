@@ -4,6 +4,13 @@ from datetime import datetime, UTC
 
 import pytest
 
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers",
+        "tournament_clock: judge the result window on the frozen tournament clock",
+    )
+
 # The app refuses to start in production mode with the placeholder key from the
 # repository. Tests get their own, set before anything imports the settings.
 os.environ.setdefault("SECRET_KEY", "pytest-only-secret-key")
@@ -15,6 +22,22 @@ def _extend_court_auth_grace():
 
     settings.court_auth_grace_until = datetime(2099, 12, 31, tzinfo=UTC)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _story_dates_leave_the_result_window_open(monkeypatch, request):
+    """A test tournament is dated for its story, not against the day the suite runs.
+
+    Automatic knockout generation closes a week after ``end_date``. Without this,
+    a cup written as April 2026 would grow no draw when the suite runs in December.
+    A test of that window is marked ``tournament_clock`` and freezes ``_now``.
+    """
+    if request.node.get_closest_marker("tournament_clock"):
+        return
+    monkeypatch.setattr(
+        "wyniki.database.brackets.tournament_result_window_closed",
+        lambda tournament_id, now=None: False,
+    )
 
 
 @pytest.fixture(autouse=True)

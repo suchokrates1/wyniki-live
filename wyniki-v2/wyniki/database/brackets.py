@@ -7,6 +7,7 @@ from typing import Any
 from ..config import logger
 from ..services.phase_codes import GROUP_PHASE, GROUP_REMATCH_PHASE, is_group_play
 from .phase_columns import group_stage, label_partition, refresh_phase_codes, round_kind, row_is_round
+from .tournament_time import tournament_result_window_closed
 from .knockout_rematch import attach_knockout_stale, plan_knockout_refresh
 from .knockout_slot_lookup import (
     categories_with_knockout,
@@ -1324,7 +1325,12 @@ def maybe_generate_knockout_from_completed_groups(tournament_id: int) -> dict[st
     When a rematch leg is added after that draw already exists, the same generator fills
     the slots again once every leg is complete — unless a knockout match of the category
     has already started, in which case the draw is left alone and the result says so.
+    A tournament whose end date is more than a week ago is left alone: the default
+    format must not invent a final for a round robin that never had a knockout.
     """
+    if tournament_result_window_closed(tournament_id):
+        return {"status": "skipped", "reason": "tournament_over"}
+
     groups = fetch_bracket_groups(tournament_id)
     if not groups:
         return {"status": "skipped", "reason": "no_groups"}

@@ -5,6 +5,9 @@ Completing the groups must not insert a second final, or semis that were never t
 """
 import json
 from collections import Counter
+from datetime import UTC, datetime
+
+import pytest
 
 from wyniki import database
 from wyniki.database.connection import db_conn
@@ -12,6 +15,13 @@ from wyniki.database.connection import db_conn
 CATEGORY = "B2 Mężczyźni"
 GROUP_A = "B2 Mężczyźni — Grupa A"
 GROUP_B = "B2 Mężczyźni — Grupa B"
+
+
+@pytest.fixture(autouse=True)
+def _today_is_the_last_day_of_the_cup(monkeypatch):
+    """The cup's dates are the story. Today is that last day, in any process time zone."""
+    moment = datetime(2026, 6, 3, 12, 0, tzinfo=UTC)
+    monkeypatch.setattr("wyniki.database.tournament_time._now", lambda now=None: moment if now is None else now)
 
 
 def _player(tournament_id, name):
