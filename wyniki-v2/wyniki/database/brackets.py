@@ -8,6 +8,12 @@ from ..config import logger
 from ..services.phase_codes import GROUP_PHASE, GROUP_REMATCH_PHASE, is_group_play
 from .phase_columns import group_stage, label_partition, refresh_phase_codes, round_kind, row_is_round
 from .knockout_rematch import attach_knockout_stale, plan_knockout_refresh
+from .knockout_slot_lookup import (
+    categories_with_knockout,
+    category_labels,
+    find_knockout_slot,
+    slot_category_id,
+)
 
 from .bracket_players import bracket_player_directory
 from .entrant_reads import (
@@ -1071,12 +1077,12 @@ def _compute_provisional_knockout_slots_from_bracket(
             second_group = ordered_groups[1].get("standings") or []
             if len(first_group) < 2 or len(second_group) < 2:
                 continue
-        slots.extend(_slots_for_knockout_unit(
+        slots.extend(_remember_category(unit, _slots_for_knockout_unit(
             unit,
             complete=completeness.get(index, False),
             player_count_by_name=player_count_by_name,
             formats=formats,
-        ))
+        )))
 
     if not slots:
         return {"error": "Need at least one eligible category for knockout generation"}
@@ -1136,11 +1142,11 @@ def _compute_knockout_slots_from_bracket(bracket_groups: list[dict[str, Any]]) -
             second_group = ordered_groups[1].get("standings") or []
             if len(first_group) < 2 or len(second_group) < 2:
                 return {"error": f"Category needs at least 2 players per group: {unit.get('label')}"}
-        slots.extend(_slots_for_knockout_unit(
+        slots.extend(_remember_category(unit, _slots_for_knockout_unit(
             unit,
             complete=True,
             player_count_by_name=player_count_by_name,
-        ))
+        )))
 
     if not slots:
         return {"error": "Need at least one eligible category for knockout generation"}
@@ -1186,6 +1192,17 @@ def seed_provisional_knockout_from_groups(
         replace_unfinished_players=True,
     )
 
+def _remember_category(unit: dict[str, Any], slots: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Carry the unit's category id on each slot, so lookup uses that id."""
+    raw = unit.get("category_id")
+    if isinstance(raw, bool) or not isinstance(raw, int | str) or raw in ("", 0):
+        return slots
+    category_id = int(raw)
+    for slot in slots:
+        slot["category_id"] = category_id
+    return slots
+
+
 def _merge_bracket_knockout_slots(
     tournament_id: int,
     slots: list[dict[str, Any]],
@@ -1193,29 +1210,32 @@ def _merge_bracket_knockout_slots(
     schedule_day: str | None = None,
     replace_unfinished_players: bool = False,
 ) -> dict[str, Any]:
-    """Insert missing knockout slots and fill placeholder players without overwriting real results."""
+    """Insert missing knockout slots and fill empty names without overwriting a result.
+
+    An existing slot is the row with the same category, draw, round and position.
+    A category that already has any knockout row does not gain further rounds here;
+    only a matching slot can receive a name it does not have yet. The stored phase
+    text is left as it is.
+    """
     inserted = 0
     updated = 0
     try:
         with db_conn() as conn:
             cursor = conn.cursor()
+            refresh_phase_codes(cursor, ("bracket_knockout",))
+            labels = category_labels(cursor, tournament_id)
+            already = categories_with_knockout(cursor, tournament_id)
             for slot in slots:
                 phase = str(slot.get("phase") or "").strip()
                 position = int(slot.get("position") or 1)
                 if not phase:
                     continue
 
-                cursor.execute(
-                    """
-                    SELECT id, player1_name, player2_name, winner_name, score_summary, winner_to, loser_to
-                    FROM bracket_knockout
-                    WHERE tournament_id = ? AND phase = ? AND position = ?
-                    LIMIT 1
-                    """,
-                    (tournament_id, phase, position),
-                )
-                existing = cursor.fetchone()
+                existing = find_knockout_slot(cursor, tournament_id, slot, labels)
                 if not existing:
+                    category_id = slot_category_id(slot, labels)
+                    if category_id is not None and category_id in already:
+                        continue
                     cursor.execute(
                         """
                         INSERT INTO bracket_knockout (
@@ -1339,12 +1359,12 @@ def maybe_generate_knockout_from_completed_groups(tournament_id: int) -> dict[st
             ):
                 pending_units += 1
                 continue
-            slots = _slots_for_knockout_unit(
+            slots = _remember_category(unit, _slots_for_knockout_unit(
                 unit,
                 complete=True,
                 player_count_by_name=player_count_by_name,
                 formats=formats,
-            )
+            ))
             if slots:
                 ready_units.append((unit, slots))
         if ready_units:
