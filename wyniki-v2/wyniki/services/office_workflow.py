@@ -35,6 +35,7 @@ from ..database import (
     _is_knockout_placeholder_name,
 )
 from ..database.entrant_office import OfficeGroups, finished_group_pair, name_key, office_groups
+from ..database.phase_columns import code_written_matches
 from ..db_models import Match, MatchHistory, TournamentSchedule, utc_now_iso
 from ..services.match_result import winner_by_sets
 
@@ -720,6 +721,7 @@ def _create_office_group_match(tournament_id: int, data: dict[str, Any]) -> tupl
     flush_writes()
     _sync_office_match_history(match, group.get('name'))
     commit_writes()
+    code_written_matches()
     link_schedule_to_match(
         tournament_id,
         match.id,
@@ -861,6 +863,7 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
                 group_name = group_lookup.get(linked_group) if linked_group else None
                 _sync_office_match_history(match, group_name)
         commit_writes()
+        code_written_matches()
         if history.match_id and (match is None or same_pair):
             # A rematch label is the same in every group, so the phase text cannot pick the row.
             if linked_group is None and is_group_play(history.phase):
@@ -910,6 +913,7 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
     group_name = group_lookup.get(int(match.bracket_group_id)) if match.bracket_group_id else None
     _sync_office_match_history(match, group_name)
     commit_writes()
+    code_written_matches()
     link_schedule_to_match(
         tournament_id,
         match.id,
