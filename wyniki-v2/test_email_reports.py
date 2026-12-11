@@ -157,7 +157,7 @@ def summary(monkeypatch):
     )
     monkeypatch.setattr(
         email_reports,
-        "fetch_match_history",
+        "fetch_court_history",
         lambda **kwargs: [
             {
                 "court_name": "Kort 1",
@@ -198,7 +198,7 @@ def test_the_summary_waits_for_a_winner_and_never_goes_out_twice(monkeypatch, se
         },
     )
     monkeypatch.setattr(email_reports, "get_full_bracket", lambda tid: state["bracket"])
-    monkeypatch.setattr(email_reports, "fetch_match_history", lambda **kwargs: [])
+    monkeypatch.setattr(email_reports, "fetch_court_history", lambda **kwargs: [])
     monkeypatch.setattr(email_reports, "mark_tournament_summary_sent", lambda tid: True)
 
     assert maybe_send_tournament_summary(32) is False, "no winner yet"
@@ -291,3 +291,142 @@ def test_the_report_shows_the_result_from_the_match_row_not_the_live_court(sent)
 def test_without_set_detail_the_report_falls_back_to_the_court_state(sent):
     send_match_report(_match(sets_history=None), _state(), {"report_email": "biuro@atnis.pl"})
     assert "4:1 4:2 0:0" in sent[0]["html"]
+
+
+UNCHANGED_SETS = [
+    {"set_number": 1, "player1_games": 4, "player2_games": 1},
+    {"set_number": 2, "player1_games": 4, "player2_games": 2},
+]
+CORRECTED_SETS = [
+    {"set_number": 1, "player1_games": 6, "player2_games": 4},
+    {"set_number": 2, "player1_games": 6, "player2_games": 3},
+]
+STALE_SETS = [
+    {"set_number": 1, "player1_games": 0, "player2_games": 6},
+    {"set_number": 2, "player1_games": 1, "player2_games": 6},
+]
+
+
+def _report_match(conn, tournament_id, player_a, player_b, winner, sets, ended):
+    wins_a = sum(1 for item in sets if item["player1_games"] > item["player2_games"])
+    wins_b = sum(1 for item in sets if item["player2_games"] > item["player1_games"])
+    match_id = conn.execute(
+        """
+        INSERT INTO matches (
+            court_id, player1_name, player2_name, status, tournament_id, phase,
+            finish_reason, winner_name, sets_history, player1_sets, player2_sets,
+            created_at, updated_at, started_at, finished_at
+        ) VALUES ('report-1', ?, ?, 'finished', ?, 'Grupowa', 'normal', ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (player_a, player_b, tournament_id, winner, json.dumps(sets), wins_a, wins_b, ended, ended, ended, ended),
+    ).lastrowid
+    return match_id
+
+
+def _report_history(conn, tournament_id, player_a, player_b, winner, sets, ended, match_id):
+    score_a = [item["player1_games"] for item in sets]
+    score_b = [item["player2_games"] for item in sets]
+    conn.execute(
+        """
+        INSERT INTO match_history (
+            kort_id, ended_ts, duration_seconds, player_a, player_b, score_a, score_b,
+            phase, match_id, tournament_id, finish_reason, winner_name, sets_history
+        ) VALUES ('report-1', ?, 900, ?, ?, ?, ?, 'Grupowa', ?, ?, 'normal', ?, ?)
+        """,
+        (
+            ended, player_a, player_b, json.dumps(score_a), json.dumps(score_b),
+            match_id, tournament_id, winner, json.dumps(sets),
+        ),
+    )
+
+
+def test_the_summary_reads_the_match_and_keeps_the_row_for_an_unchanged_one(
+    full_app_with_temp_db, sent, monkeypatch,
+):
+    """The summary lists the match score. A match nobody corrected still renders the same row."""
+    from wyniki import database
+
+    tournament_id = database.insert_tournament(
+        "Report Cup", "2026-06-02", "2026-06-03", active=True, report_email="desk@example.com",
+    )
+    database.upsert_court("report-1", name="Kort 1", tournament_id=tournament_id, display_order=1)
+    with database.db_conn() as conn:
+        nora = _report_match(
+            conn, tournament_id, "Nora Feld", "Iris Baum", "Nora Feld", UNCHANGED_SETS, "2026-06-02T12:00:00+00:00",
+        )
+        _report_history(
+            conn, tournament_id, "Nora Feld", "Iris Baum", "Nora Feld", UNCHANGED_SETS,
+            "2026-06-02T12:00:00+00:00", nora,
+        )
+        rita = _report_match(
+            conn, tournament_id, "Rita Blum", "Emma Stahl", "Rita Blum", CORRECTED_SETS, "2026-06-02T10:00:00+00:00",
+        )
+        _report_history(
+            conn, tournament_id, "Rita Blum", "Emma Stahl", "Emma Stahl", STALE_SETS,
+            "2026-06-02T10:00:00+00:00", rita,
+        )
+        conn.commit()
+
+    monkeypatch.setattr(
+        email_reports,
+        "get_full_bracket",
+        lambda tid: {"knockout": {"final": [{"winner": "Nora Feld"}]}},
+    )
+    assert maybe_send_tournament_summary(tournament_id) is True
+    html = sent[0]["html"]
+    assert sent[0]["subject"] == "Report Cup: podsumowanie turnieju"
+    assert "<h3>Przebieg turnieju</h3>" in html
+    assert (
+        '<th align="left">Kort</th><th align="left">Zawodnik A</th>'
+        '<th align="left">Zawodnik B</th><th align="left">Wynik</th>'
+    ) in html
+    unchanged = "<tr><td>Kort 1</td><td>Nora Feld</td><td>Iris Baum</td><td>4:1 4:2</td></tr>"
+    assert unchanged in html
+    assert "<tr><td>Kort 1</td><td>Rita Blum</td><td>Emma Stahl</td><td>6:4 6:3</td></tr>" in html
+    assert "0:6 1:6" not in html
+
+
+SUPER_TIEBREAK = [
+    {"set_number": 1, "player1_games": 4, "player2_games": 2},
+    {"set_number": 2, "player1_games": 2, "player2_games": 4},
+    {"set_number": 3, "player1_games": 10, "player2_games": 8, "is_super_tiebreak": True},
+]
+
+
+def test_the_summary_prints_a_super_tiebreak_and_keeps_a_two_set_row(full_app_with_temp_db, sent, monkeypatch):
+    """A match decided in a super tie-break must not be mailed as a drawn two-setter."""
+    from wyniki import database
+
+    tournament_id = database.insert_tournament(
+        "Tiebreak Cup", "2026-06-04", "2026-06-05", active=True, report_email="desk@example.com",
+    )
+    database.upsert_court("report-1", name="Kort 1", tournament_id=tournament_id, display_order=1)
+    with database.db_conn() as conn:
+        _report_match(
+            conn, tournament_id, "Klara Voss", "Mila Kern", "Klara Voss", SUPER_TIEBREAK, "2026-06-04T10:00:00+00:00",
+        )
+        _report_match(
+            conn, tournament_id, "Tosia Holm", "Ewa Lind", "Tosia Holm", UNCHANGED_SETS, "2026-06-04T12:00:00+00:00",
+        )
+        conn.execute(
+            """
+            INSERT INTO match_history (
+                kort_id, ended_ts, duration_seconds, player_a, player_b, score_a, score_b,
+                phase, tournament_id, finish_reason, winner_name
+            ) VALUES ('report-1', '2026-06-04T11:00:00+00:00', 900, 'Hania Wróbel', 'Zosia Kaczor',
+                      '[6, 3]', '[4, 6]', 'Grupowa', ?, 'normal', 'Hania Wróbel')
+            """,
+            (tournament_id,),
+        )
+        conn.commit()
+
+    monkeypatch.setattr(
+        email_reports,
+        "get_full_bracket",
+        lambda tid: {"knockout": {"final": [{"winner": "Klara Voss"}]}},
+    )
+    assert maybe_send_tournament_summary(tournament_id) is True
+    html = sent[0]["html"]
+    assert "<tr><td>Kort 1</td><td>Klara Voss</td><td>Mila Kern</td><td>4:2 2:4 [10:8]</td></tr>" in html
+    assert "<tr><td>Kort 1</td><td>Tosia Holm</td><td>Ewa Lind</td><td>4:1 4:2</td></tr>" in html
+    assert "<tr><td>Kort 1</td><td>Hania Wróbel</td><td>Zosia Kaczor</td><td>6:4 3:6</td></tr>" in html

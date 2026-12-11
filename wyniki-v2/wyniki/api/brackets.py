@@ -13,7 +13,7 @@ from wyniki.database import (
     generate_knockout_from_standings,
     save_bracket_knockout,
     fetch_bracket_knockout,
-    fetch_match_history,
+    fetch_court_history,
     fetch_players,
     build_public_schedule_payload,
     get_public_tournament_quick_info,
@@ -200,12 +200,11 @@ def public_tournament_history(tid: int):
         return error
     authorized_private = int(tournament.get("is_public") or 0) != 1
     limit, offset = history_page_args(500)
-    history_data = fetch_match_history(
+    history_data = fetch_court_history(
         limit=limit,
         offset=offset,
         tournament_id=tournament["id"],
         public_only=not authorized_private,
-        stats_enabled_only=False,
     )
     return jsonify(history_data)
 

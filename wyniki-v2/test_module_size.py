@@ -30,7 +30,7 @@ RECORDED_LINES = {
     "frontend/src/modules/office/playersView.js": 1135,
     "wyniki/api/office.py": 931,
     "frontend/src/modules/office/autoScheduleView.js": 894,
-    "wyniki/services/office_workflow.py": 934,
+    "wyniki/services/office_workflow.py": 938,
     "wyniki/database/connection.py": 847,
     "frontend/src/overlay.js": 525,
     "wyniki/services/director_commands.py": 702,

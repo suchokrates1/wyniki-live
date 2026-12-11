@@ -1,7 +1,8 @@
 """Match history writes, the legacy history read, and the archive read.
 
-Court history does not use fetch_match_history. It reads finished matches and
-calls fetch_archive_match_history for rows that have no match.
+The court page, the tournament history page and email reports do not use
+fetch_match_history. They read finished matches and call
+fetch_archive_match_history for rows that have no match.
 """
 import json
 from typing import Any
@@ -121,10 +122,11 @@ def fetch_match_history(
     stats_enabled_only: bool = False,
     offset: int = 0,
 ) -> list[dict]:
-    """Legacy history read. Email reports and the tournament page still call this.
+    """Legacy full-table read. No request path calls it.
 
-    The court history page does not: it reads matches. Left in place until those
-    later readers move.
+    The court page, the tournament history page and email reports read finished
+    matches. The office and the group-completion counts still read match_history
+    themselves.
     """
     try:
         with db_conn() as conn:
