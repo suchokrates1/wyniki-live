@@ -5,6 +5,7 @@ from ..config import logger
 
 from .errors import StorageError
 from .connection import db_conn, website_visible_sql
+from .entrant_reads import mismatch
 from .start_numbers import forget_start_numbers
 
 def _normalize_player_name(value: str | None) -> str:
@@ -171,21 +172,86 @@ def _sync_player_name_across_tournament(
     try:
         with db_conn() as conn:
             cursor = conn.cursor()
+            entrant = cursor.execute("SELECT id FROM entrants WHERE player_id = ?", (player_id,)).fetchone()
+            entrant_id = entrant[0] if entrant else None
+            if entrant_id:
+                cursor.execute(
+                    """
+                    UPDATE bracket_group_players
+                    SET player_name = ?, entrant_id = ?
+                    WHERE group_id IN (SELECT id FROM bracket_groups WHERE tournament_id = ?)
+                      AND player_id = ?
+                    """,
+                    (new_name, entrant_id, tournament_id, player_id),
+                )
+            else:
+                cursor.execute(
+                    """
+                    UPDATE bracket_group_players
+                    SET player_name = ?
+                    WHERE group_id IN (SELECT id FROM bracket_groups WHERE tournament_id = ?)
+                      AND player_id = ?
+                    """,
+                    (new_name, tournament_id, player_id),
+                )
+            # A group row that never got a player id still shows the old snapshot.
             cursor.execute(
                 """
                 UPDATE bracket_group_players
                 SET player_name = ?
                 WHERE group_id IN (SELECT id FROM bracket_groups WHERE tournament_id = ?)
-                  AND (player_id = ? OR player_name = ?)
+                  AND player_id IS NULL AND player_name = ?
                 """,
-                (new_name, tournament_id, player_id, old_name),
+                (new_name, tournament_id, old_name),
             )
-            for column in ("player1_name", "player2_name"):
+            namesakes = cursor.execute(
+                """
+                SELECT id FROM bracket_group_players
+                WHERE group_id IN (SELECT id FROM bracket_groups WHERE tournament_id = ?)
+                  AND player_name = ? AND player_id IS NOT NULL AND player_id != ?
+                """,
+                (tournament_id, old_name, player_id),
+            ).fetchall()
+            if namesakes:
+                mismatch("rename_group", player_id=player_id, left_as=old_name, rows=len(namesakes))
+            for column, id_column in (("player1_name", "entrant1_id"), ("player2_name", "entrant2_id")):
+                if entrant_id:
+                    rows = cursor.execute(
+                        f"SELECT id FROM tournament_schedule WHERE tournament_id = ? AND {id_column} = ?",
+                        (tournament_id, entrant_id),
+                    ).fetchall()
+                    # The id is assigned in this update. The trigger still re-resolves when the
+                    # value does not change, and an ambiguous new name would clear it, so it is
+                    # written again once the name has moved.
+                    cursor.execute(
+                        f"""
+                        UPDATE tournament_schedule
+                        SET {column} = ?, {id_column} = ?
+                        WHERE tournament_id = ? AND {id_column} = ?
+                        """,
+                        (new_name, entrant_id, tournament_id, entrant_id),
+                    )
+                    if rows:
+                        marks = ",".join("?" for _ in rows)
+                        cursor.execute(
+                            f"UPDATE tournament_schedule SET {id_column} = ? WHERE id IN ({marks})",
+                            (entrant_id, *[int(row[0]) for row in rows]),
+                        )
+                    others = cursor.execute(
+                        f"""
+                        SELECT id FROM tournament_schedule
+                        WHERE tournament_id = ? AND {column} = ?
+                          AND {id_column} IS NOT NULL AND {id_column} != ?
+                        """,
+                        (tournament_id, old_name, entrant_id),
+                    ).fetchall()
+                    if others:
+                        mismatch("rename_schedule", player_id=player_id, column=column, rows=len(others))
                 cursor.execute(
                     f"""
                     UPDATE tournament_schedule
                     SET {column} = ?
-                    WHERE tournament_id = ? AND {column} = ?
+                    WHERE tournament_id = ? AND {id_column} IS NULL AND {column} = ?
                     """,
                     (new_name, tournament_id, old_name),
                 )

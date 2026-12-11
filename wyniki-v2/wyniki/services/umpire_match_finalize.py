@@ -49,7 +49,10 @@ def _maybe_backfill_match_bracket_context(match: Match) -> dict:
     if match.bracket_group_id and match.phase:
         return {"group_id": match.bracket_group_id, "phase": match.phase, "warning": None}
 
-    bracket_ctx = detect_bracket_context(match.player1_name, match.player2_name, match.tournament_id)
+    bracket_ctx = detect_bracket_context(
+        match.player1_name, match.player2_name, match.tournament_id,
+        entrant1_id=match.entrant1_id, entrant2_id=match.entrant2_id,
+    )
     if not match.bracket_group_id and bracket_ctx.get("group_id"):
         match.bracket_group_id = bracket_ctx["group_id"]
     if not match.phase and bracket_ctx.get("phase"):

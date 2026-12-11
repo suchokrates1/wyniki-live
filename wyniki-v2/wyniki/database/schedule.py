@@ -15,7 +15,7 @@ from ..services.match_result import resolve_match_winner
 
 from .connection import _utc_now, db_conn, fetch_app_settings, upsert_app_settings
 from .write_conn import join_conn
-from .entrant_reads import IDS_FIRST, compare_pick, schedule_pair
+from .entrant_reads import IDS_FIRST, _as_id, compare_pick, mismatch, pair_clause_for, schedule_pair
 from .errors import StorageError
 from .courts import fetch_courts_for_tournament
 from .tournaments import fetch_tournament
@@ -178,6 +178,13 @@ def _schedule_entry_priority(row: sqlite3.Row | dict[str, Any]) -> tuple[int, in
         -row_id,
     )
 
+def _entrant_pair(row: dict[str, Any]) -> frozenset[int] | None:
+    first, second = row.get("entrant1_id"), row.get("entrant2_id")
+    if not first or not second or int(first) == int(second):
+        return None
+    return frozenset((int(first), int(second)))
+
+
 def _rows_are_one_fixture(left: dict[str, Any], right: dict[str, Any]) -> bool:
     """The same pair's two rows are one fixture.
 
@@ -194,12 +201,23 @@ def _rows_are_one_fixture(left: dict[str, Any], right: dict[str, Any]) -> bool:
         and left["round"] == right["round"]
         and label_partition(left).casefold() == label_partition(right).casefold()
     )
-    if same_round:
-        return True
     same_label = str(left["phase"] or "").strip().casefold() == str(right["phase"] or "").strip().casefold()
     if not same_label:
+        same = False
+    else:
+        same = left["category_id"] is None or right["category_id"] is None or left["category_id"] == right["category_id"]
+    # Two namesakes are two fixtures even when the label says they are one.
+    return _one_fixture(left, right, same_round or same)
+
+
+def _one_fixture(left: dict[str, Any], right: dict[str, Any], by_label: bool) -> bool:
+    left_ids, right_ids = _entrant_pair(left), _entrant_pair(right)
+    if left_ids and right_ids and left_ids != right_ids:
+        if by_label:
+            mismatch("schedule_duplicate", left_id=left.get("id"), right_id=right.get("id"),
+                     by_ids=sorted(left_ids), by_names=sorted(right_ids))
         return False
-    return left["category_id"] is None or right["category_id"] is None or left["category_id"] == right["category_id"]
+    return by_label
 
 
 def _prune_duplicate_schedule_entries(cursor: sqlite3.Cursor, tournament_id: int) -> int:
@@ -208,7 +226,7 @@ def _prune_duplicate_schedule_entries(cursor: sqlite3.Cursor, tournament_id: int
     cursor.execute(
         """
         SELECT id, phase, stage, draw, round, category_id, player1_name, player2_name,
-               court_id, scheduled_time, match_id, bracket_group_id, status
+               entrant1_id, entrant2_id, court_id, scheduled_time, match_id, bracket_group_id, status
         FROM tournament_schedule
         WHERE tournament_id = ?
         ORDER BY id
@@ -334,6 +352,8 @@ def _schedule_row_payload(row: sqlite3.Row | dict[str, Any], *, public: bool = F
         "category_id": data.get("category_id"),
         "player1_name": data.get("player1_name") or "",
         "player2_name": data.get("player2_name") or "",
+        "entrant1_id": data.get("entrant1_id"),
+        "entrant2_id": data.get("entrant2_id"),
         "status": data.get("status") or "draft",
         "source_type": data.get("source_type") or "manual",
         "source_ref_id": data.get("source_ref_id"),
@@ -566,26 +586,43 @@ def upsert_tournament_schedule_entries(tournament_id: int, entries: list[dict[st
                     (*values, schedule_id, tournament_id),
                 )
             else:
-                pair_clause, pair_params = _schedule_pair_clause(entry["player1_name"], entry["player2_name"])
+                name_clause, name_params = _schedule_pair_clause(entry["player1_name"], entry["player2_name"])
+                pair_clause, pair_params = pair_clause_for(
+                    raw_entry.get("entrant1_id"), raw_entry.get("entrant2_id"), name_clause, name_params,
+                )
+                ranked = "ORDER BY id" if pair_clause == name_clause else f"ORDER BY {IDS_FIRST}, id"
                 cursor.execute(
                     f"""
                     SELECT id FROM tournament_schedule
                     WHERE tournament_id = ? AND phase = ? AND {pair_clause}
-                    ORDER BY id
+                    {ranked}
                     LIMIT 1
                     """,
                     (tournament_id, entry["phase"], *pair_params),
                 )
                 existing = cursor.fetchone()
+                if pair_clause != name_clause:
+                    cursor.execute(
+                        f"""
+                        SELECT id FROM tournament_schedule
+                        WHERE tournament_id = ? AND phase = ? AND {name_clause}
+                        ORDER BY id LIMIT 1
+                        """,
+                        (tournament_id, entry["phase"], *name_params),
+                    )
+                    compare_pick("schedule_upsert", int(entry.get("match_id") or 0), existing, cursor.fetchone())
                 if existing:
                     schedule_id = int(existing["id"])
+                    side1, side2 = _as_id(raw_entry.get("entrant1_id")), _as_id(raw_entry.get("entrant2_id"))
+                    entrant_sql = ", entrant1_id = ?, entrant2_id = ?" if side1 and side2 else ""
+                    entrant_params = (side1, side2) if side1 and side2 else ()
                     cursor.execute(
-                        """
+                        f"""
                         UPDATE tournament_schedule
                         SET day_date = ?, scheduled_time = ?, court_id = ?, court_label = ?, category_name = ?,
                             bracket_group_id = COALESCE(?, bracket_group_id), group_name = CASE
                                 WHEN COALESCE(?, '') != '' THEN ? ELSE group_name END,
-                            phase = ?, player1_name = ?, player2_name = ?,
+                            phase = ?, player1_name = ?, player2_name = ?{entrant_sql},
                             status = ?, source_type = ?, source_ref_id = ?, match_id = COALESCE(?, match_id),
                             sort_order = ?, notes_public = ?, notes_internal = ?, updated_at = ?
                         WHERE id = ? AND tournament_id = ?
@@ -593,9 +630,10 @@ def upsert_tournament_schedule_entries(tournament_id: int, entries: list[dict[st
                         (
                             entry["day_date"], entry["scheduled_time"], entry["court_id"], entry["court_label"],
                             entry["category_name"], entry["bracket_group_id"], entry["group_name"], entry["group_name"],
-                            entry["phase"], entry["player1_name"], entry["player2_name"], entry["status"],
-                            entry["source_type"], entry["source_ref_id"], entry["match_id"], entry["sort_order"],
-                            entry["notes_public"], entry["notes_internal"], now, schedule_id, tournament_id,
+                            entry["phase"], entry["player1_name"], entry["player2_name"], *entrant_params,
+                            entry["status"], entry["source_type"], entry["source_ref_id"], entry["match_id"],
+                            entry["sort_order"], entry["notes_public"], entry["notes_internal"], now,
+                            schedule_id, tournament_id,
                         ),
                     )
                 else:
@@ -604,10 +642,11 @@ def upsert_tournament_schedule_entries(tournament_id: int, entries: list[dict[st
                         INSERT INTO tournament_schedule (
                             tournament_id, day_date, scheduled_time, court_id, court_label, category_name,
                             bracket_group_id, group_name, phase, player1_name, player2_name, status, source_type,
-                            source_ref_id, match_id, sort_order, notes_public, notes_internal, created_at, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            source_ref_id, match_id, sort_order, notes_public, notes_internal, entrant1_id, entrant2_id,
+                            created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
-                        (tournament_id, *values[:-1], now, now),
+                        (tournament_id, *values[:-1], raw_entry.get("entrant1_id"), raw_entry.get("entrant2_id"), now, now),
                     )
         conn.commit()
         cursor = conn.cursor()
@@ -765,7 +804,10 @@ def _insert_group_round_robin_schedule_entries(
                 continue
             if removed and _group_fixture_key(phase, player1_name, player2_name) in removed:
                 continue
-            pair_clause, pair_params = _schedule_pair_clause(player1_name, player2_name)
+            name_clause, name_params = _schedule_pair_clause(player1_name, player2_name)
+            pair_clause, pair_params = pair_clause_for(
+                player1.get("entrant_id"), player2.get("entrant_id"), name_clause, name_params,
+            )
             cursor.execute(
                 f"""
                 SELECT id FROM tournament_schedule
@@ -779,14 +821,14 @@ def _insert_group_round_robin_schedule_entries(
                 """
                 INSERT INTO tournament_schedule (
                     tournament_id, day_date, category_name, bracket_group_id, group_name, phase,
-                    player1_name, player2_name, status, source_type, source_ref_id, sort_order,
-                    notes_public, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?)
+                    player1_name, player2_name, entrant1_id, entrant2_id, status, source_type,
+                    source_ref_id, sort_order, notes_public, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     tournament_id, default_day, category_name or group_name, group_id, group_name, phase,
-                    player1_name, player2_name, source_type, group_id, next_order,
-                    '', now, now,
+                    player1_name, player2_name, player1.get("entrant_id"), player2.get("entrant_id"),
+                    source_type, group_id, next_order, '', now, now,
                 ),
             )
             next_order += 1

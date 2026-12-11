@@ -78,19 +78,29 @@ def office_groups(tournament_id: int, groups: list[dict[str, Any]]) -> OfficeGro
 
 def finished_group_pair(
     tournament_id: int, phase: str, group_id: int, player1: str, player2: str, by_names: int | None,
+    entrant1_id: int | None = None, entrant2_id: int | None = None,
 ) -> int | None:
     """The finished match of these two group members in this phase, by their entrant ids.
 
     `by_names` is the id the old exact-name lookup found; it is kept when a member has no id, or
-    when that result itself has a side without an id."""
+    when that result itself has a side without an id. Caller ids win over resolving the display
+    name, so two members who share a name stay two members."""
+    from .entrant_reads import _as_id
+
     with db_conn() as conn:
         cursor = conn.cursor()
-        cursor.execute(
-            "SELECT player_name, entrant_id FROM bracket_group_players WHERE group_id = ? AND player_name IN (?, ?)",
-            (group_id, player1, player2),
-        )
-        entrants = {name: entrant for name, entrant in cursor.fetchall()}
-        first, second = entrants.get(player1), entrants.get(player2)
+        passed1, passed2 = _as_id(entrant1_id), _as_id(entrant2_id)
+        first: int | None
+        second: int | None
+        if passed1 and passed2 and passed1 != passed2:
+            first, second = passed1, passed2
+        else:
+            cursor.execute(
+                "SELECT player_name, entrant_id FROM bracket_group_players WHERE group_id = ? AND player_name IN (?, ?)",
+                (group_id, player1, player2),
+            )
+            entrants = {name: entrant for name, entrant in cursor.fetchall()}
+            first, second = entrants.get(player1), entrants.get(player2)
         if not first or not second or first == second:
             return by_names
         cursor.execute(

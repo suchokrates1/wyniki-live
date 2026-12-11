@@ -232,6 +232,26 @@ def office_result_outcome(
     return {"finish_reason": "normal", "winner_name": None, "injured_player_name": None, "result_note": None}
 
 
+def _saved_entrant_ids(
+    player1_name: str, player2_name: str, entrant1_id: Any, entrant2_id: Any, winner_name: str | None,
+) -> tuple[int | None, int | None, int | None]:
+    """The ids the office already resolved, plus the winner's when the name picks one side."""
+    def one(value: Any) -> int | None:
+        try:
+            number = int(value)
+        except (TypeError, ValueError):
+            return None
+        return number or None
+
+    first, second = one(entrant1_id), one(entrant2_id)
+    winner_id = None
+    if winner_name and first and second:
+        on_first, on_second = winner_name == player1_name, winner_name == player2_name
+        if on_first != on_second:
+            winner_id = first if on_first else second
+    return first, second, winner_id
+
+
 def _required_winner(player1_name: str, player2_name: str, player1_sets: int, player2_sets: int) -> str:
     """The winner of a result being saved; a level score has none and is refused."""
     winner = winner_by_sets(player1_name, player2_name, player1_sets, player2_sets)
@@ -472,6 +492,8 @@ def _resolve_office_knockout_slot(
                 'phase': phase or 'Pucharowa',
                 'player1_name': schedule_entry.player1_name,
                 'player2_name': schedule_entry.player2_name,
+                'entrant1_id': schedule_entry.entrant1_id,
+                'entrant2_id': schedule_entry.entrant2_id,
                 'position': 0,
             }, schedule_entry
 
@@ -536,7 +558,12 @@ def _create_office_knockout_match(tournament_id: int, data: dict[str, Any]) -> t
     player1_name = requested_player1 or player1_name
     player2_name = requested_player2 or player2_name
     match_phase = str(slot.get('phase') or data.get('phase') or 'Pucharowa').strip()
-    existing_match = finished_pair_match(tournament_id, match_phase, player1_name, player2_name)
+    entrant1_id = slot.get('entrant1_id') or (getattr(schedule_entry, 'entrant1_id', None) if schedule_entry else None)
+    entrant2_id = slot.get('entrant2_id') or (getattr(schedule_entry, 'entrant2_id', None) if schedule_entry else None)
+    existing_match = finished_pair_match(
+        tournament_id, match_phase, player1_name, player2_name,
+        entrant1_id=entrant1_id, entrant2_id=entrant2_id,
+    )
     if existing_match:
         raise OfficeWorkflowError('This knockout match already has a result. Edit the existing result instead.', 409)
 
@@ -554,10 +581,16 @@ def _create_office_knockout_match(tournament_id: int, data: dict[str, Any]) -> t
         winner_name = _required_winner(player1_name, player2_name, player1_sets, player2_sets)
 
     now = utc_now_iso()
+    side1, side2, winner_id = _saved_entrant_ids(
+        player1_name, player2_name, entrant1_id, entrant2_id, winner_name,
+    )
     match = Match(
         court_id=(data.get('court_id') or (schedule_entry.court_id if schedule_entry else '') or f"office-{tournament_id}"),
         player1_name=player1_name,
         player2_name=player2_name,
+        entrant1_id=side1,
+        entrant2_id=side2,
+        winner_entrant_id=winner_id,
         tournament_id=tournament_id,
         phase=match_phase,
         created_at=_recorded_at(data, now),
@@ -626,9 +659,16 @@ def _create_office_group_match(tournament_id: int, data: dict[str, Any]) -> tupl
         raise OfficeWorkflowError('Unsupported group-stage phase')
     phase = normalize_group_stage_phase(raw_phase)
 
-    named = finished_pair_match(tournament_id, phase, player1_name, player2_name, bracket_group_id=group_id)
+    entrant1_id = (schedule_entry or {}).get("entrant1_id")
+    entrant2_id = (schedule_entry or {}).get("entrant2_id")
+    named = finished_pair_match(
+        tournament_id, phase, player1_name, player2_name, bracket_group_id=group_id,
+        entrant1_id=entrant1_id, entrant2_id=entrant2_id,
+    )
     existing_match = finished_group_pair(
-        tournament_id, phase, group_id, player1_name, player2_name, int(named.id) if named else None)
+        tournament_id, phase, group_id, player1_name, player2_name, int(named.id) if named else None,
+        entrant1_id=entrant1_id, entrant2_id=entrant2_id,
+    )
     if existing_match or archive_group_result(
         tournament_id, phase, group_id, player1_name, player2_name, player_groups,
     ):
@@ -644,10 +684,17 @@ def _create_office_group_match(tournament_id: int, data: dict[str, Any]) -> tupl
         raise OfficeWorkflowError(str(exc)) from exc
 
     now = utc_now_iso()
+    group_winner = outcome["winner_name"] or winner_by_sets(player1_name, player2_name, player1_sets, player2_sets)
+    side1, side2, winner_id = _saved_entrant_ids(
+        player1_name, player2_name, entrant1_id, entrant2_id, group_winner,
+    )
     match = Match(
         court_id=(data.get('court_id') or (schedule_entry or {}).get('court_id') or f"office-{tournament_id}"),
         player1_name=player1_name,
         player2_name=player2_name,
+        entrant1_id=side1,
+        entrant2_id=side2,
+        winner_entrant_id=winner_id,
         tournament_id=tournament_id,
         bracket_group_id=group_id,
         phase=phase,

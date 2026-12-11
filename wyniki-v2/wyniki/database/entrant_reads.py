@@ -210,18 +210,64 @@ def group_matches(
 
 IDS_FIRST = "CASE WHEN entrant1_id IS NOT NULL AND entrant2_id IS NOT NULL THEN 0 ELSE 1 END"
 
+
+def _as_id(value: Any) -> int | None:
+    if isinstance(value, bool) or value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return number or None
+
+
+def pair_clause_for(
+    first: Any, second: Any, name_clause: str, name_params: tuple[Any, ...],
+) -> tuple[str, tuple[Any, ...]]:
+    """SQL for one pair: the two entrant ids, either side round.
+
+    A row missing an id still matches by name. Without two distinct ids the clause is the
+    name comparison alone."""
+    left, right = _as_id(first), _as_id(second)
+    if not left or not right or left == right:
+        return name_clause, tuple(name_params)
+    clause = (f"((entrant1_id = ? AND entrant2_id = ?) OR (entrant1_id = ? AND entrant2_id = ?)"
+              f" OR ((entrant1_id IS NULL OR entrant2_id IS NULL) AND {name_clause}))")
+    return clause, (left, right, right, left, *name_params)
+
+
 def schedule_pair(
     cursor: sqlite3.Cursor, match_id: int, name_clause: str, name_params: tuple[Any, ...],
 ) -> tuple[str, tuple[Any, ...]]:
-    """SQL for the plan rows of this match's pair: by its two entrant ids, either side round.
-    A plan row missing an id is still matched by name; a match without ids uses only names."""
+    """The plan rows of this match's pair. A match without ids uses only names."""
     ids = cursor.execute("SELECT entrant1_id, entrant2_id FROM matches WHERE id = ?", (match_id,)).fetchone()
-    if not ids or not ids[0] or not ids[1] or ids[0] == ids[1]:
-        return name_clause, tuple(name_params)
-    first, second = ids[0], ids[1]
-    clause = (f"((entrant1_id = ? AND entrant2_id = ?) OR (entrant1_id = ? AND entrant2_id = ?)"
-              f" OR ((entrant1_id IS NULL OR entrant2_id IS NULL) AND {name_clause}))")
-    return clause, (first, second, second, first, *name_params)
+    first, second = (ids[0], ids[1]) if ids else (None, None)
+    return pair_clause_for(first, second, name_clause, name_params)
+
+
+def _value(row: Any, key: str) -> Any:
+    if row is None:
+        return None
+    try:
+        return row[key]
+    except (KeyError, IndexError, TypeError):
+        return getattr(row, key, None)
+
+
+def choose_id_row(area: str, by_ids: Any, by_names: Any, *, known: bool, **fields: object) -> Any:
+    """The row the ids pick. The name row stands only when the ids cannot judge it.
+
+    Same rule as the knockout slot pick: a difference is logged and the ids win; a name row
+    that itself carries two other entrants is not this pair."""
+    if by_ids is not None and by_names is not None and _value(by_ids, "id") == _value(by_names, "id"):
+        return by_ids
+    named_ids = bool(_value(by_names, "entrant1_id") and _value(by_names, "entrant2_id"))
+    if by_ids is None and by_names is not None and known and named_ids:
+        mismatch(area, by_ids=None, by_names=_value(by_names, "id"), **fields)
+        return None
+    if by_ids is not None or (known and by_names is not None):
+        mismatch(area, by_ids=_value(by_ids, "id"), by_names=_value(by_names, "id"), **fields)
+    return by_ids if by_ids is not None else by_names
 
 
 def compare_pick(area: str, match_id: int, by_ids: Any, by_names: Any) -> None:
