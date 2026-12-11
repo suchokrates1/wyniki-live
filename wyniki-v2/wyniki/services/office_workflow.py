@@ -816,6 +816,7 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
         history.winner_name = outcome["winner_name"]
         history.injured_player_name = outcome["injured_player_name"]
         history.result_note = outcome["result_note"]
+        linked_group = None
         if history.match_id:
             match = first_row_where(Match, id=history.match_id, tournament_id=tournament_id)
             if match:
@@ -828,19 +829,22 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
                 match.player2_sets = player2_sets
                 match.sets_history = json.dumps(sets_history)
                 match.updated_at = utc_now_iso()
-                group_name = group_lookup.get(int(match.bracket_group_id)) if match.bracket_group_id else None
+                if match.bracket_group_id:
+                    linked_group = int(match.bracket_group_id)
+                group_name = group_lookup.get(linked_group) if linked_group else None
                 _sync_office_match_history(match, group_name)
         commit_writes()
         if history.match_id:
+            # A rematch label is the same in every group, so the phase text cannot pick the row.
+            if linked_group is None and is_group_play(history.phase):
+                linked_group = player_groups.group_of(history.player_a, history.player_b, history.match_id)
             link_schedule_to_match(
                 tournament_id,
                 history.match_id,
                 player1_name=history.player_a,
                 player2_name=history.player_b,
                 phase=history.phase,
-                bracket_group_id=(
-                    player_groups.group_of(history.player_a, history.player_b, history.match_id)
-                    if is_group_play(history.phase, rematch=False) else None),
+                bracket_group_id=linked_group,
             )
             if _is_knockout_phase(history.phase):
                 correct_knockout_result(history.match_id, tournament_id, previous_history_winner)
