@@ -386,6 +386,71 @@ def test_rejected_and_test_items_do_not_fail_the_rest_of_the_batch(umpire_app, m
     assert uuids == {"good-1"}
 
 
+def test_negative_or_non_integer_counters_are_rejected_and_the_rest_of_the_batch_proceeds(umpire_app):
+    _tournament, court, _other, schedule_id = _cup()
+    client = umpire_app.test_client()
+    negative_sets = {
+        "player1_sets": -1, "player2_sets": 0, "sets_history": SETS,
+    }
+    negative_points = {
+        "player1_sets": 2, "player2_sets": 0, "player2_points": -3, "sets_history": SETS,
+    }
+    fractional_games = [{
+        "set_number": 1, "player1_games": 1.5, "player2_games": 1, "tiebreak_loser_points": None,
+    }]
+    negative_tiebreak = [{
+        "set_number": 1, "player1_games": 4, "player2_games": 6, "tiebreak_loser_points": -1,
+    }]
+    text_games = [{
+        "set_number": 1, "player1_games": "4", "player2_games": 1, "tiebreak_loser_points": None,
+    }]
+    response = _reconcile(client, [
+        _item(court, "good-score", schedule_id),
+        _item(court, "neg-sets", schedule_id, score=negative_sets),
+        _item(court, "neg-points", schedule_id, score=negative_points),
+        _item(court, "float-games", schedule_id, score={"player1_sets": 2, "player2_sets": 0, "sets_history": fractional_games}),
+        _item(court, "neg-tb", schedule_id, score={"player1_sets": 1, "player2_sets": 0, "sets_history": negative_tiebreak}),
+        _item(court, "text-games", schedule_id, score={"player1_sets": 2, "player2_sets": 0, "sets_history": text_games}),
+    ])
+    assert response.status_code == 200, response.get_data(as_text=True)
+    results = response.get_json()["results"]
+    assert results[0]["status"] == "created"
+    assert [row["status"] for row in results[1:]] == ["rejected"] * 5
+    assert all(row["reason"] for row in results[1:])
+    from wyniki import database
+
+    with database.db_conn() as conn:
+        uuids = {row["client_match_uuid"] for row in conn.execute("SELECT client_match_uuid FROM matches")}
+    assert uuids == {"good-score"}
+
+
+def test_a_duration_past_four_hours_is_not_stored_and_a_shorter_one_shows_in_history(umpire_app):
+    tournament_id, court, _other, _schedule = _cup()
+    client = umpire_app.test_client()
+    now = _now()
+    start_ms = int((now - timedelta(hours=4)).timestamp() * 1000)
+    ended = _iso(now - timedelta(minutes=5))
+    too_long = 4 * 60 * 60 + 30 * 60
+    kept = 3 * 60 * 60 + 59 * 60
+
+    long_match = _create(client, court, "dur-long", start_ms=start_ms)
+    assert client.post(f"/api/matches/{long_match['id']}/finish", json={
+        "finish_reason": "normal", "ended_at": ended, "duration_seconds": too_long,
+    }).status_code == 200
+    short_match = _create(client, court, "dur-short", start_ms=start_ms)
+    assert client.post(f"/api/matches/{short_match['id']}/finish", json={
+        "finish_reason": "normal", "ended_at": ended, "duration_seconds": kept,
+    }).status_code == 200
+
+    assert _match(long_match["id"])["duration_seconds"] != too_long
+    assert _match(short_match["id"])["duration_seconds"] == kept
+    from wyniki import database
+
+    history = {row["match_id"]: row for row in database.fetch_court_history(tournament_id=tournament_id)}
+    assert history[short_match["id"]]["duration_seconds"] == kept
+    assert history[long_match["id"]]["duration_seconds"] != too_long
+
+
 def test_more_than_fifty_matches_is_rejected(umpire_app):
     _tournament, court, _other, schedule_id = _cup()
     client = umpire_app.test_client()

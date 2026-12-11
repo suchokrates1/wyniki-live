@@ -3,16 +3,17 @@
 `finished_at` becomes `ended_at` when the device clock sits between the match
 start and a short skew past now, and is not older than 14 days. Anything else
 is ignored and the caller keeps today's arrival time. `duration_seconds` is
-kept only for a clock that actually ran and stayed under six hours.
+kept only when `plausible_duration` would show it in court history.
 """
 from __future__ import annotations
 
 from datetime import datetime, timedelta, UTC
 from typing import Any
 
+from .match_result import plausible_duration
+
 _FUTURE = timedelta(minutes=2)
 _AGE = timedelta(days=14)
-_MAX_DURATION_SECONDS = 6 * 3600
 
 
 def device_timestamp(value: Any) -> datetime | None:
@@ -47,12 +48,14 @@ def accepted_ended_at(ended_at: Any, started_at: Any, now: datetime | None = Non
 
 
 def accepted_duration_seconds(value: Any) -> int | None:
-    """The match clock when `0 < value < 6 h`. Anything else is left untouched."""
+    """The match clock when it is a positive int `plausible_duration` will keep.
+
+    A bool is an int in Python and is not a clock. A float or a numeric string is
+    not the integer the tablet sends. The 4-hour ceiling is `plausible_duration`'s.
+    """
     if isinstance(value, bool) or not isinstance(value, int):
         return None
-    if 0 < value < _MAX_DURATION_SECONDS:
-        return value
-    return None
+    return plausible_duration(value)
 
 
 def apply_tablet_finish_clock(match: Any, data: dict | None, *, overwrite: bool, now: datetime | None = None) -> None:

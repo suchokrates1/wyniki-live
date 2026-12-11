@@ -223,10 +223,10 @@ def _invalid_item(item: dict, match: Match | None) -> str | None:
         return "invalid item"
     try:
         _set_rows(score.get("sets_history"))
-        _count(score.get("player1_sets"))
-        _count(score.get("player2_sets"))
+        for key in ("player1_sets", "player2_sets", "player1_games", "player2_games", "player1_points", "player2_points"):
+            _count(score.get(key))
     except ValueError:
-        return "invalid item"
+        return "score counters must be nonnegative integers"
     player1 = match.player1_name if match is not None else item.get("player1_name")
     player2 = match.player2_name if match is not None else item.get("player2_name")
     players = {player1, player2}
@@ -282,14 +282,12 @@ def _summary(p1_sets: Any, p2_sets: Any, history: Any, winner: Any) -> str:
 
 
 def _count(value: Any) -> int:
-    if value is None or value == "":
+    """A missing counter is zero. A present one is a nonnegative int, nothing else."""
+    if value is None:
         return 0
-    if isinstance(value, bool) or isinstance(value, float):
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         raise ValueError("invalid score")
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        raise ValueError("invalid score") from None
+    return value
 
 
 def _result(item: Any, status: str, match_id: int | None, reason: str | None) -> dict[str, Any]:

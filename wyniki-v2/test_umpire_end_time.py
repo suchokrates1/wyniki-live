@@ -32,11 +32,14 @@ def test_ended_at_is_kept_only_inside_the_window():
     assert accepted_ended_at("", STARTED, NOW) is None
 
 
-def test_duration_is_kept_only_between_zero_and_six_hours():
+def test_duration_uses_the_history_limit():
+    """Same ceiling as court history: 4 hours is kept, anything past it is not."""
+    four_hours = 4 * 60 * 60
     assert accepted_duration_seconds(1) == 1
-    assert accepted_duration_seconds(6 * 3600 - 1) == 6 * 3600 - 1
+    assert accepted_duration_seconds(four_hours) == four_hours
+    assert accepted_duration_seconds(3 * 60 * 60 + 59 * 60) == 3 * 60 * 60 + 59 * 60
+    assert accepted_duration_seconds(four_hours + 30 * 60) is None
     assert accepted_duration_seconds(0) is None
-    assert accepted_duration_seconds(6 * 3600) is None
     assert accepted_duration_seconds(-5) is None
     assert accepted_duration_seconds(True) is None
     assert accepted_duration_seconds(2228.0) is None
