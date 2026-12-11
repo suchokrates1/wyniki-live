@@ -14,6 +14,7 @@ from ..database import (
     get_tournament_id_for_court,
     latest_match_with_uuid,
 )
+from ..database.phase_columns import code_written_matches
 from ..db_models import Match, MatchStatistics, utc_now_iso
 from . import web_push
 from .court_manager import STATE_LOCK, ensure_court_state
@@ -111,6 +112,7 @@ def create_umpire_match(data: dict) -> tuple[dict, int]:
     apply_match_start_from_payload(match, data)
     add_row(match)
     commit_writes()
+    code_written_matches()
 
     _link_match_schedule_if_possible(match, status="in_progress")
     if match.tournament_id:
@@ -215,6 +217,7 @@ def update_umpire_match(match: Match, data: dict) -> dict:
     match.updated_at = utc_now_iso()
 
     commit_writes()
+    code_written_matches()
     if became_finished:
         _publish_match_finished(match)
         return match.to_dict()
@@ -278,12 +281,9 @@ def save_umpire_statistics(match: Match, data: dict) -> tuple[dict, int]:
     commit_writes()
 
     logger.info(
-        "match_stats_saved",
-        match_id=match_id,
-        player1_aces=stats.player1_aces,
-        player1_double_faults=stats.player1_double_faults,
-        player2_aces=stats.player2_aces,
-        player2_double_faults=stats.player2_double_faults,
+        "match_stats_saved", match_id=match_id,
+        player1_aces=stats.player1_aces, player1_double_faults=stats.player1_double_faults,
+        player2_aces=stats.player2_aces, player2_double_faults=stats.player2_double_faults,
     )
     return {"message": "Statistics received successfully"}, 200
 
