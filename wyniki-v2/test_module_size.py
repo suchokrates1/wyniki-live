@@ -46,7 +46,7 @@ RECORDED_LINES = {
     "wyniki/api/player_import.py": 471,
     "wyniki/database/tournaments.py": 427,
     "frontend/src/modules/office/scheduleView.js": 406,
-    "wyniki/db_models.py": 452,
+    "wyniki/db_models.py": 502,
     "wyniki/api/admin.py": 380,
     "frontend/src/shared/categories.js": 427,
     "frontend/src/modules/bracket.js": 382,

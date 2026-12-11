@@ -308,7 +308,7 @@ def test_a_pair_reuses_a_category_of_that_name_and_gets_a_start_number(conn):
 
 
 def test_the_app_start_leaves_the_entrants_table_to_the_migration(tmp_path, monkeypatch):
-    """create_all() runs before the migrations; a mapped entrants table would lose its keys."""
+    """The entrants table is the migration's: its CHECK and foreign keys survive app start."""
     db_path = tmp_path / "app-start.sqlite3"
     monkeypatch.setenv("DATABASE_PATH", str(db_path))
     from wyniki.config import settings

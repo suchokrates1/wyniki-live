@@ -1,8 +1,7 @@
-"""The schema is built by hand-written DDL and read through two layers; they must agree.
+"""The schema is built by the numbered migrations and read through the ORM; they must agree.
 
-init_db() creates tables and patches older databases with ALTERs in the same pass, while
-SQLAlchemy models describe the same tables for the ORM half of the app. A column added on
-one side only is invisible until a request touches it during a tournament.
+init_db() runs the migrations. SQLAlchemy models describe the same tables. A column added
+on one side only is invisible until a request touches it during a tournament.
 """
 from __future__ import annotations
 
@@ -96,6 +95,60 @@ def test_production_schema_migrates_to_the_fresh_one_except_the_listed_drift(dat
         "The migrated production schema no longer matches the listed drift. "
         f"New: {sorted(set(found) - set(listed))}; fixed (remove from the list): {sorted(set(listed) - set(found))}"
     )
+
+
+def test_create_all_matches_the_schema_the_migrations_build(tmp_path):
+    """An empty file built by the models and one built by the migrations are the same schema."""
+    import sqlite3
+
+    from sqlalchemy import create_engine
+
+    from wyniki.database.schema_master import normalised_sqlite_master
+    from wyniki.db_models import db
+
+    created = tmp_path / "models.sqlite3"
+    migrated = tmp_path / "migrations.sqlite3"
+    engine = create_engine(f"sqlite:///{created}")
+    db.metadata.create_all(engine)
+    engine.dispose()
+
+    from wyniki.database.migrations import migrate
+
+    connection = sqlite3.connect(migrated)
+    try:
+        migrate(connection)
+    finally:
+        connection.close()
+
+    models, migrations = sqlite3.connect(created), sqlite3.connect(migrated)
+    try:
+        assert normalised_sqlite_master(models) == normalised_sqlite_master(migrations)
+    finally:
+        models.close()
+        migrations.close()
+
+
+def test_init_db_twice_keeps_the_schema_and_the_row_counts(database):
+    """A second start on an up-to-date file leaves the schema and the row counts unchanged."""
+    import sqlite3
+
+    from wyniki import database as db
+    from wyniki.database.schema_master import normalised_sqlite_master, row_counts
+
+    connection = sqlite3.connect(database)
+    try:
+        schema, counts = normalised_sqlite_master(connection), row_counts(connection)
+    finally:
+        connection.close()
+
+    db.init_db()
+
+    connection = sqlite3.connect(database)
+    try:
+        assert normalised_sqlite_master(connection) == schema
+        assert row_counts(connection) == counts
+    finally:
+        connection.close()
 
 
 def test_orm_models_match_the_tables_init_db_creates(database):
