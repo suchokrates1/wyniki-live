@@ -60,7 +60,9 @@ def measured_match_durations() -> list[tuple[int, str]]:
 
     Only `match_statistics` is read: `match_history.duration_seconds` is
     polluted by timers left running, with a median of 8.5 hours for one-set
-    matches, so it would wreck any pace calculation.
+    matches, so it would wreck any pace calculation. `matches.duration_seconds`
+    is a copy of that history clock and is not a sample either. `match_history`
+    is not read.
     """
     with db_conn() as conn:
         rows = conn.execute("""

@@ -19,7 +19,7 @@ def fixtures_for_day(tournament_id: int, day_date: str) -> list[dict[str, Any]]:
                    ts.player1_name, ts.player2_name, ts.category_name, ts.group_name, ts.match_id,
                    COALESCE(c.display_order, 9999) AS court_display_order,
                    m.status AS match_status, m.started_at, m.created_at AS match_created_at,
-                   m.updated_at AS match_updated_at, m.live_state, m.match_config,
+                   m.updated_at AS match_updated_at, m.finished_at, m.live_state, m.match_config,
                    m.player1_sets, m.player2_sets, m.player1_games, m.player2_games,
                    m.sets_history, m.finish_reason,
                    s.match_duration_ms
@@ -59,8 +59,9 @@ def live_matches_on_courts(court_ids: list[str]) -> dict[str, dict[str, Any]]:
 def measured_matches_for_model() -> list[dict[str, Any]]:
     """Every match the referee app timed, with what the duration model needs.
 
-    Only `match_statistics.match_duration_ms` is trusted: `match_history.duration_seconds`
-    is polluted by timers left running (hours-long "matches").
+    The sample stays `match_statistics.match_duration_ms`. `matches.duration_seconds`
+    was copied from `match_history`, whose timers were left running, so folding it
+    in would move every category median. `match_history` itself is not read.
     """
     with db_conn() as conn:
         rows = conn.execute("""
