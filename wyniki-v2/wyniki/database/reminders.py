@@ -58,11 +58,9 @@ def live_match_on_court(court_id: str) -> dict[str, Any] | None:
 def measured_match_durations() -> list[tuple[int, str]]:
     """(duration in ms, sets history) for matches the referee app timed.
 
-    Only `match_statistics` is read: `match_history.duration_seconds` is
-    polluted by timers left running, with a median of 8.5 hours for one-set
-    matches, so it would wreck any pace calculation. `matches.duration_seconds`
-    is a copy of that history clock and is not a sample either. `match_history`
-    is not read.
+    Only `match_statistics` is read. A duration copied from a clock left running
+    has a median of 8.5 hours for one-set matches, so it would wreck any pace
+    calculation. `matches.duration_seconds` is that copy and is not a sample.
     """
     with db_conn() as conn:
         rows = conn.execute("""

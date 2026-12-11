@@ -1,4 +1,4 @@
-"""What the public player profile is built from: entries and match history that count.
+"""What the public player profile is built from: entries and finished matches that count.
 
 A tournament counts when it is public, is not a simulation, and has statistics turned
 on. That rule lived in the admin blueprint beside the queries it filtered; both belong
@@ -7,9 +7,9 @@ here, so a handler asks for "the matches that count" instead of spelling it out 
 from __future__ import annotations
 
 
-from sqlalchemy import func, or_
+from sqlalchemy import func
 
-from ..db_models import GlobalPlayer, Match, MatchHistory, Player, Tournament, db
+from ..db_models import GlobalPlayer, Match, Player, Tournament, db
 
 
 def website_tournament_filter():
@@ -22,12 +22,33 @@ def website_stats_filter():
     return website_tournament_filter() & (Tournament.stats_enabled == 1)
 
 
-def _history_of_counting_tournaments():
-    """A history row with no tournament is from before they were recorded; it counts."""
+class ProfileMatch:
+    """One finished match, with the field names the profile already reads."""
+
+    def __init__(self, match: Match):
+        self.id = match.id
+        self.match_id = match.id
+        self.player_a = match.player1_name
+        self.player_b = match.player2_name
+        self.winner_name = match.winner_name
+        self.phase = match.phase
+        self.category = match.category
+        self.ended_ts = match.finished_at or match.updated_at
+        self.duration_seconds = match.duration_seconds or 0
+        self.sets_history = match.sets_history
+        self.score_a = None
+        self.score_b = None
+        self.tournament_id = match.tournament_id
+
+
+def _counting_finished():
+    """A finished match with no tournament is from before they were recorded; it counts."""
     return (
-        db.session.query(MatchHistory)
-        .outerjoin(Tournament, MatchHistory.tournament_id == Tournament.id)
-        .filter((MatchHistory.tournament_id.is_(None)) | website_stats_filter())
+        db.session.query(Match)
+        .outerjoin(Tournament, Match.tournament_id == Tournament.id)
+        .filter(Match.status == "finished")
+        .filter(func.lower(func.coalesce(Match.finish_reason, "normal")) != "test")
+        .filter((Match.tournament_id.is_(None)) | website_stats_filter())
     )
 
 
@@ -61,27 +82,18 @@ def counting_entries_named(first_name: str | None, last_name: str) -> list[Playe
     )
 
 
-def counting_history_for(name: str) -> list[MatchHistory]:
-    """Those matches, newest first."""
-    return (
-        _history_of_counting_tournaments()
-        .filter(or_(MatchHistory.player_a == name, MatchHistory.player_b == name))
-        .order_by(MatchHistory.ended_ts.desc())
-        .all()
-    )
-
-
-def counting_history_of_matches(match_ids) -> list[MatchHistory]:
-    """The counting history rows of these matches, newest first."""
+def counting_matches_of(match_ids) -> list[ProfileMatch]:
+    """The counting finished matches among these ids, newest end first."""
     ids = sorted({int(mid) for mid in match_ids if mid})
     if not ids:
         return []
-    return (
-        _history_of_counting_tournaments()
-        .filter(MatchHistory.match_id.in_(ids))
-        .order_by(MatchHistory.ended_ts.desc())
+    rows = (
+        _counting_finished()
+        .filter(Match.id.in_(ids))
+        .order_by(func.coalesce(Match.finished_at, Match.updated_at).desc())
         .all()
     )
+    return [ProfileMatch(row) for row in rows]
 
 
 def phases_of_matches(match_ids) -> dict[int, str]:

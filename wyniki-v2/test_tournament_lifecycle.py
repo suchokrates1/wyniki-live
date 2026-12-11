@@ -4,6 +4,25 @@ from datetime import datetime, timedelta, UTC
 from werkzeug.security import check_password_hash, generate_password_hash
 
 
+def _public_result(database, tournament_id, player_a, player_b, ended, kort_id="court"):
+    sets = json.dumps([
+        {"set_number": 1, "player1_games": 4, "player2_games": 1},
+        {"set_number": 2, "player1_games": 4, "player2_games": 2},
+    ])
+    with database.db_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO matches (
+                court_id, player1_name, player2_name, status, tournament_id, phase,
+                finish_reason, winner_name, sets_history, player1_sets, player2_sets,
+                created_at, updated_at, finished_at, duration_seconds
+            ) VALUES (?, ?, ?, 'finished', ?, 'Grupowa', 'normal', ?, ?, 2, 0, ?, ?, ?, 1200)
+            """,
+            (kort_id, player_a, player_b, tournament_id, player_a, sets, ended, ended, ended),
+        )
+        conn.commit()
+
+
 @pytest.fixture()
 def app_with_temp_db(tmp_path, monkeypatch):
     db_path = tmp_path / "wyniki.sqlite3"
@@ -888,13 +907,6 @@ def test_delete_tournament_removes_owned_data(app_with_temp_db):
             (match_id, "Test Player", 120000, "basic"),
         )
         cursor.execute(
-            """
-            INSERT INTO match_history (kort_id, ended_ts, duration_seconds, player_a, player_b, match_id, tournament_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (f"t{tournament_id}-1", "2026-04-26T00:00:00Z", 120, "Test Player", "Other Player", match_id, tournament_id),
-        )
-        cursor.execute(
             "INSERT INTO bracket_groups (tournament_id, name, order_num) VALUES (?, ?, ?)",
             (tournament_id, "A", 1),
         )
@@ -1664,18 +1676,7 @@ def test_private_simulation_is_hidden_from_public_tournament_endpoints(full_app_
     )
     database.insert_player(public_id, "Public Player", first_name="Public", last_name="Player", country="PL")
     database.insert_player(private_id, "Private Player", first_name="Private", last_name="Player", country="PL")
-    database.insert_match_history({
-        "kort_id": "private-1",
-        "ended_ts": "2026-04-26T12:00:00Z",
-        "duration_seconds": 1200,
-        "player_a": "Private Player",
-        "player_b": "Private Opponent",
-        "score_a": [4, 4],
-        "score_b": [1, 2],
-        "category": "B1",
-        "phase": "Grupowa",
-        "tournament_id": private_id,
-    })
+    _public_result(database, private_id, "Private Player", "Private Opponent", "2026-04-26T12:00:00Z", "private-1")
 
     client = full_app_with_temp_db.test_client()
     list_response = client.get("/api/tournament/list")
@@ -1802,42 +1803,9 @@ def test_public_history_defaults_to_active_public_tournament(full_app_with_temp_
         access_key="secret-key",
     )
     active_id = database.insert_tournament("Active Public Cup", "2026-04-26", "2026-04-27", active=True)
-    database.insert_match_history({
-        "kort_id": "inactive-1",
-        "ended_ts": "2026-04-26T10:00:00Z",
-        "duration_seconds": 1200,
-        "player_a": "Inactive Player",
-        "player_b": "Inactive Opponent",
-        "score_a": [4, 4],
-        "score_b": [1, 2],
-        "category": "B1",
-        "phase": "Grupowa",
-        "tournament_id": inactive_id,
-    })
-    database.insert_match_history({
-        "kort_id": "private-1",
-        "ended_ts": "2026-04-26T11:00:00Z",
-        "duration_seconds": 1200,
-        "player_a": "Private Player",
-        "player_b": "Private Opponent",
-        "score_a": [4, 4],
-        "score_b": [1, 2],
-        "category": "B1",
-        "phase": "Grupowa",
-        "tournament_id": private_id,
-    })
-    database.insert_match_history({
-        "kort_id": "active-1",
-        "ended_ts": "2026-04-26T12:00:00Z",
-        "duration_seconds": 1200,
-        "player_a": "Active Player",
-        "player_b": "Active Opponent",
-        "score_a": [4, 4],
-        "score_b": [1, 2],
-        "category": "B1",
-        "phase": "Grupowa",
-        "tournament_id": active_id,
-    })
+    _public_result(database, inactive_id, "Inactive Player", "Inactive Opponent", "2026-04-26T10:00:00Z", "inactive-1")
+    _public_result(database, private_id, "Private Player", "Private Opponent", "2026-04-26T11:00:00Z", "private-1")
+    _public_result(database, active_id, "Active Player", "Active Opponent", "2026-04-26T12:00:00Z", "active-1")
 
     client = full_app_with_temp_db.test_client()
     default_response = client.get("/api/history")
@@ -1932,30 +1900,8 @@ def test_stats_disabled_tournament_does_not_count_in_public_player_stats(full_ap
         last_name="Nowak",
         gender="F",
     )
-    database.insert_match_history({
-        "kort_id": "public-1",
-        "ended_ts": "2026-04-26T10:00:00Z",
-        "duration_seconds": 1200,
-        "player_a": "Ada Nowak",
-        "player_b": "Public Opponent",
-        "score_a": [4, 4],
-        "score_b": [1, 2],
-        "category": "B1",
-        "phase": "Grupowa",
-        "tournament_id": public_id,
-    })
-    database.insert_match_history({
-        "kort_id": "sim-1",
-        "ended_ts": "2026-04-26T11:00:00Z",
-        "duration_seconds": 1200,
-        "player_a": "Ada Nowak",
-        "player_b": "Simulation Opponent",
-        "score_a": [4, 4],
-        "score_b": [1, 2],
-        "category": "B1",
-        "phase": "Grupowa",
-        "tournament_id": simulation_id,
-    })
+    _public_result(database, public_id, "Ada Nowak", "Public Opponent", "2026-04-26T10:00:00Z", "public-1")
+    _public_result(database, simulation_id, "Ada Nowak", "Simulation Opponent", "2026-04-26T11:00:00Z", "sim-1")
 
     public_player = next(p for p in database.fetch_players(public_id) if p["id"] == public_player_id)
     client = full_app_with_temp_db.test_client()
@@ -2182,41 +2128,8 @@ def test_shifted_history_names_do_not_complete_unfinished_group(full_app_with_te
         # Group B complete.
         insert_finished("Group B One", "Group B Two", group_b, "2026-04-26T13:00:00")
         insert_finished("Group B One", "Group B Three", group_b, "2026-04-26T14:00:00")
-        foreign_match_id = insert_finished("Group B Two", "Group B Three", group_b, "2026-04-26T15:00:00")
+        insert_finished("Group B Two", "Group B Three", group_b, "2026-04-26T15:00:00")
         conn.commit()
-
-    # Name-shifted history: foreign match_id, but both names from unfinished group A.
-    database.insert_match_history({
-        "kort_id": f"t{tournament_id}-1",
-        "ended_ts": "2026-04-26T15:00:00Z",
-        "duration_seconds": 1800,
-        "player_a": "Group A Three",
-        "player_b": "Group A Four",
-        "score_a": [4, 4],
-        "score_b": [0, 0],
-        "category": "B3",
-        "phase": "Grupowa",
-        "tournament_id": tournament_id,
-        "match_id": foreign_match_id,
-        "winner_name": "Group B Two",
-        "finish_reason": "normal",
-    })
-    # Second phantom row that used to push the count from 4 to 6.
-    database.insert_match_history({
-        "kort_id": f"t{tournament_id}-1",
-        "ended_ts": "2026-04-26T15:30:00Z",
-        "duration_seconds": 1800,
-        "player_a": "Group A One",
-        "player_b": "Group A Two",
-        "score_a": [4, 4],
-        "score_b": [0, 0],
-        "category": "B3",
-        "phase": "Grupowa",
-        "tournament_id": tournament_id,
-        "match_id": foreign_match_id,
-        "winner_name": "Group B Two",
-        "finish_reason": "normal",
-    })
 
     assert database.count_finished_group_matches(tournament_id, group_a) == 4
     assert database.expected_group_matches_count(tournament_id, group_a, 4) == 6
@@ -2246,19 +2159,6 @@ def test_legacy_history_without_a_match_does_not_count_toward_the_group(full_app
         [{"name": "B1 — Grupa A", "players": [p1, p2, p3]}],
     )
     group_id = database.fetch_bracket_groups(tournament_id)[0]["id"]
-    database.insert_match_history({
-        "kort_id": "legacy-1",
-        "ended_ts": "2026-04-26T10:00:00Z",
-        "duration_seconds": 1800,
-        "player_a": "Legacy One",
-        "player_b": "Legacy Two",
-        "score_a": [4, 4],
-        "score_b": [1, 2],
-        "category": "B1",
-        "phase": "Grupowa",
-        "tournament_id": tournament_id,
-        "finish_reason": "normal",
-    })
 
     assert database.count_finished_group_matches(tournament_id, group_id) == 0
 
@@ -2611,7 +2511,7 @@ def test_tournament_office_dashboard_adds_walkover_and_edits_result(full_app_wit
     assert history[0]["score_b"] == [1, 2]
 
 
-def test_tournament_office_dashboard_uses_legacy_match_history_when_matches_are_missing(full_app_with_temp_db):
+def test_the_office_dashboard_has_no_archive_row_to_correct(full_app_with_temp_db):
     from wyniki import database
 
     tournament_id = database.insert_tournament("Legacy Office Cup", "2026-04-26", "2026-04-27", active=True, office_password_hash=generate_password_hash("office"))
@@ -2643,18 +2543,6 @@ def test_tournament_office_dashboard_uses_legacy_match_history_when_matches_are_
         tournament_id,
         [{"name": "B1 — Grupa A", "players": [player1_id, player2_id, player3_id]}],
     )
-    database.insert_match_history({
-        "kort_id": "legacy-1",
-        "ended_ts": "2026-04-26T10:00:00Z",
-        "duration_seconds": 1800,
-        "player_a": "Legacy Player One",
-        "player_b": "Legacy Player Two",
-        "score_a": [4, 4],
-        "score_b": [2, 1],
-        "category": "B1",
-        "phase": "Grupowa",
-        "tournament_id": tournament_id,
-    })
 
     client = full_app_with_temp_db.test_client()
     headers = _office_headers(client, "office")
@@ -2663,16 +2551,12 @@ def test_tournament_office_dashboard_uses_legacy_match_history_when_matches_are_
     assert dashboard.status_code == 200
     payload = dashboard.get_json()
     assert payload["progress"]["expected_matches"] == 3
-    # The row is still listed from the archive. The count is finished matches.
     assert payload["progress"]["finished_matches"] == 0
     assert payload["progress"]["remaining_matches"] == 3
-    assert payload["matches"][0]["source"] == "history"
-    assert payload["matches"][0]["group_name"] == "B1 — Grupa A"
-    assert payload["matches"][0]["score_text"] == "4:2  4:1"
+    assert payload["matches"] == []
 
-    history_id = payload["matches"][0]["id"]
     edited = client.put(
-        f"/api/office/1/matches/{history_id}",
+        "/api/office/1/matches/1",
         headers=headers,
         json={
             "source": "history",
@@ -2682,11 +2566,7 @@ def test_tournament_office_dashboard_uses_legacy_match_history_when_matches_are_
             ],
         },
     )
-
-    assert edited.status_code == 200
-    edited_payload = edited.get_json()
-    assert edited_payload["match"]["source"] == "history"
-    assert edited_payload["match"]["score_text"] == "4:0  4:3"
+    assert edited.status_code == 404
 
 
 def test_tournament_office_dashboard_infers_group_for_matches_without_bracket_group_id(full_app_with_temp_db):

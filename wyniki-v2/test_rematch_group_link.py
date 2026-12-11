@@ -24,7 +24,7 @@ def app(tmp_path, monkeypatch):
 
 def test_a_rematch_correction_uses_the_match_group(app):
     from wyniki import database
-    from wyniki.db_models import Match, MatchHistory, db
+    from wyniki.db_models import Match, db
     from wyniki.services.office_workflow import _update_office_match
     from wyniki.services.phase_codes import GROUP_REMATCH_PHASE
 
@@ -58,25 +58,10 @@ def test_a_rematch_correction_uses_the_match_group(app):
             player2_sets=0,
             sets_history="[]",
         )
-        history = MatchHistory(
-            kort_id="office",
-            ended_ts="2026-06-02T12:00:00",
-            duration_seconds=0,
-            player_a="Ada Test",
-            player_b="Bea Test",
-            phase=GROUP_REMATCH_PHASE,
-            tournament_id=tournament_id,
-            finish_reason="normal",
-            winner_name="Ada Test",
-        )
         db.session.add(match)
-        db.session.flush()
-        history.match_id = match.id
-        db.session.add(history)
         db.session.commit()
-        history_id = history.id
-        _update_office_match(tournament_id, history_id, {
-            "source": "history",
+        match_id = int(match.id)
+        _update_office_match(tournament_id, match_id, {
             "sets": [{"player1_games": 6, "player2_games": 0}, {"player1_games": 6, "player2_games": 0}],
         })
 
@@ -92,7 +77,7 @@ def test_a_rematch_correction_uses_the_match_group(app):
 
 def test_a_foreign_match_id_does_not_lend_its_group(app):
     from wyniki import database
-    from wyniki.db_models import Match, MatchHistory, db
+    from wyniki.db_models import Match, db
     from wyniki.services.office_workflow import _update_office_match
     from wyniki.services.phase_codes import GROUP_REMATCH_PHASE
 
@@ -123,23 +108,9 @@ def test_a_foreign_match_id_does_not_lend_its_group(app):
             player2_sets=0,
             sets_history="[]",
         )
-        history = MatchHistory(
-            kort_id="office",
-            ended_ts="2026-06-02T12:00:00",
-            duration_seconds=0,
-            player_a="Ada Test",
-            player_b="Bea Test",
-            phase=GROUP_REMATCH_PHASE,
-            tournament_id=tournament_id,
-            finish_reason="normal",
-            winner_name="Ada Test",
-        )
         db.session.add(foreign)
-        db.session.flush()
-        history.match_id = foreign.id
-        db.session.add(history)
         db.session.commit()
-        history_id = history.id
+        foreign_id = int(foreign.id)
 
     with database.db_conn() as conn:
         for name, player1_name, player2_name in (
@@ -154,10 +125,13 @@ def test_a_foreign_match_id_does_not_lend_its_group(app):
         conn.commit()
 
     with app.app_context():
-        _update_office_match(tournament_id, history_id, {
-            "source": "history",
-            "sets": [{"player1_games": 6, "player2_games": 0}, {"player1_games": 6, "player2_games": 0}],
-        })
+        from wyniki.services.office_workflow import OfficeWorkflowError
+        with pytest.raises(OfficeWorkflowError) as blocked:
+            _update_office_match(tournament_id, foreign_id, {
+                "source": "history",
+                "sets": [{"player1_games": 6, "player2_games": 0}, {"player1_games": 6, "player2_games": 0}],
+            })
+        assert blocked.value.status_code == 404
 
     with database.db_conn() as conn:
         rows = conn.execute(
@@ -168,16 +142,9 @@ def test_a_foreign_match_id_does_not_lend_its_group(app):
             "SELECT player1_name, player2_name, winner_name FROM matches WHERE tournament_id = ?",
             (tournament_id,),
         ).fetchone()
-        history_row = conn.execute(
-            "SELECT player_a, player_b, score_a FROM match_history WHERE tournament_id = ?",
-            (tournament_id,),
-        ).fetchone()
     linked = {int(row["bracket_group_id"]): row["match_id"] for row in rows}
     assert linked.get(groups["B1 — Grupa A"]) is None
     assert linked.get(groups["B1 — Grupa B"]) is None
     assert match_row["player1_name"] == "Cora Test"
     assert match_row["player2_name"] == "Dora Test"
     assert match_row["winner_name"] is None
-    assert history_row["player_a"] == "Ada Test"
-    assert history_row["player_b"] == "Bea Test"
-    assert history_row["score_a"] == "[6, 6]"

@@ -163,8 +163,7 @@ def test_a_production_shaped_database_keeps_its_rows_through_the_rebuild(tmp_pat
         assert detail["delete_rows_of_deleted_tournaments"] == (
             "bracket_group_players 1, bracket_groups 1, bracket_knockout 1, players.tournament_id 1, "
             "matches.tournament_id 1, match_statistics.match_id 1, tournament_schedule.tournament_id 1")
-        assert q("SELECT score_a, score_b FROM match_history WHERE id = 3") == [("[6,4,0]", "[2,6,0]")]
-        assert q("SELECT score_a FROM match_history WHERE id = 4") == [('["6"]',)]
+        assert q("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'match_history'") == []
     finally:
         conn.close()
 

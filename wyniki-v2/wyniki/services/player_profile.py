@@ -1,10 +1,8 @@
 """A player's public profile: who they are, each tournament they played, and the career sum.
 
 The profile is reached either through one tournament entry or through the global player.
-Results are found by name, because match history stores names and, from older umpire
-apps, sometimes the surname alone; so "this player" means either form of the name.
-Only tournaments the public may see count, and a class change made at a private
-tournament is shown without naming it.
+Results are the finished matches of their entrants. Only tournaments the public may see
+count, and a class change made at a private tournament is shown without naming it.
 """
 from __future__ import annotations
 
@@ -12,15 +10,14 @@ from typing import Any
 
 from ..database import classifications as classification_db
 from ..database import (
-    counting_history_for,
     counting_tournament_ids,
     get_full_bracket,
     get_row,
     phases_of_matches,
 )
-from ..database.entrant_profiles import judged_by_ids, own_match_sides, pair_match_sides
-from ..database.entrant_reads import mismatch, same_side
-from ..database.public_profiles import counting_history_of_matches
+from ..database.entrant_profiles import own_match_sides, pair_match_sides
+from ..database.entrant_reads import same_side
+from ..database.public_profiles import counting_matches_of
 from ..db_models import Tournament
 from .categories import normalize_player_classification
 from .name_audio import public_url as name_audio_url
@@ -32,34 +29,12 @@ from .profile_subject import ProfileSubject, subject_from_entry, subject_from_gl
 MEDALS = ('gold', 'silver', 'bronze')
 
 
-def _results_by_name(subject: ProfileSubject) -> list:
-    """Every counting result under the full name, plus those stored under the surname alone."""
-    results = counting_history_for(subject.full_name)
-    if subject.last_name and subject.last_name != subject.full_name:
-        seen = {m.id for m in results}
-        results.extend(m for m in counting_history_for(subject.last_name) if m.id not in seen)
-    return results
-
-
 def _career_results(subject: ProfileSubject) -> tuple[list, dict[int, str]]:
     """Their counting results, and the name their side carries in each of their matches.
 
-    Results are the matches of their entrants (stage 3.1). A result found by name stays when
-    the ids cannot judge it (no match behind it, or a side without an entrant); one the ids
-    reject, such as a namesake's, is left out and logged."""
-    by_names = _results_by_name(subject)
+    A result is a finished match of one of their entrants."""
     sides = own_match_sides([e.id for e in subject.entries])
-    by_ids = counting_history_of_matches(sides)
-    judged = judged_by_ids([(r.id, r.match_id, r.player_a, r.player_b) for r in [*by_names, *by_ids]])
-    results = [r for r in by_ids if r.id in judged]
-    seen = {r.id for r in results}
-    results.extend(r for r in by_names if r.id not in seen and r.id not in judged)
-    named = {r.id for r in by_names}
-    rejected = sorted(r.id for r in by_names if r.id in judged and r.id not in seen)
-    added = sorted(r.id for r in results if r.id not in named)
-    if rejected or added:
-        mismatch("profile_results", subject=subject.id, by_ids_only=added, by_names_only=rejected)
-    return results, sides
+    return counting_matches_of(sides), sides
 
 
 def _group_placement(bracket: dict, subject: ProfileSubject) -> tuple[str | None, int | None, int | None]:
@@ -127,12 +102,9 @@ def _match_rows(
 
 
 def _doubles_results(subject: ProfileSubject) -> tuple[list, dict[int, str]]:
-    """Their counting doubles results: the matches of the pairs they played in, by id, where the
-    history row names the same two sides as the match (not an old link to a reused court row)."""
+    """Their counting doubles results: the finished matches of the pairs they played in."""
     sides = pair_match_sides([e.id for e in subject.entries])
-    rows = counting_history_of_matches(sides)
-    judged = judged_by_ids([(r.id, r.match_id, r.player_a, r.player_b) for r in rows])
-    return [r for r in rows if r.id in judged], sides
+    return counting_matches_of(sides), sides
 
 
 def _tournament_rows(

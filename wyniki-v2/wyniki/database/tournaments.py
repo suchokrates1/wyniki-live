@@ -312,12 +312,6 @@ def delete_tournament(tournament_id: int) -> bool:
             if match_ids:
                 placeholders = ",".join("?" for _ in match_ids)
                 cursor.execute(f"DELETE FROM match_statistics WHERE match_id IN ({placeholders})", match_ids)
-                cursor.execute(
-                    f"DELETE FROM match_history WHERE tournament_id = ? OR match_id IN ({placeholders})",
-                    [tournament_id, *match_ids],
-                )
-            else:
-                cursor.execute("DELETE FROM match_history WHERE tournament_id = ?", (tournament_id,))
 
             cursor.execute("DELETE FROM matches WHERE tournament_id = ?", (tournament_id,))
             cursor.execute("DELETE FROM tournament_schedule WHERE tournament_id = ?", (tournament_id,))

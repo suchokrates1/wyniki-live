@@ -21,16 +21,16 @@ NEW_MODULE_LIMIT = 300
 
 # Frozen on 2026-10-02. Not a target.
 RECORDED_LINES = {
-    "wyniki/database/brackets.py": 2498,
+    "wyniki/database/brackets.py": 2497,
     "wyniki/database/schedule.py": 1864,
     "frontend/index.html": 1062,
     "frontend/office.html": 1702,
-    "wyniki/api/admin_tournaments.py": 398,
+    "wyniki/api/admin_tournaments.py": 401,
     "frontend/src/admin/overlay.js": 1284,
     "frontend/src/modules/office/playersView.js": 1135,
     "wyniki/api/office.py": 931,
     "frontend/src/modules/office/autoScheduleView.js": 894,
-    "wyniki/services/office_workflow.py": 890,
+    "wyniki/services/office_workflow.py": 753,
     "wyniki/database/connection.py": 847,
     "frontend/src/overlay.js": 525,
     "wyniki/services/director_commands.py": 702,
@@ -44,9 +44,9 @@ RECORDED_LINES = {
     "frontend/src/modules/office/drawsView.js": 467,
     "wyniki/database/categories.py": 467,
     "wyniki/api/player_import.py": 471,
-    "wyniki/database/tournaments.py": 427,
+    "wyniki/database/tournaments.py": 421,
     "frontend/src/modules/office/scheduleView.js": 406,
-    "wyniki/db_models.py": 502,
+    "wyniki/db_models.py": 463,
     "wyniki/api/admin.py": 380,
     "frontend/src/shared/categories.js": 427,
     "frontend/src/modules/bracket.js": 382,
@@ -93,6 +93,26 @@ def test_recorded_modules_stay_at_their_recorded_length():
         "and drop the file from the list once it is under 300. "
         + " ".join(mismatches)
     )
+
+
+def test_the_history_table_is_named_only_in_migration_files():
+    """The copy is gone. Shipped migrations still mention it; nothing else may."""
+    import re
+
+    token = re.compile(r"\bmatch_history\b|\bMatchHistory\b")
+    allowed = {
+        "wyniki/database/connection.py",
+        "wyniki/database/migrations.py",
+        "wyniki/database/migrations_align.py",
+        "wyniki/database/match_timing.py",
+        "wyniki/database/drop_match_history.py",
+    }
+    hits = [
+        relative
+        for relative, path in _source_files()
+        if relative.startswith("wyniki/") and relative not in allowed and token.search(path.read_text(encoding="utf-8"))
+    ]
+    assert hits == [], "The history table is gone. " + " ".join(hits)
 
 
 def test_a_new_module_stays_under_300_lines():

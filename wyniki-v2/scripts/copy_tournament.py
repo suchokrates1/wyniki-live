@@ -146,9 +146,6 @@ class Copier:
                 'SELECT id, match_id FROM tournament_schedule WHERE tournament_id = ? AND match_id IS NOT NULL', (t,)):
             self.dst.execute('UPDATE tournament_schedule SET match_id = ? WHERE id = ?',
                              (self.map('matches', old_match), self.map('tournament_schedule', old_sched)))
-        counts['match_history'] = self.copy_rows('match_history', 'tournament_id = ?', (t,), {
-            'tournament_id': tour, 'kort_id': lambda d: self.court(d['kort_id']),
-            'match_id': lambda d: self.map('matches', d['match_id'])})
         match_ids = tuple(self.ids.get('matches', {}).keys()) or (-1,)
         counts['match_statistics'] = self.copy_rows(
             'match_statistics', f'match_id IN ({",".join("?" for _ in match_ids)})', match_ids, {

@@ -335,28 +335,16 @@ def _insert_results(tournament_id: int, results: list[dict[str, Any]]) -> None:
                 ),
             )
             match_id = cursor.lastrowid
-            cursor.execute(
-                """
-                INSERT INTO match_history (
-                    kort_id, ended_ts, duration_seconds, player_a, player_b, score_a, score_b,
-                    category, phase, match_id, stats_mode, sets_history, tournament_id
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    court_id,
-                    result["ended_ts"],
-                    result["duration_seconds"],
-                    result["player1"],
-                    result["player2"],
-                    json.dumps(result["score_a"]),
-                    json.dumps(result["score_b"]),
-                    result["category"],
-                    result["phase"],
-                    match_id,
-                    "basic",
-                    json.dumps(result["sets_history"], ensure_ascii=False),
-                    tournament_id,
-                ),
+            # Same four fields the tablet finish stamps. The score stays on the match.
+            database.stamp_finished_match(
+                {
+                    "match_id": match_id,
+                    "ended_ts": result["ended_ts"],
+                    "duration_seconds": result["duration_seconds"],
+                    "category": result["category"],
+                    "stats_mode": "basic",
+                },
+                cursor=cursor,
             )
         conn.commit()
 

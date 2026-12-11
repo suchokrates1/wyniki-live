@@ -162,7 +162,7 @@ from .knockout_formats import (
 )
 
 from .history import (
-    insert_match_history,
+    stamp_finished_match,
 )
 
 from .court_history import fetch_court_history
@@ -190,7 +190,7 @@ from .e2e_artifacts import (
 from .public_profiles import (
     counting_entries_named,
     counting_entries_of_global_player,
-    counting_history_for,
+    counting_matches_of,
     counting_tournament_ids,
     entries_in_counting_tournaments,
     global_player_matching,

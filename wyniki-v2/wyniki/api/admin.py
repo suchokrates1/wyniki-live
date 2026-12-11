@@ -203,7 +203,7 @@ def get_e2e_artifacts():
     return jsonify({
         "marker": marker,
         "matches": [match.to_dict() for match in matches],
-        "history": [entry.to_dict() | {"match_id": entry.match_id, "sets_history": entry.sets_history} for entry in history],
+        "history": history,
         "statistics": [stat.to_dict() for stat in statistics],
         "tournaments": [tournament.to_dict() for tournament in tournaments],
     })

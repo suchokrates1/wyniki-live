@@ -1,32 +1,10 @@
-"""The last result reads no longer use match_history.
-
-Group completion counts finished matches. The office corrects a history id by
-updating the match it copies, and only an archive row (no match) can still
-block a second group result. SQL that names the table stays in the modules
-that write it, delete it, migrate it, or read the archive.
-"""
+"""Group completion and office corrections read finished matches."""
 from __future__ import annotations
 
 import json
-import re
 from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
 
 import pytest
-
-ROOT = Path(__file__).parent / "wyniki"
-SQL_READ = re.compile(r"\b(?:FROM|JOIN)\s+match_history\b", re.IGNORECASE)
-
-# Writes, the archive read, legacy migrations, deletion, and the timing backfill.
-ALLOWED = {
-    "wyniki/database/history.py",
-    "wyniki/services/office_workflow.py",
-    "wyniki/database/connection.py",
-    "wyniki/database/entrants.py",
-    "wyniki/db_models.py",
-    "wyniki/database/tournaments.py",
-    "wyniki/database/match_timing.py",
-}
 
 MAJA = "Maja Orzeł"
 HANIA = "Hania Wilk"
@@ -72,23 +50,6 @@ def _finished(database, tournament_id: int, group_id: int, left: str, right: str
     return int(match_id)
 
 
-def _history(database, tournament_id: int, left: str, right: str, **extra) -> None:
-    database.insert_match_history({
-        "kort_id": "c1",
-        "ended_ts": "2026-06-01T10:00:00",
-        "duration_seconds": 1200,
-        "player_a": left,
-        "player_b": right,
-        "score_a": [1, 0],
-        "score_b": [6, 6],
-        "phase": "Grupowa",
-        "tournament_id": tournament_id,
-        "finish_reason": "normal",
-        "winner_name": right,
-        **extra,
-    })
-
-
 def _knockout_rows(database, tournament_id: int) -> int:
     with database.db_conn() as conn:
         return int(conn.execute(
@@ -107,17 +68,6 @@ def test_group_completion_counts_the_finished_match_not_a_stale_history_row(full
     _finished(database, tournament_id, group_id, HANIA, ZOSIA, reason="test")
 
     assert database.count_finished_group_matches(tournament_id, group_id) == 1
-
-    played = database.count_finished_group_matches(tournament_id, group_id)
-    _history(database, tournament_id, MAJA, ZOSIA)
-    _history(database, tournament_id, HANIA, ZOSIA)
-    with database.db_conn() as conn:
-        match_id = conn.execute(
-            "SELECT id FROM matches WHERE finish_reason = 'normal'",
-        ).fetchone()[0]
-    _history(database, tournament_id, MAJA, HANIA, match_id=match_id, score_a=[0, 0], score_b=[6, 6])
-
-    assert database.count_finished_group_matches(tournament_id, group_id) == played
     generated = database.maybe_generate_knockout_from_completed_groups(tournament_id)
     assert generated["reason"] == "group_stage_incomplete"
     assert _knockout_rows(database, tournament_id) == 0
@@ -143,7 +93,6 @@ def test_an_archive_only_group_in_a_closed_tournament_does_not_grow_a_knockout(
     end = (date(2026, 6, 20) - timedelta(days=8)).isoformat()
     tournament_id = _cup(database, "Closed Archive Cup", end)
     group_id = _group(database, tournament_id, "Nela Brzeg", "Tosia Polna")
-    _history(database, tournament_id, "Nela Brzeg", "Tosia Polna")
 
     assert database.count_finished_group_matches(tournament_id, group_id) == 0
     assert database.maybe_generate_knockout_from_completed_groups(tournament_id) == {
@@ -153,10 +102,10 @@ def test_an_archive_only_group_in_a_closed_tournament_does_not_grow_a_knockout(
     assert _knockout_rows(database, tournament_id) == 0
 
 
-def test_a_history_correction_of_the_same_pair_updates_the_match(full_app_with_temp_db):
-    """source=history on a row that copies a match corrects that match and leaves the copy."""
+def test_an_office_correction_updates_the_match(full_app_with_temp_db):
+    """Correcting a finished match updates that match."""
     from wyniki import database
-    from wyniki.db_models import Match, MatchHistory, db
+    from wyniki.db_models import Match, db
     from wyniki.services.office_workflow import _update_office_match
 
     tournament_id = _cup(database, "Correction Cup")
@@ -181,27 +130,9 @@ def test_a_history_correction_of_the_same_pair_updates_the_match(full_app_with_t
             updated_at="2026-06-01T10:00:00",
         )
         db.session.add(match)
-        db.session.flush()
-        history = MatchHistory(
-            kort_id="c1",
-            ended_ts="2026-06-01T10:00:00",
-            duration_seconds=0,
-            player_a=MAJA,
-            player_b=HANIA,
-            score_a="[4, 4]",
-            score_b="[0, 0]",
-            phase="Grupowa",
-            match_id=match.id,
-            tournament_id=tournament_id,
-            finish_reason="normal",
-            winner_name=MAJA,
-        )
-        db.session.add(history)
         db.session.commit()
         match_id = int(match.id)
-        history_id = int(history.id)
-        result = _update_office_match(tournament_id, history_id, {
-            "source": "history",
+        result = _update_office_match(tournament_id, match_id, {
             "sets": [
                 {"player1_games": 6, "player2_games": 1},
                 {"player1_games": 6, "player2_games": 2},
@@ -216,34 +147,37 @@ def test_a_history_correction_of_the_same_pair_updates_the_match(full_app_with_t
         stored = conn.execute(
             "SELECT player1_sets, player2_sets FROM matches WHERE id = ?", (match_id,),
         ).fetchone()
-        copy = conn.execute(
-            "SELECT score_a, score_b, match_id FROM match_history WHERE id = ?", (history_id,),
-        ).fetchone()
     assert (stored["player1_sets"], stored["player2_sets"]) == (2, 0)
-    assert copy["match_id"] == match_id
-    assert copy["score_a"] == "[4, 4]"
-    assert copy["score_b"] == "[0, 0]"
 
 
-def test_an_archive_row_blocks_a_second_result_and_a_linked_row_does_not(full_app_with_temp_db):
-    """The match is the result. Only an archive row, which has no match, still blocks."""
+def test_a_finished_match_blocks_a_second_result_and_an_open_one_does_not(full_app_with_temp_db):
+    """A finished match is the result. An open match is not."""
     from wyniki import database
     from wyniki.services.office_workflow import OfficeWorkflowError, _create_office_group_match
 
     tournament_id = _cup(database, "Duplicate Cup")
     group_id = _group(database, tournament_id, MAJA, HANIA, ZOSIA)
     with database.db_conn() as conn:
-        linked = conn.execute(
+        conn.execute(
             """
             INSERT INTO matches (
                 court_id, player1_name, player2_name, status, tournament_id, phase, created_at, updated_at
             ) VALUES ('c1', ?, ?, 'in_progress', ?, 'Grupowa', '2026-06-01T09:00:00', '2026-06-01T09:00:00')
             """,
             (HANIA, ZOSIA, tournament_id),
-        ).lastrowid
+        )
+        conn.execute(
+            """
+            INSERT INTO matches (
+                court_id, player1_name, player2_name, status, tournament_id, bracket_group_id, phase,
+                player1_sets, player2_sets, finish_reason, winner_name, sets_history,
+                created_at, updated_at
+            ) VALUES ('c1', ?, ?, 'finished', ?, ?, 'Grupowa', 2, 0, 'normal', ?, ?,
+                      '2026-06-01T10:00:00', '2026-06-01T10:00:00')
+            """,
+            (MAJA, HANIA, tournament_id, group_id, MAJA, SETS),
+        )
         conn.commit()
-    _history(database, tournament_id, MAJA, HANIA)
-    _history(database, tournament_id, HANIA, ZOSIA, match_id=int(linked))
 
     fresh = {
         "sets": [
@@ -261,19 +195,3 @@ def test_an_archive_row_blocks_a_second_result_and_a_linked_row_does_not(full_ap
             "group_id": group_id, "player1_name": HANIA, "player2_name": ZOSIA, **fresh,
         })
     assert status == 201
-
-
-def test_match_history_sql_stays_on_the_allow_list():
-    offenders = []
-    for path in sorted(ROOT.rglob("*.py")):
-        relative = path.relative_to(ROOT.parent).as_posix()
-        if path.name.startswith("migrations") and path.suffix == ".py":
-            continue
-        if relative in ALLOWED:
-            continue
-        if SQL_READ.search(path.read_text(encoding="utf-8")):
-            offenders.append(relative)
-    assert offenders == [], (
-        "A module reads match_history. Use finished matches, or fetch_archive_match_history "
-        "for a row with no match. " + ", ".join(offenders)
-    )

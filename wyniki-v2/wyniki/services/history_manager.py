@@ -136,10 +136,10 @@ def _build_history_entry(kort_id: str, state: dict[str, Any]) -> dict[str, Any]:
 
 
 def _persist_history_entry(entry: dict[str, Any]) -> None:
-    """Persist history entry to database."""
+    """Stamp duration, end, category and stats mode on the match."""
     try:
-        from ..database import insert_match_history
-        insert_match_history(entry)
+        from ..database import stamp_finished_match
+        stamp_finished_match(entry)
     except Exception as e:
         logger.error("history_persist_failed", error=str(e))
 

@@ -8,10 +8,9 @@ read off the live score and the match format rather than guessed.
 
 The pace is recalibrated from real matches and falls back to the measured
 median when there is not enough history. Only `match_statistics.match_duration_ms`
-is used, because it is timed by the referee app; `match_history.duration_seconds`
-is polluted by timers left running (its median for one-set matches is 8.5 hours).
-`matches.duration_seconds` is a copy of that clock, so it is not used either.
-`match_history` is not read.
+is used, because it is timed by the referee app. A duration copied from a clock
+left running has a median of 8.5 hours for one-set matches.
+`matches.duration_seconds` is that copy, so it is not used either.
 """
 
 from __future__ import annotations
@@ -82,8 +81,7 @@ def measure_pace() -> float:
             continue
         minutes = duration_ms / 60000
         pace = minutes / games
-        # Guard against the same contamination that ruins match_history: a timer
-        # left running turns a 40-minute match into an 8-hour one.
+        # A timer left running turns a 40-minute match into an 8-hour one.
         if 0.5 <= pace <= 15:
             paces.append(pace)
 

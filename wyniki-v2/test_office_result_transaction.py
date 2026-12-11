@@ -1,4 +1,4 @@
-"""An office result is one transaction, and it does not write match_history.
+"""An office result is one transaction.
 
 A failure in the bracket step rolls the match, the schedule link and the
 bracket back. The office answers 500 and leaves those tables as they were.
@@ -36,11 +36,6 @@ def _snapshot(tournament_id: int) -> dict[str, list[tuple]]:
             "bracket_knockout": _rows(
                 conn,
                 "SELECT * FROM bracket_knockout WHERE tournament_id = ? ORDER BY id",
-                tournament_id,
-            ),
-            "match_history": _rows(
-                conn,
-                "SELECT * FROM match_history WHERE tournament_id = ? ORDER BY id",
                 tournament_id,
             ),
         }
@@ -150,20 +145,10 @@ def test_an_office_result_does_not_write_history_and_keeps_finished_at(full_app_
     match_id = created.get_json()["match"]["id"]
     with db_conn() as conn:
         row = conn.execute("SELECT finished_at, updated_at FROM matches WHERE id = ?", (match_id,)).fetchone()
-        history = conn.execute("SELECT COUNT(*) FROM match_history WHERE tournament_id = ?", (tournament_id,)).fetchone()[0]
-        conn.execute(
-            """
-            INSERT INTO match_history (
-                kort_id, ended_ts, duration_seconds, player_a, player_b, score_a, score_b,
-                phase, match_id, tournament_id, finish_reason, winner_name
-            ) VALUES ('1', '2026-08-01T09:00:00', 0, ?, ?, '[1, 2]', '[4, 4]',
-                      'Grupowa', ?, ?, 'normal', ?)
-            """,
-            (ADA, EWA, match_id, tournament_id, EWA),
-        )
-        conn.commit()
+        assert conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'match_history'"
+        ).fetchone() is None
     assert row["finished_at"]
-    assert history == 0
     first_finish = row["finished_at"]
 
     corrected = client.put(f"/api/office/1/matches/{match_id}", headers=headers, json={"sets": CORRECTED})
@@ -172,11 +157,5 @@ def test_an_office_result_does_not_write_history_and_keeps_finished_at(full_app_
         after = conn.execute(
             "SELECT finished_at, player1_sets FROM matches WHERE id = ?", (match_id,),
         ).fetchone()
-        copy = conn.execute(
-            "SELECT score_a, winner_name, ended_ts FROM match_history WHERE match_id = ?", (match_id,),
-        ).fetchone()
     assert after["finished_at"] == first_finish
     assert after["player1_sets"] == 2
-    assert copy["score_a"] == "[1, 2]"
-    assert copy["winner_name"] == EWA
-    assert copy["ended_ts"] == "2026-08-01T09:00:00"

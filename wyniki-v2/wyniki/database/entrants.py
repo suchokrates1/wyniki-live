@@ -83,7 +83,6 @@ def delete_junk_matches(cursor: sqlite3.Cursor) -> str:
         return "none"
     marks = ",".join("?" for _ in ids)
     cursor.execute(f"DELETE FROM match_statistics WHERE match_id IN ({marks})", ids)
-    cursor.execute(f"DELETE FROM match_history WHERE match_id IN ({marks})", ids)
     cursor.execute(
         f"UPDATE tournament_schedule SET match_id = NULL, status = 'planned' WHERE match_id IN ({marks})", ids)
     cursor.execute(f"DELETE FROM matches WHERE id IN ({marks})", ids)
