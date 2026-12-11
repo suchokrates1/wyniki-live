@@ -122,17 +122,36 @@ def finished_pair_match(
     player2_name: str,
     *,
     bracket_group_id: int | None = None,
+    entrant1_id: int | None = None,
+    entrant2_id: int | None = None,
 ) -> Match | None:
-    """A finished match between these two players (in either side order) in this phase."""
-    query = db.session.query(Match).filter(
-        Match.tournament_id == tournament_id,
-        Match.phase == phase,
-        Match.status == "finished",
-        (
-            ((Match.player1_name == player1_name) & (Match.player2_name == player2_name))
-            | ((Match.player1_name == player2_name) & (Match.player2_name == player1_name))
-        ),
-    )
-    if bracket_group_id is not None:
-        query = query.filter(Match.bracket_group_id == bracket_group_id)
-    return query.first()
+    """A finished match of this pair in this phase.
+
+    The entrant ids decide when the caller has them. The name comparison stays for a match
+    that has none, and a difference is logged as ``office_pair``. Two entrants with one
+    display name are not the same match.
+    """
+    from .entrant_reads import _as_id, choose_id_row
+
+    def _query():
+        query = db.session.query(Match).filter(
+            Match.tournament_id == tournament_id,
+            Match.phase == phase,
+            Match.status == "finished",
+        )
+        if bracket_group_id is not None:
+            query = query.filter(Match.bracket_group_id == bracket_group_id)
+        return query
+
+    by_names = _query().filter(
+        ((Match.player1_name == player1_name) & (Match.player2_name == player2_name))
+        | ((Match.player1_name == player2_name) & (Match.player2_name == player1_name))
+    ).order_by(Match.id).first()
+    side1, side2 = _as_id(entrant1_id), _as_id(entrant2_id)
+    if not side1 or not side2 or side1 == side2:
+        return by_names
+    by_ids = _query().filter(
+        ((Match.entrant1_id == side1) & (Match.entrant2_id == side2))
+        | ((Match.entrant1_id == side2) & (Match.entrant2_id == side1))
+    ).order_by(Match.id).first()
+    return choose_id_row("office_pair", by_ids, by_names, known=True)

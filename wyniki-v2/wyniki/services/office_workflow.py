@@ -472,6 +472,8 @@ def _resolve_office_knockout_slot(
                 'phase': phase or 'Pucharowa',
                 'player1_name': schedule_entry.player1_name,
                 'player2_name': schedule_entry.player2_name,
+                'entrant1_id': schedule_entry.entrant1_id,
+                'entrant2_id': schedule_entry.entrant2_id,
                 'position': 0,
             }, schedule_entry
 
@@ -536,7 +538,12 @@ def _create_office_knockout_match(tournament_id: int, data: dict[str, Any]) -> t
     player1_name = requested_player1 or player1_name
     player2_name = requested_player2 or player2_name
     match_phase = str(slot.get('phase') or data.get('phase') or 'Pucharowa').strip()
-    existing_match = finished_pair_match(tournament_id, match_phase, player1_name, player2_name)
+    entrant1_id = slot.get('entrant1_id') or (getattr(schedule_entry, 'entrant1_id', None) if schedule_entry else None)
+    entrant2_id = slot.get('entrant2_id') or (getattr(schedule_entry, 'entrant2_id', None) if schedule_entry else None)
+    existing_match = finished_pair_match(
+        tournament_id, match_phase, player1_name, player2_name,
+        entrant1_id=entrant1_id, entrant2_id=entrant2_id,
+    )
     if existing_match:
         raise OfficeWorkflowError('This knockout match already has a result. Edit the existing result instead.', 409)
 
@@ -626,9 +633,16 @@ def _create_office_group_match(tournament_id: int, data: dict[str, Any]) -> tupl
         raise OfficeWorkflowError('Unsupported group-stage phase')
     phase = normalize_group_stage_phase(raw_phase)
 
-    named = finished_pair_match(tournament_id, phase, player1_name, player2_name, bracket_group_id=group_id)
+    entrant1_id = (schedule_entry or {}).get("entrant1_id")
+    entrant2_id = (schedule_entry or {}).get("entrant2_id")
+    named = finished_pair_match(
+        tournament_id, phase, player1_name, player2_name, bracket_group_id=group_id,
+        entrant1_id=entrant1_id, entrant2_id=entrant2_id,
+    )
     existing_match = finished_group_pair(
-        tournament_id, phase, group_id, player1_name, player2_name, int(named.id) if named else None)
+        tournament_id, phase, group_id, player1_name, player2_name, int(named.id) if named else None,
+        entrant1_id=entrant1_id, entrant2_id=entrant2_id,
+    )
     if existing_match or archive_group_result(
         tournament_id, phase, group_id, player1_name, player2_name, player_groups,
     ):
