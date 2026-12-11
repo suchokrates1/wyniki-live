@@ -1784,6 +1784,7 @@ body.office-body {
 .office-tour__actions { display: flex; align-items: center; gap: 8px; }
 .office-tour__spacer { flex: 1; }
 
+.office-stale { margin: 12px 20px 0; padding: 12px 16px; border: 1px solid var(--kort-warn); border-radius: 10px; background: rgba(245, 184, 61, 0.18); color: var(--kort-ice); font-weight: 600; line-height: 1.4; }
 .office-tour-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 12px 20px 0; padding: 12px 16px; border: 1px solid var(--kort-lime); border-radius: 10px; background: var(--kort-lime-soft); }
 .office-tour-offer__text { display: grid; gap: 2px; flex: 1 1 320px; }
 .office-tour-offer__text span { color: var(--kort-mist); font-size: 0.86rem; }

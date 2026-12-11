@@ -7,6 +7,7 @@ from typing import Any
 from ..config import logger
 from ..services.phase_codes import GROUP_PHASE, GROUP_REMATCH_PHASE, is_group_play
 from .phase_columns import group_stage, label_partition, refresh_phase_codes, round_kind, row_is_round
+from .knockout_rematch import attach_knockout_stale, plan_knockout_refresh
 
 from .bracket_players import bracket_player_directory
 from .entrant_reads import (
@@ -1298,7 +1299,12 @@ def _annotate_groups_with_stored_format(
 
 
 def maybe_generate_knockout_from_completed_groups(tournament_id: int) -> dict[str, Any]:
-    """Generate knockout for every ready group/pair; do not wait for the whole tournament."""
+    """Generate knockout for every ready group/pair; do not wait for the whole tournament.
+
+    When a rematch leg is added after that draw already exists, the same generator fills
+    the slots again once every leg is complete — unless a knockout match of the category
+    has already started, in which case the draw is left alone and the result says so.
+    """
     groups = fetch_bracket_groups(tournament_id)
     if not groups:
         return {"status": "skipped", "reason": "no_groups"}
@@ -1313,10 +1319,13 @@ def maybe_generate_knockout_from_completed_groups(tournament_id: int) -> dict[st
         for group in groups
     }
 
-    ready_slots: list[dict[str, Any]] = []
+    ready_units: list[tuple[dict[str, Any], list[dict[str, Any]]]] = []
     formats = load_knockout_formats(tournament_id)
     pending_units = 0
     eligible_units = 0
+    keep: list[dict[str, Any]] = []
+    rebuild: list[dict[str, Any]] = []
+    stale: list[dict[str, Any]] = []
     with db_conn() as conn:
         cursor = conn.cursor()
         for unit in _iter_knockout_units(groups_data):
@@ -1330,34 +1339,64 @@ def maybe_generate_knockout_from_completed_groups(tournament_id: int) -> dict[st
             ):
                 pending_units += 1
                 continue
-            ready_slots.extend(_slots_for_knockout_unit(
+            slots = _slots_for_knockout_unit(
                 unit,
                 complete=True,
                 player_count_by_name=player_count_by_name,
                 formats=formats,
-            ))
+            )
+            if slots:
+                ready_units.append((unit, slots))
+        if ready_units:
+            keep, rebuild, stale = plan_knockout_refresh(cursor, tournament_id, ready_units)
 
     if not eligible_units:
         return {"status": "skipped", "reason": "no_eligible_categories"}
-    if not ready_slots:
+    if not ready_units:
         return {
             "status": "pending",
             "reason": "group_stage_incomplete",
             "pending_units": pending_units,
         }
 
-    merged = _merge_bracket_knockout_slots(tournament_id, ready_slots)
+    merged = _merge_saved_slots(tournament_id, keep, replace=False)
     if merged.get("error"):
-        return merged
-    if not merged.get("inserted") and not merged.get("updated"):
-        if pending_units:
+        return attach_knockout_stale(merged, stale)
+    rebuilt = _merge_saved_slots(tournament_id, rebuild, replace=True)
+    if rebuilt.get("error"):
+        return attach_knockout_stale(rebuilt, stale)
+
+    inserted = int(merged.get("inserted") or 0) + int(rebuilt.get("inserted") or 0)
+    updated = int(merged.get("updated") or 0) + int(rebuilt.get("updated") or 0)
+    if not inserted and not updated:
+        if pending_units and not stale:
             return {
                 "status": "pending",
                 "reason": "group_stage_incomplete",
                 "pending_units": pending_units,
             }
-        return {"status": "skipped", "reason": "knockout_already_configured"}
-    return merged
+        reason = "knockout_started" if stale else "knockout_already_configured"
+        return attach_knockout_stale({"status": "skipped", "reason": reason}, stale)
+    return attach_knockout_stale(
+        {
+            "status": "ok",
+            "inserted": inserted,
+            "updated": updated,
+            "knockout": [*(merged.get("knockout") or []), *(rebuilt.get("knockout") or [])],
+        },
+        stale,
+    )
+
+
+def _merge_saved_slots(tournament_id: int, slots: list[dict[str, Any]], *, replace: bool) -> dict[str, Any]:
+    """Write generated slots. ``replace`` reseats players on slots that have no result yet."""
+    if not slots:
+        return {"status": "ok", "inserted": 0, "updated": 0, "knockout": []}
+    return _merge_bracket_knockout_slots(
+        tournament_id,
+        slots,
+        replace_unfinished_players=replace,
+    )
 
 def _finished_match_row(cursor: sqlite3.Cursor, match_id: int) -> sqlite3.Row | None:
     """The finished match a knockout slot is about, read on the same connection the

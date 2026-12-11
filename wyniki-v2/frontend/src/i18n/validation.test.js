@@ -49,6 +49,17 @@ test('every supported language has the full PL public and office catalog', () =>
   );
 });
 
+test('knockout stale warning exists in every office language', () => {
+  for (const lang of SUPPORTED_LANGUAGES) {
+    const text = TRANSLATIONS[lang].office.toast.knockoutStale;
+    assert.equal(typeof text, 'string', lang);
+    assert.match(text, /\{category\}/, `${lang} names the category`);
+    assert.ok(text.length > 40, lang);
+  }
+  assert.match(TRANSLATIONS.en.office.toast.knockoutStale, /bracket was left as it is/);
+  assert.match(TRANSLATIONS.pl.office.toast.knockoutStale, /została bez zmian/);
+});
+
 test('doubles and pair keys exist in every language after patches', () => {
   for (const lang of SUPPORTED_LANGUAGES) {
     const catalog = TRANSLATIONS[lang];

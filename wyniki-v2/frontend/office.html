@@ -252,6 +252,12 @@
         </div>
       </header>
 
+      <template x-if="officeKnockoutStale">
+        <div class="office-stale" role="alert" data-knockout-stale>
+          <span x-text="ot('toast.knockoutStale', { category: officeKnockoutStale })"></span>
+        </div>
+      </template>
+
       <template x-if="tourOfferVisible()">
         <div class="office-tour-offer" role="status" data-tour-offer>
           <div class="office-tour-offer__text">
