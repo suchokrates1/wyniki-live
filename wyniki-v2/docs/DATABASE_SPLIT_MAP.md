@@ -16,7 +16,7 @@ Nowe funkcje tylko w modułach; fasada nie rośnie poza re-exportami.
 | `schedule.py` | `fetch_tournament_schedule`, `upsert_tournament_schedule_entries`, `update/delete` schedule, `link_schedule_to_match`, `ensure_group_schedule_entries`, `ensure_knockout_schedule_entries`, `ensure_group_rematch_schedule_entries` |
 | `brackets.py` | bracket detect/seed/advance, knockout slot builders, `maybe_generate_knockout_from_completed_groups`, `advance_knockout`, phase helpers (`is_group_stage_phase`, `normalize_group_stage_phase`, …) |
 | `categories.py` | `fetch_tournament_categories`, confirm/insert/update/delete category, migrate legacy, planning mixed bands |
-| `history.py` | `insert_match_history`, `delete_latest_history_entry`, `fetch_match_history` |
+| `history.py` | `insert_match_history`, `fetch_archive_match_history` |
 
 ## Reguły przenosin
 

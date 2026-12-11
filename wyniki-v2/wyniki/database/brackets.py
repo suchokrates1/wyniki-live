@@ -24,6 +24,7 @@ from .entrant_reads import (
 from .entry_lists import categories_awaiting_draw
 from .tournament_titles import title_fields_with
 from .connection import db_conn, fetch_app_settings
+from .write_conn import join_conn
 from .players import _normalize_player_name, _player_surname
 from ..services.draw_builder import (
     build_cross_draw,
@@ -1176,6 +1177,7 @@ def _merge_bracket_knockout_slots(
     *,
     schedule_day: str | None = None,
     replace_unfinished_players: bool = False,
+    conn: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
     """Insert missing knockout slots and fill empty names without overwriting a result.
 
@@ -1186,8 +1188,10 @@ def _merge_bracket_knockout_slots(
     """
     inserted = 0
     updated = 0
+    shared = conn
+    owns = shared is None
     try:
-        with db_conn() as conn:
+        with join_conn(shared) as conn:
             cursor = conn.cursor()
             refresh_phase_codes(cursor, ("bracket_knockout",))
             labels = category_labels(cursor, tournament_id)
@@ -1263,10 +1267,13 @@ def _merge_bracket_knockout_slots(
                         (*values, existing["id"]),
                     )
                     updated += 1
-            conn.commit()
-        ensure_knockout_schedule_entries(tournament_id, schedule_day=schedule_day)
+            if owns:
+                conn.commit()
+        ensure_knockout_schedule_entries(tournament_id, schedule_day=schedule_day, conn=shared)
         return {"status": "ok", "inserted": inserted, "updated": updated, "knockout": slots}
     except Exception as e:
+        if not owns:
+            raise
         logger.error("merge_bracket_knockout_error", error=str(e), tournament_id=tournament_id)
         return {"error": str(e)}
 
@@ -1290,7 +1297,10 @@ def _annotate_groups_with_stored_format(
     return annotated
 
 
-def maybe_generate_knockout_from_completed_groups(tournament_id: int) -> dict[str, Any]:
+def maybe_generate_knockout_from_completed_groups(
+    tournament_id: int,
+    conn: sqlite3.Connection | None = None,
+) -> dict[str, Any]:
     """Generate knockout for every ready group/pair; do not wait for the whole tournament.
 
     When a rematch leg is added after that draw already exists, the same generator fills
@@ -1306,46 +1316,57 @@ def maybe_generate_knockout_from_completed_groups(tournament_id: int) -> dict[st
     if not groups:
         return {"status": "skipped", "reason": "no_groups"}
 
-    bracket = get_full_bracket(tournament_id)
-    if bracket.get("error"):
-        return {"status": "error", "error": bracket["error"]}
-    groups_data = _annotate_groups_with_stored_format(bracket.get("groups") or [], groups)
-    group_id_by_name = {str(group.get("name") or ""): int(group["id"]) for group in groups if group.get("id")}
-    player_count_by_name = {
-        str(group.get("name") or ""): len(group.get("players") or [])
-        for group in groups
-    }
+    # The standings read recodes rows so the SELECT can see them. On a caller's
+    # connection those recodes would commit with the match. Roll them back, as
+    # this read's own connection used to close without a commit. The draw written
+    # below is the part that stays.
+    if conn is not None:
+        conn.execute("SAVEPOINT office_bracket_read")
+    try:
+        bracket = get_full_bracket(tournament_id, conn=conn)
+        if bracket.get("error"):
+            return {"status": "error", "error": bracket["error"]}
+        groups_data = _annotate_groups_with_stored_format(bracket.get("groups") or [], groups)
+        group_id_by_name = {str(group.get("name") or ""): int(group["id"]) for group in groups if group.get("id")}
+        player_count_by_name = {
+            str(group.get("name") or ""): len(group.get("players") or [])
+            for group in groups
+        }
 
-    ready_units: list[tuple[dict[str, Any], list[dict[str, Any]]]] = []
-    formats = load_knockout_formats(tournament_id)
-    pending_units = 0
-    eligible_units = 0
-    keep: list[dict[str, Any]] = []
-    rebuild: list[dict[str, Any]] = []
-    stale: list[dict[str, Any]] = []
-    with db_conn() as conn:
-        cursor = conn.cursor()
-        for unit in _iter_knockout_units(groups_data):
-            eligible_units += 1
-            if not _unit_group_play_complete(
-                cursor,
-                tournament_id,
-                unit,
-                group_id_by_name,
-                player_count_by_name,
-            ):
-                pending_units += 1
-                continue
-            slots = _remember_category(unit, _slots_for_knockout_unit(
-                unit,
-                complete=True,
-                player_count_by_name=player_count_by_name,
-                formats=formats,
-            ))
-            if slots:
-                ready_units.append((unit, slots))
-        if ready_units:
-            keep, rebuild, stale = plan_knockout_refresh(cursor, tournament_id, ready_units)
+        ready_units: list[tuple[dict[str, Any], list[dict[str, Any]]]] = []
+        formats = load_knockout_formats(tournament_id)
+        pending_units = 0
+        eligible_units = 0
+        keep: list[dict[str, Any]] = []
+        rebuild: list[dict[str, Any]] = []
+        stale: list[dict[str, Any]] = []
+        with join_conn(conn) as held:
+            cursor = held.cursor()
+            for unit in _iter_knockout_units(groups_data):
+                eligible_units += 1
+                if not _unit_group_play_complete(
+                    cursor,
+                    tournament_id,
+                    unit,
+                    group_id_by_name,
+                    player_count_by_name,
+                ):
+                    pending_units += 1
+                    continue
+                slots = _remember_category(unit, _slots_for_knockout_unit(
+                    unit,
+                    complete=True,
+                    player_count_by_name=player_count_by_name,
+                    formats=formats,
+                ))
+                if slots:
+                    ready_units.append((unit, slots))
+            if ready_units:
+                keep, rebuild, stale = plan_knockout_refresh(cursor, tournament_id, ready_units)
+    finally:
+        if conn is not None:
+            conn.execute("ROLLBACK TO office_bracket_read")
+            conn.execute("RELEASE office_bracket_read")
 
     if not eligible_units:
         return {"status": "skipped", "reason": "no_eligible_categories"}
@@ -1356,10 +1377,10 @@ def maybe_generate_knockout_from_completed_groups(tournament_id: int) -> dict[st
             "pending_units": pending_units,
         }
 
-    merged = _merge_saved_slots(tournament_id, keep, replace=False)
+    merged = _merge_saved_slots(tournament_id, keep, replace=False, conn=conn)
     if merged.get("error"):
         return attach_knockout_stale(merged, stale)
-    rebuilt = _merge_saved_slots(tournament_id, rebuild, replace=True)
+    rebuilt = _merge_saved_slots(tournament_id, rebuild, replace=True, conn=conn)
     if rebuilt.get("error"):
         return attach_knockout_stale(rebuilt, stale)
 
@@ -1385,7 +1406,13 @@ def maybe_generate_knockout_from_completed_groups(tournament_id: int) -> dict[st
     )
 
 
-def _merge_saved_slots(tournament_id: int, slots: list[dict[str, Any]], *, replace: bool) -> dict[str, Any]:
+def _merge_saved_slots(
+    tournament_id: int,
+    slots: list[dict[str, Any]],
+    *,
+    replace: bool,
+    conn: sqlite3.Connection | None = None,
+) -> dict[str, Any]:
     """Write generated slots. ``replace`` reseats players on slots that have no result yet."""
     if not slots:
         return {"status": "ok", "inserted": 0, "updated": 0, "knockout": []}
@@ -1393,6 +1420,7 @@ def _merge_saved_slots(tournament_id: int, slots: list[dict[str, Any]], *, repla
         tournament_id,
         slots,
         replace_unfinished_players=replace,
+        conn=conn,
     )
 
 def _finished_match_row(cursor: sqlite3.Cursor, match_id: int) -> sqlite3.Row | None:
@@ -1413,11 +1441,17 @@ def _finished_match_row(cursor: sqlite3.Cursor, match_id: int) -> sqlite3.Row | 
     return row if row and row["status"] == "finished" else None
 
 
-def advance_knockout(match_id: int, tournament_id: int) -> bool:
+def advance_knockout(
+    match_id: int,
+    tournament_id: int,
+    conn: sqlite3.Connection | None = None,
+) -> bool:
     """After a knockout match finishes, find the matching slot, persist the result,
     and auto-advance winners to the next round (SF→Final/3rd place)."""
+    shared = conn
+    owns = shared is None
     try:
-        with db_conn() as conn:
+        with join_conn(shared) as conn:
             cursor = conn.cursor()
             match = _finished_match_row(cursor, match_id)
             if not match:
@@ -1476,12 +1510,15 @@ def advance_knockout(match_id: int, tournament_id: int) -> bool:
             elif kind == "quarterfinal" and source is not None:
                 _advance_quarterfinal(cursor, tournament_id, source, slot["position"], winner)
 
-            conn.commit()
-            ensure_knockout_schedule_entries(tournament_id)
-            logger.info("knockout_advanced", match_id=match_id, winner=winner, phase=slot["phase"])
-            return True
+            if owns:
+                conn.commit()
+        ensure_knockout_schedule_entries(tournament_id, conn=shared)
+        logger.info("knockout_advanced", match_id=match_id, winner=winner, phase=slot["phase"])
+        return True
 
     except Exception as e:
+        if not owns:
+            raise
         logger.error("advance_knockout_error", error=str(e), match_id=match_id)
         return False
 
@@ -1627,11 +1664,18 @@ def knockout_correction_blocker(
         return None
 
 
-def correct_knockout_result(match_id: int, tournament_id: int, previous_winner: str | None) -> bool:
+def correct_knockout_result(
+    match_id: int,
+    tournament_id: int,
+    previous_winner: str | None,
+    conn: sqlite3.Connection | None = None,
+) -> bool:
     """Apply a corrected knockout result: update the slot and, when the winner changed,
     swap the players already moved on (the later matches must not be played yet)."""
+    shared = conn
+    owns = shared is None
     try:
-        with db_conn() as conn:
+        with join_conn(shared) as conn:
             cursor = conn.cursor()
             match = _finished_match_row(cursor, match_id)
             if not match:
@@ -1678,11 +1722,14 @@ def correct_knockout_result(match_id: int, tournament_id: int, previous_winner: 
             elif not old_winner:
                 for row, side, role in _knockout_slot_targets(cursor, tournament_id, slot):
                     _assign_knockout_slot_player(cursor, row, side, winner if role == "winner" else loser)
-            conn.commit()
-        ensure_knockout_schedule_entries(tournament_id)
+            if owns:
+                conn.commit()
+        ensure_knockout_schedule_entries(tournament_id, conn=shared)
         logger.info("knockout_result_corrected", match_id=match_id, winner=winner, previous=old_winner)
         return True
     except Exception as e:
+        if not owns:
+            raise
         logger.error("correct_knockout_result_error", error=str(e), match_id=match_id)
         return False
 
@@ -2232,11 +2279,12 @@ def _detect_knockout_result(
         "result_note": row["result_note"],
     }
 
-def get_full_bracket(tournament_id: int) -> dict:
+def get_full_bracket(tournament_id: int, conn: sqlite3.Connection | None = None) -> dict:
     """Get complete bracket data for a tournament."""
+    owns = conn is None
     try:
-        with db_conn() as conn:
-            cursor = conn.cursor()
+        with join_conn(conn) as held:
+            cursor = held.cursor()
 
             # Tournament info
             cursor.execute("SELECT name, start_date, end_date, country, table_order FROM tournaments WHERE id = ?", (tournament_id,))
@@ -2326,6 +2374,8 @@ def get_full_bracket(tournament_id: int) -> dict:
                 "awaiting_draw": categories_awaiting_draw(cursor, tournament_id),
             }
     except Exception as e:
+        if not owns:
+            raise
         logger.error("get_full_bracket_error", error=str(e))
         return {"error": str(e)}
 

@@ -36,7 +36,7 @@ from ..database.entrant_office import (
 )
 from ..db_models import Match, MatchHistory, TournamentSchedule, utc_now_iso
 from ..services.match_result import winner_by_sets
-from .result_writer import correct_result, sync_office_match_history
+from .result_writer import correct_result
 
 
 class OfficeWorkflowError(ValueError):
@@ -310,11 +310,6 @@ def _normalize_office_sets(
     return sets_history, player1_sets, player2_sets
 
 
-def _sync_office_match_history(match: Match, group_name: str | None = None) -> None:
-    """The history copy. Callers that already hold the row keep this name."""
-    sync_office_match_history(match, group_name)
-
-
 def _office_match_payload(
     match: Match,
     group_lookup: dict[int, str],
@@ -574,7 +569,6 @@ def _create_office_knockout_match(tournament_id: int, data: dict[str, Any]) -> t
         player1_sets=player1_sets,
         player2_sets=player2_sets,
         updated_at=now,
-        history_label=match_phase,
         code_phase=False,
         schedule_id=int(schedule_entry.id) if schedule_entry else None,
         effect="advance",
@@ -666,7 +660,6 @@ def _create_office_group_match(tournament_id: int, data: dict[str, Any]) -> tupl
         player1_sets=player1_sets,
         player2_sets=player2_sets,
         updated_at=now,
-        history_label=group.get("name"),
         schedule_id=schedule_id,
         link_group_id=group_id,
         effect="generate" if is_group_play(phase) else "pending",
@@ -751,7 +744,7 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
 
     The office page sends source=history with the history row's id. When that row
     is the copy of a match of the same pair, the id is resolved once and the
-    correction follows the match path, which also rewrites the history copy.
+    correction follows the match path. The history row is left as it is.
     An archive row with no match is edited in place. A match_id that points at
     a different pair is a reused court row: that match is left alone and the
     history row is edited in place.
@@ -832,7 +825,6 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
         player1_sets=player1_sets,
         player2_sets=player2_sets,
         updated_at=utc_now_iso(),
-        history_label=group_name,
         link_group_id=int(match.bracket_group_id) if match.bracket_group_id else None,
         effect=(
             "generate" if is_group_play(match.phase)

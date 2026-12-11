@@ -107,17 +107,20 @@ def refresh_phase_codes(cursor: sqlite3.Cursor, tables: tuple[str, ...] = TABLES
     return sum(_recode(cursor, table, stale_only=True)[1] for table in tables)
 
 
-def code_written_matches() -> None:
-    """Store stage, draw and round for match rows just committed.
+def code_written_matches(conn: sqlite3.Connection | None = None) -> None:
+    """Store stage, draw and round for match rows written in this transaction.
 
-    The phase string stays as it was written. Call this after that commit, so the
-    columns exist before the next reader.
+    The phase string stays as it was written. Pass ``conn`` to stay on the
+    caller's transaction. Without it, this opens a connection and commits.
     """
+    if conn is not None:
+        refresh_phase_codes(conn.cursor(), ("matches",))
+        return
     from .connection import db_conn
 
-    with db_conn() as conn:
-        refresh_phase_codes(conn.cursor(), ("matches",))
-        conn.commit()
+    with db_conn() as owned:
+        refresh_phase_codes(owned.cursor(), ("matches",))
+        owned.commit()
 
 
 def split_bracket_label(value: str | None) -> tuple[str, str]:

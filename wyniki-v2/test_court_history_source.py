@@ -198,16 +198,32 @@ def test_the_end_time_stays_when_the_result_is_corrected_later(full_app_with_tem
 
     assert after["finished_at"] == "2026-06-01T10:00:00+00:00"
     assert after["updated_at"] == "2026-06-20T18:00:00+00:00"
+    with database.db_conn() as conn:
+        before_copy = [
+            tuple(row) for row in conn.execute(
+                "SELECT id, winner_name, score_a, ended_ts FROM match_history WHERE match_id = ? ORDER BY id",
+                (early,),
+            )
+        ]
     with full_app_with_temp_db.app_context():
-        from wyniki.db_models import Match, db
-        from wyniki.services.office_workflow import _sync_office_match_history
+        from wyniki.services.office_workflow import _update_office_match
 
-        match = db.session.get(Match, early)
-        match.updated_at = "2026-07-01T00:00:00+00:00"
-        match.winner_name = "Zofia Kruk"
-        _sync_office_match_history(match, "B1 — Grupa A")
-        db.session.commit()
-        assert match.finished_at == "2026-06-01T10:00:00+00:00"
+        _update_office_match(tournament_id, early, {
+            "sets": [
+                {"player1_games": 4, "player2_games": 2},
+                {"player1_games": 4, "player2_games": 1},
+            ],
+        })
+    with database.db_conn() as conn:
+        kept = conn.execute("SELECT finished_at FROM matches WHERE id = ?", (early,)).fetchone()
+        after_copy = [
+            tuple(row) for row in conn.execute(
+                "SELECT id, winner_name, score_a, ended_ts FROM match_history WHERE match_id = ? ORDER BY id",
+                (early,),
+            )
+        ]
+    assert kept["finished_at"] == "2026-06-01T10:00:00+00:00"
+    assert after_copy == before_copy
     again = [row["player_a"] for row in client.get("/api/history").get_json()]
     assert again == ["Hania Bąk", "Nina Polak"]
     nina = next(row for row in client.get("/api/history").get_json() if row["player_a"] == "Nina Polak")
