@@ -1801,18 +1801,27 @@ def swap_knockout_players(
         if row_a["winner_name"] or row_b["winner_name"]:
             return "already_played"
         # A namesake who already played is not these two entrants. winner_name only says the slot
-        # was decided; who played it is the entrant id, with the name when that id was never stored.
+        # was decided. Every decided slot with these names counts, unless both of its entrant ids
+        # are present and they are a different pair.
         cursor.execute(
             """
             SELECT id, entrant1_id, entrant2_id FROM bracket_knockout
             WHERE tournament_id = ? AND winner_name IS NOT NULL
               AND (player1_name IN (?, ?) OR player2_name IN (?, ?))
-            LIMIT 1
             """,
             (tournament_id, name_a, name_b, name_a, name_b),
         )
-        by_names = cursor.fetchone()
+        by_names = cursor.fetchall()
         known = bool(id_a and id_b and id_a != id_b)
+        wanted = {int(id_a), int(id_b)} if known else set()
+
+        def _other_pair(row: sqlite3.Row) -> bool:
+            left, right = row["entrant1_id"], row["entrant2_id"]
+            if not known or not left or not right or int(left) == int(right):
+                return False
+            return {int(left), int(right)} != wanted
+
+        by_ids = None
         if known:
             cursor.execute(
                 """
@@ -1823,11 +1832,15 @@ def swap_knockout_players(
                 """,
                 (tournament_id, id_a, id_b, id_a, id_b),
             )
-            played = choose_id_row("knockout_played", cursor.fetchone(), by_names, known=True, tournament_id=tournament_id)
-        else:
-            played = by_names
-        if played:
+            by_ids = cursor.fetchone()
+        blocking = [row for row in by_names if not _other_pair(row)]
+        if by_ids is not None or blocking:
+            if known:
+                named = blocking[0] if blocking else (by_names[0] if by_names else None)
+                choose_id_row("knockout_played", by_ids, named, known=True, tournament_id=tournament_id)
             return "already_played"
+        if known and by_names:
+            choose_id_row("knockout_played", None, by_names[0], known=True, tournament_id=tournament_id)
         cursor.execute(
             """
             SELECT COUNT(*) AS started FROM tournament_schedule

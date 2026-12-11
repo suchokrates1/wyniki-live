@@ -105,6 +105,34 @@ def test_a_namesake_who_already_played_does_not_block_the_swap(conn):
     assert (moved["player1_name"], moved["entrant1_id"]) == ("Jan Kowalski", jan)
 
 
+def test_a_decided_slot_without_ids_still_blocks_the_swap(conn):
+    from wyniki.database.brackets import swap_knockout_players
+
+    _, anna = _person(conn, ANNA)
+    _, ewa = _person(conn, EWA)
+    _, other_anna = _person(conn, ANNA)
+    _, other_ewa = _person(conn, EWA)
+    _, jan = _person(conn, "Jan Kowalski")
+    _, ola = _person(conn, "Ola Mak")
+
+    def slot(phase, p1, p2, e1, e2, winner=None):
+        return conn.execute(
+            "INSERT INTO bracket_knockout (tournament_id, phase, position, player1_name, player2_name, "
+            "entrant1_id, entrant2_id, winner_name) VALUES (?, ?, 1, ?, ?, ?, ?, ?)",
+            (TOURNAMENT, phase, p1, p2, e1, e2, winner),
+        ).lastrowid
+
+    # The namesake is inserted first, so a one-row name lookup stops on it.
+    slot("B1 — Ćwierćfinał", ANNA, EWA, other_anna, other_ewa, winner=ANNA)
+    slot("B1 — Półfinał", ANNA, EWA, None, None, winner=EWA)
+    moving = slot("B1 — Finał", ANNA, "Jan Kowalski", anna, jan)
+    landing = slot("B1 — Mecz o 3. miejsce", "Ola Mak", EWA, ola, ewa)
+
+    assert swap_knockout_players(
+        TOURNAMENT, {"slot_id": moving, "side": 1}, {"slot_id": landing, "side": 1},
+    ) == "already_played"
+
+
 def test_knockout_sets_come_from_the_entrants_match(conn):
     from wyniki.database.brackets import get_full_bracket
 
