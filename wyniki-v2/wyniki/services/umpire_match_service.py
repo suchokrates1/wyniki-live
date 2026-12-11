@@ -203,9 +203,7 @@ def update_umpire_match(match: Match, data: dict) -> dict:
         _finalize_match_record(match, data)
         became_finished = True
     elif not already_finished and match_score_satisfies_format(match):
-        _finalize_match_record(
-            match, {"finish_reason": FINISH_REASON_NORMAL, "winner_name": data.get("winner_name")}
-        )
+        _finalize_match_record(match, {**data, "finish_reason": FINISH_REASON_NORMAL})
         became_finished = True
     elif not already_finished:
         requested = str(data.get("status") or "in_progress")

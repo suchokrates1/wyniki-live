@@ -39,6 +39,7 @@ from .umpire_finish_outcome import (
     _apply_finish_outcome,
 )
 from .phase_codes import is_group_play
+from .umpire_end_time import apply_tablet_finish_clock
 from .umpire_overlay_sync import _set_live_super_tiebreak_flag
 
 
@@ -84,8 +85,10 @@ def _finalize_match_record(match: Match, data: dict) -> None:
     _maybe_backfill_match_bracket_context(match)
     match.status = "finished"
     match.updated_at = utc_now_iso()
-    # A normal finish stamps finished_at from the history row it is about to write.
-    # A test match is not written there, so the end is this moment, and only this once.
+    # A tablet end inside the window is the match's end. Otherwise a normal finish
+    # still takes the arrival time from the history stamp below. A test match is
+    # not written there, so with no usable ended_at its end is this moment, once.
+    apply_tablet_finish_clock(match, data, overwrite=True)
     if match.finish_reason == FINISH_REASON_TEST and not match.finished_at:
         match.finished_at = match.updated_at
 
@@ -187,7 +190,10 @@ def _publish_match_finished(match: Match) -> None:
                 meta["phase"] = match.phase
 
             mtime = court_state.setdefault("match_time", {})
-            if recorded_duration_ms:
+            tablet_seconds = int(getattr(match, "duration_seconds", 0) or 0)
+            if tablet_seconds > 0:
+                mtime["seconds"] = tablet_seconds
+            elif recorded_duration_ms:
                 mtime["seconds"] = recorded_duration_ms // 1000
             elif mtime.get("started_ts"):
                 started = parse_iso_datetime(mtime["started_ts"])
