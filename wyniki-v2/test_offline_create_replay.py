@@ -71,7 +71,7 @@ def _cup(database, name, *, group=False):
     return tournament_id
 
 
-def _post(client, court_id, uuid, score, **extra):
+def _post(client, court_id, uuid, score, headers=None, **extra):
     body = {
         "court_id": court_id,
         "player1_name": "Ada North",
@@ -82,7 +82,7 @@ def _post(client, court_id, uuid, score, **extra):
         "match_config": {"games_per_set": 4, "sets_to_win": 2, "no_advantage": False},
     }
     body.update(extra)
-    return client.post("/api/matches", json=body)
+    return client.post("/api/matches", json=body, headers=headers)
 
 
 FINAL_HISTORY = [
@@ -277,3 +277,62 @@ def test_a_create_replay_for_a_finished_match_changes_nothing(umpire_app, reused
     assert replay.get_json() == before
     assert client.get(f"/api/matches/{match_id}").get_json() == before
     assert _applied(reused_logs) == [False]
+
+
+def test_a_replay_from_another_courts_session_leaves_the_score(umpire_app, reused_logs, monkeypatch):
+    """The director moved the match to court B while the tablet was still court A."""
+    from wyniki import database
+    from wyniki.config import settings
+    from wyniki.services.api_auth import issue_court_token
+
+    monkeypatch.setattr(settings, "court_auth_grace_until", datetime(2020, 1, 1, tzinfo=UTC))
+    tournament_id = database.insert_tournament("Moved Court Cup", "2026-12-06", "2026-12-06", active=True)
+    database.create_tournament_courts(tournament_id, 2)
+    court_b = f"t{tournament_id}-1"
+    court_a = f"t{tournament_id}-2"
+    client = umpire_app.test_client()
+    token_b = {"Authorization": f"Bearer {issue_court_token(court_b)}"}
+    token_a = {"Authorization": f"Bearer {issue_court_token(court_a)}"}
+
+    opened = _post(client, court_b, "moved-while-offline", _score(), headers=token_b)
+    assert opened.status_code == 201, opened.get_json()
+    match_id = opened.get_json()["id"]
+    assert opened.get_json()["court_id"] == court_b
+
+    replay = _post(
+        client, court_a, "moved-while-offline",
+        _score(player1_sets=2, player2_sets=0, sets_history=FINAL_HISTORY),
+        headers=token_a,
+    )
+    assert replay.status_code == 200, replay.get_json()
+    body = replay.get_json()
+    assert body["id"] == match_id
+    assert body["court_id"] == court_b
+    assert body["status"] == "in_progress"
+    assert (body["score"]["player1_sets"], body["score"]["player2_sets"]) == (0, 0)
+    assert body["score"]["sets_history"] == []
+
+    with database.db_conn() as conn:
+        stored = conn.execute(
+            "SELECT court_id, player1_sets, player2_sets, sets_history, status FROM matches WHERE id = ?",
+            (match_id,),
+        ).fetchone()
+    assert stored["court_id"] == court_b
+    assert (stored["player1_sets"], stored["player2_sets"]) == (0, 0)
+    assert stored["sets_history"] == "[]"
+    assert stored["status"] == "in_progress"
+    assert reused_logs[-1] == (
+        "match_create_reused",
+        {"match_id": match_id, "client_match_uuid": "moved-while-offline", "score_applied": False, "reason": "court_mismatch"},
+    )
+
+    # The court that holds the match can still send the later score.
+    caught_up = _post(
+        client, court_b, "moved-while-offline",
+        _score(player1_sets=2, player2_sets=0, sets_history=FINAL_HISTORY),
+        headers=token_b,
+    )
+    assert caught_up.status_code == 200, caught_up.get_json()
+    assert caught_up.get_json()["score"]["sets_history"] == FINAL_HISTORY
+    assert caught_up.get_json()["score"]["player1_sets"] == 2
+    assert reused_logs[-1][1]["score_applied"] is True

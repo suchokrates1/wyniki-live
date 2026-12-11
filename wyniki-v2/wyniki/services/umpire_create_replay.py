@@ -3,7 +3,8 @@
 Offline, the match has no server id, so every point is queued as CREATE. The
 first one inserts the row. Each later one is the same match: apply it like an
 update when the score has not moved backwards, and leave a finished match as
-it is.
+it is. The route authorized the court in the payload; the row may have moved,
+so a replay also has to be allowed for the court stored on the row.
 """
 from __future__ import annotations
 
@@ -21,6 +22,11 @@ def replay_create_for_uuid(client_match_uuid: str, data: dict) -> tuple[dict, in
     if existing is None:
         return None
     # A finished row is the result. A later (or earlier) CREATE must not reopen it.
+    # A director may have moved the row while this tablet was offline: the payload
+    # still names the old court, and that court's token must not write the new one.
+    if _court_replay_block(existing, data):
+        _log_reused(existing.id, client_match_uuid, applied=False, reason="court_mismatch")
+        return existing.to_dict(), 200
     if existing.status != "finished" and _payload_progress(data) >= _stored_progress(existing):
         from .umpire_match_service import update_umpire_match
 
@@ -31,13 +37,31 @@ def replay_create_for_uuid(client_match_uuid: str, data: dict) -> tuple[dict, in
     return existing.to_dict(), 200
 
 
-def _log_reused(match_id: int, client_match_uuid: str, *, applied: bool) -> None:
-    logger.info(
-        "match_create_reused",
-        match_id=match_id,
-        client_match_uuid=client_match_uuid,
-        score_applied=applied,
-    )
+def _court_replay_block(existing: Match, data: dict) -> bool:
+    """True when this caller must not write the stored row.
+
+    The payload court and the stored court have to be the same court, and
+    ``require_court_access`` has to allow that stored court. The route already
+    checked the court named in the payload.
+    """
+    payload_court = str(data.get("court_id") or "").strip()
+    stored_court = str(existing.court_id or "").strip()
+    from .api_auth import require_court_access
+
+    # Access is decided for the court on the row, not the court the payload names.
+    stored_denied = require_court_access(existing.court_id) is not None
+    return payload_court != stored_court or stored_denied
+
+
+def _log_reused(match_id: int, client_match_uuid: str, *, applied: bool, reason: str | None = None) -> None:
+    details: dict[str, Any] = {
+        "match_id": match_id,
+        "client_match_uuid": client_match_uuid,
+        "score_applied": applied,
+    }
+    if reason:
+        details["reason"] = reason
+    logger.info("match_create_reused", **details)
 
 
 def _payload_progress(data: dict) -> tuple[int, int, int, int]:
