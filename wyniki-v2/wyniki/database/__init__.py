@@ -167,6 +167,8 @@ from .history import (
     fetch_match_history,
 )
 
+from .court_history import fetch_court_history
+
 from .unit_of_work import (
     add_row,
     commit_writes,

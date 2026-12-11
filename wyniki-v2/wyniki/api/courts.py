@@ -65,12 +65,12 @@ def history_page_args(default_limit: int) -> tuple[int, int]:
 @blueprint.route('/history')
 def history():
     """Get match history, optionally filtered by tournament."""
-    from ..database import get_active_tournament_id, fetch_match_history
+    from ..database import get_active_tournament_id, fetch_court_history
     from ..config import settings
     tournament_id = request.args.get("tournament_id", type=int)
     tid = tournament_id if tournament_id is not None else get_active_tournament_id(public_only=True)
     limit, offset = history_page_args(settings.match_history_size)
-    history_data = fetch_match_history(
+    history_data = fetch_court_history(
         limit=limit,
         offset=offset,
         tournament_id=tid,
