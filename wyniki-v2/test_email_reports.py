@@ -301,12 +301,6 @@ CORRECTED_SETS = [
     {"set_number": 1, "player1_games": 6, "player2_games": 4},
     {"set_number": 2, "player1_games": 6, "player2_games": 3},
 ]
-STALE_SETS = [
-    {"set_number": 1, "player1_games": 0, "player2_games": 6},
-    {"set_number": 2, "player1_games": 1, "player2_games": 6},
-]
-
-
 def _report_match(conn, tournament_id, player_a, player_b, winner, sets, ended):
     wins_a = sum(1 for item in sets if item["player1_games"] > item["player2_games"])
     wins_b = sum(1 for item in sets if item["player2_games"] > item["player1_games"])
@@ -323,23 +317,6 @@ def _report_match(conn, tournament_id, player_a, player_b, winner, sets, ended):
     return match_id
 
 
-def _report_history(conn, tournament_id, player_a, player_b, winner, sets, ended, match_id):
-    score_a = [item["player1_games"] for item in sets]
-    score_b = [item["player2_games"] for item in sets]
-    conn.execute(
-        """
-        INSERT INTO match_history (
-            kort_id, ended_ts, duration_seconds, player_a, player_b, score_a, score_b,
-            phase, match_id, tournament_id, finish_reason, winner_name, sets_history
-        ) VALUES ('report-1', ?, 900, ?, ?, ?, ?, 'Grupowa', ?, ?, 'normal', ?, ?)
-        """,
-        (
-            ended, player_a, player_b, json.dumps(score_a), json.dumps(score_b),
-            match_id, tournament_id, winner, json.dumps(sets),
-        ),
-    )
-
-
 def test_the_summary_reads_the_match_and_keeps_the_row_for_an_unchanged_one(
     full_app_with_temp_db, sent, monkeypatch,
 ):
@@ -351,19 +328,11 @@ def test_the_summary_reads_the_match_and_keeps_the_row_for_an_unchanged_one(
     )
     database.upsert_court("report-1", name="Kort 1", tournament_id=tournament_id, display_order=1)
     with database.db_conn() as conn:
-        nora = _report_match(
+        _report_match(
             conn, tournament_id, "Nora Feld", "Iris Baum", "Nora Feld", UNCHANGED_SETS, "2026-06-02T12:00:00+00:00",
         )
-        _report_history(
-            conn, tournament_id, "Nora Feld", "Iris Baum", "Nora Feld", UNCHANGED_SETS,
-            "2026-06-02T12:00:00+00:00", nora,
-        )
-        rita = _report_match(
+        _report_match(
             conn, tournament_id, "Rita Blum", "Emma Stahl", "Rita Blum", CORRECTED_SETS, "2026-06-02T10:00:00+00:00",
-        )
-        _report_history(
-            conn, tournament_id, "Rita Blum", "Emma Stahl", "Emma Stahl", STALE_SETS,
-            "2026-06-02T10:00:00+00:00", rita,
         )
         conn.commit()
 
@@ -408,15 +377,13 @@ def test_the_summary_prints_a_super_tiebreak_and_keeps_a_two_set_row(full_app_wi
         _report_match(
             conn, tournament_id, "Tosia Holm", "Ewa Lind", "Tosia Holm", UNCHANGED_SETS, "2026-06-04T12:00:00+00:00",
         )
-        conn.execute(
-            """
-            INSERT INTO match_history (
-                kort_id, ended_ts, duration_seconds, player_a, player_b, score_a, score_b,
-                phase, tournament_id, finish_reason, winner_name
-            ) VALUES ('report-1', '2026-06-04T11:00:00+00:00', 900, 'Hania Wróbel', 'Zosia Kaczor',
-                      '[6, 3]', '[4, 6]', 'Grupowa', ?, 'normal', 'Hania Wróbel')
-            """,
-            (tournament_id,),
+        _report_match(
+            conn, tournament_id, "Hania Wróbel", "Zosia Kaczor", "Hania Wróbel",
+            [
+                {"set_number": 1, "player1_games": 6, "player2_games": 4},
+                {"set_number": 2, "player1_games": 3, "player2_games": 6},
+            ],
+            "2026-06-04T11:00:00+00:00",
         )
         conn.commit()
 

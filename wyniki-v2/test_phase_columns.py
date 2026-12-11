@@ -234,15 +234,9 @@ def test_public_reads_carry_the_phase_codes(conn):
         "INSERT INTO matches (court_id, player1_name, player2_name, tournament_id, phase, status) "
         "VALUES ('c1', 'Ada Kol', 'Ewa Lis', 50, 'B1 Men — Runda 2', 'finished')"
     )
-    match_id = conn.execute("SELECT id FROM matches").fetchone()[0]
     conn.execute(
         "INSERT INTO bracket_knockout (tournament_id, phase, position, player1_name, player2_name) "
         "VALUES (50, 'B1 Men — Finał', 1, 'Ada Kol', 'Ewa Lis')"
-    )
-    conn.execute(
-        "INSERT INTO match_history (kort_id, ended_ts, duration_seconds, player_a, player_b, phase, match_id, tournament_id) "
-        "VALUES ('c1', '2026-01-01T12:00:00', 0, 'Ada Kol', 'Ewa Lis', 'Runda 2', ?, 50)",
-        (match_id,),
     )
     fill_phase_columns(conn.cursor())
     conn.commit()

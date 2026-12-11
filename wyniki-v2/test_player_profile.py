@@ -11,19 +11,50 @@ from __future__ import annotations
 import pytest
 
 
-def _history(database, tournament_id, ended, a, b, score_a, score_b, **extra):
-    database.insert_match_history({
-        "kort_id": "k1",
-        "ended_ts": ended,
-        "duration_seconds": 1800,
-        "player_a": a,
-        "player_b": b,
-        "score_a": score_a,
-        "score_b": score_b,
-        "category": "B1",
-        "tournament_id": tournament_id,
-        **extra,
-    })
+def _played(database, tournament_id, ended, a, b, score_a, score_b, **extra):
+    """A finished match. The profile reads this row, not a separate copy."""
+    import json
+
+    sets = extra.pop("sets_history", None)
+    phase = extra.pop("phase", "Grupowa")
+    category = extra.pop("category", "B1")
+    match_id = extra.pop("match_id", None)
+    winner = extra.pop("winner_name", None)
+    finish_reason = extra.pop("finish_reason", "normal")
+    if sets is None:
+        sets = [
+            {"player1_games": score_a[i] if i < len(score_a) else 0, "player2_games": score_b[i] if i < len(score_b) else 0}
+            for i in range(max(len(score_a), len(score_b)))
+        ]
+    if winner is None:
+        won_a = sum(1 for item in sets if item.get("player1_games", 0) > item.get("player2_games", 0))
+        won_b = sum(1 for item in sets if item.get("player2_games", 0) > item.get("player1_games", 0))
+        winner = a if won_a > won_b else b if won_b > won_a else None
+    payload = json.dumps(sets)
+    with database.db_conn() as conn:
+        if match_id:
+            conn.execute(
+                """
+                UPDATE matches
+                SET winner_name = ?, finish_reason = ?, sets_history = ?, finished_at = ?,
+                    updated_at = ?, duration_seconds = ?, category = ?
+                WHERE id = ?
+                """,
+                (winner, finish_reason, payload, ended, ended, 1800, category, match_id),
+            )
+        else:
+            match_id = conn.execute(
+                """
+                INSERT INTO matches (
+                    court_id, player1_name, player2_name, status, tournament_id, phase,
+                    finish_reason, winner_name, sets_history, created_at, updated_at,
+                    finished_at, duration_seconds, category
+                ) VALUES ('k1', ?, ?, 'finished', ?, ?, ?, ?, ?, ?, ?, ?, 1800, ?)
+                """,
+                (a, b, tournament_id, phase, finish_reason, winner, payload, ended, ended, ended, category),
+            ).lastrowid
+        conn.commit()
+    return int(match_id)
 
 
 @pytest.fixture()
@@ -64,29 +95,33 @@ def career(full_app_with_temp_db):
         db.session.commit()
         final_id = final.id
 
-    _history(database, spring, "2026-05-01T10:00:00Z", "Ada Nowak", "Ewa Lis", [4, 4], [1, 2], phase="Grupowa")
-    # stored under the surname alone, with Ada second: her score has to be flipped
-    _history(
-        database, spring, "2026-05-01T12:00:00Z", "Kot", "Nowak", [4, 2, 10], [2, 4, 8], phase="Grupowa",
+    first_id = _played(database, spring, "2026-05-01T10:00:00Z", "Ada Nowak", "Ewa Lis", [4, 4], [1, 2], phase="Grupowa")
+    # Ada is second, so her score has to be flipped
+    _played(
+        database, spring, "2026-05-01T12:00:00Z", "Ola Kot", "Ada Nowak", [4, 2, 10], [2, 4, 8], phase="Grupowa",
         sets_history=[
             {"player1_games": 4, "player2_games": 2},
             {"player1_games": 4, "player2_games": 5, "tiebreak_loser_points": 3},
             {"player1_games": 10, "player2_games": 8, "is_super_tiebreak": True},
         ],
     )
-    _history(
+    _played(
         database, spring, "2026-05-02T16:00:00Z", "Ada Nowak", "Iza Bak", [4, 2, 10], [1, 4, 6],
         phase="Pucharowa", match_id=final_id,
     )
-    _history(database, winter, "2025-12-02T11:00:00Z", "Rita Zur", "Ada Nowak", [4, 4], [0, 1], phase="B2 — Półfinał")
-    _history(database, winter, "2025-12-02T14:00:00Z", "Ada Nowak", "Kim Lee", [4, 4], [3, 3], phase="B2 — o 3. miejsce")
-    _history(database, hidden, "2026-06-01T10:00:00Z", "Ada Nowak", "Secret Rival", [4, 4], [0, 0], phase="Grupowa")
+    _played(database, winter, "2025-12-02T11:00:00Z", "Rita Zur", "Ada Nowak", [4, 4], [0, 1], phase="B2 — Półfinał")
+    _played(database, winter, "2025-12-02T14:00:00Z", "Ada Nowak", "Kim Lee", [4, 4], [3, 3], phase="B2 — o 3. miejsce")
+    _played(database, hidden, "2026-06-01T10:00:00Z", "Ada Nowak", "Secret Rival", [4, 4], [0, 0], phase="Grupowa")
+    career_ids = {"first": first_id, "final": final_id}
 
     entry = next(p for p in database.fetch_players(spring) if p["id"] == ada)
     gid = entry["global_player_id"]
     record_classification_change(gid, "B2", source="tournament", tournament_id=winter)
     record_classification_change(gid, "B1", source="tournament", tournament_id=hidden)
-    return {"client": full_app_with_temp_db.test_client(), "entry": ada, "global": gid, "hidden_entry": hidden_ada}
+    return {
+        "client": full_app_with_temp_db.test_client(), "entry": ada, "global": gid,
+        "hidden_entry": hidden_ada, "matches": career_ids,
+    }
 
 
 def _score(sets):
@@ -126,7 +161,7 @@ def test_each_tournament_shows_the_group_the_medal_and_every_match_from_her_side
     assert [(m["opponent"], m["won"], m["phase"], _score(m["score"])) for m in spring["matches"]] == [
         ("Ewa Lis", True, "Grupowa", "4:1 4:2"),
         # stored as "Kot" vs "Nowak": her side first, the tie-break and super tie-break kept
-        ("Kot", False, "Grupowa", "2:4 5:4(3) 8:10s"),
+        ("Ola Kot", False, "Grupowa", "2:4 5:4(3) 8:10s"),
         # "Pucharowa" is replaced by the phase of the live match it came from
         ("Iza Bak", True, "B1 — Finał", "4:1 2:4 10:6"),
     ]
@@ -138,7 +173,8 @@ def test_each_tournament_shows_the_group_the_medal_and_every_match_from_her_side
     assert {k: v for k, v in first.items() if not k.startswith("opponent_")} == {
         "opponent": "Ewa Lis", "score": first["score"], "won": True, "phase": "Grupowa",
         "stage": "group", "draw": "main", "round": None,
-        "category": "B1", "date": "2026-05-01T10:00:00Z", "duration": 1800, "match_id": None,
+        "category": "B1", "date": "2026-05-01T10:00:00Z", "duration": 1800,
+        "match_id": career["matches"]["first"],
     }
     # the opponent's global profile and country come along, for a link and a tag
     assert first["opponent_country"] == "PL"
@@ -368,8 +404,7 @@ def test_the_first_place_group_gives_gold_to_its_winner():
 def test_a_match_played_on_the_tablet_carries_its_id_for_the_link_to_its_statistics(career):
     profile = career["client"].get(f"/api/players/{career['global']}/profile?global=1").get_json()
     matches = [m for t in profile["tournaments"] for m in t["matches"]]
-    assert any(m["match_id"] for m in matches), "the final was played on the tablet"
-    assert any(m["match_id"] is None for m in matches), "a result typed in by the office has no match"
+    assert {m["match_id"] for m in matches} >= {career["matches"]["first"], career["matches"]["final"]}
 
 
 def test_a_namesakes_match_saved_under_the_surname_stays_off_the_profile(career, full_app_with_temp_db):
@@ -386,8 +421,7 @@ def test_a_namesakes_match_saved_under_the_surname_stays_off_the_profile(career,
         db.session.add(match)
         db.session.commit()
         match_id = match.id
-    # the old tablet saved only the surname
-    _history(database, spring, "2026-05-01T18:00:00Z", "Nowak", "Ewa Lis", [4, 4], [0, 0], phase="Grupowa", match_id=match_id)
+    _played(database, spring, "2026-05-01T18:00:00Z", "Piotr Nowak", "Ewa Lis", [4, 4], [0, 0], phase="Grupowa", match_id=match_id)
 
     profile = career["client"].get(f"/api/players/{career['global']}/profile?global=1").get_json()
     matches = [m for t in profile["tournaments"] for m in t["matches"]]
@@ -419,8 +453,8 @@ def test_doubles_are_shown_apart_from_singles_with_their_own_record(career, full
         db.session.add(match)
         db.session.commit()
         match_id = match.id
-    _history(database, spring, "2026-05-02T11:00:00Z", "Ola Kot / Iza Bak", "Ada Nowak / Ewa Lis", [1, 2], [4, 4],
-             phase="Debel — Finał", match_id=match_id)
+    _played(database, spring, "2026-05-02T11:00:00Z", "Ola Kot / Iza Bak", "Ada Nowak / Ewa Lis", [1, 2], [4, 4],
+            phase="Debel — Finał", match_id=match_id)
     with full_app_with_temp_db.app_context():
         walkover = Match(court_id="k3", player1_name="Ada Nowak / Ewa Lis", player2_name="Ola Kot / Iza Bak",
                          status="finished", tournament_id=spring, phase="Grupowa",
@@ -428,9 +462,8 @@ def test_doubles_are_shown_apart_from_singles_with_their_own_record(career, full
         db.session.add(walkover)
         db.session.commit()
         walkover_id = walkover.id
-    # a walkover with no sets, the pair saved with its partners the other way round
-    _history(database, spring, "2026-05-01T10:05:00Z", "Ewa Lis / Ada Nowak", "Iza Bak / Ola Kot", [], [],
-             phase="Grupowa", match_id=walkover_id, finish_reason="walkover", winner_name="Ewa Lis / Ada Nowak")
+    _played(database, spring, "2026-05-01T10:05:00Z", "Ada Nowak / Ewa Lis", "Ola Kot / Iza Bak", [], [],
+            phase="Grupowa", match_id=walkover_id, finish_reason="walkover", winner_name="Ada Nowak / Ewa Lis")
 
     profile = career["client"].get(f"/api/players/{career['global']}/profile?global=1").get_json()
     assert profile["career"]["matches"] == 5, "singles numbers do not change"
@@ -438,7 +471,7 @@ def test_doubles_are_shown_apart_from_singles_with_their_own_record(career, full
     played = next(t for t in profile["tournaments"] if t["tournament_id"] == spring)
     assert match_id not in {m["match_id"] for m in played["matches"]}
     walkover_row, pair_match = played["doubles"]
-    assert walkover_row["side"] == "Ewa Lis / Ada Nowak" and walkover_row["won"]
+    assert walkover_row["side"] == "Ada Nowak / Ewa Lis" and walkover_row["won"]
     assert pair_match["side"] == "Ada Nowak / Ewa Lis" and pair_match["opponent"] == "Ola Kot / Iza Bak"
     assert pair_match["won"] and pair_match["score"][0]["g1"] == 4, "told from her pair's side"
 
@@ -456,12 +489,14 @@ def test_an_opponent_saved_under_her_surname_does_not_flip_her_side(career, full
         db.session.add(match)
         db.session.commit()
         match_id = match.id
-    # the opponent saved under the surname they share; Piotr won
-    _history(database, spring, "2026-05-01T20:00:00Z", "Nowak", "Ada Nowak", [4, 4], [1, 2], phase="Grupowa", match_id=match_id)
+    _played(
+        database, spring, "2026-05-01T20:00:00Z", "Ada Nowak", "Piotr Nowak", [1, 2], [4, 4],
+        phase="Grupowa", match_id=match_id,
+    )
 
     profile = career["client"].get(f"/api/players/{career['global']}/profile?global=1").get_json()
     [row] = [m for t in profile["tournaments"] for m in t["matches"] if m["match_id"] == match_id]
-    assert row["opponent"] == "Nowak" and row["won"] is False
+    assert row["opponent"] == "Piotr Nowak" and row["won"] is False
     assert _score(row["score"]) == "1:4 2:4"
 
 

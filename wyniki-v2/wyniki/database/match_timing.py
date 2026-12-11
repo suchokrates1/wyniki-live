@@ -9,10 +9,14 @@ import sqlite3
 def backfill_match_timing(cursor: sqlite3.Cursor) -> str:
     """Fill finished matches that do not yet have an end, and copy stored durations.
 
-    The end is the latest `match_history` row for that match (highest id), and
-    `updated_at` only when the match was never written to history. Duration is
-    that same history row's `duration_seconds`.
+    The end is the latest history copy for that match (highest id), and
+    `updated_at` only when the match was never written there. Duration is
+    that same copy's `duration_seconds`. Migration 18 drops the copy; a database
+    that no longer has it has already been filled.
     """
+    cursor.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'match_history'")
+    if cursor.fetchone() is None:
+        return "no history table"
     cursor.execute("""
         UPDATE matches
         SET finished_at = (

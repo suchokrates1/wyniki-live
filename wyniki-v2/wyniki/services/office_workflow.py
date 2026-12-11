@@ -29,12 +29,10 @@ from ..database import (
 )
 from ..database.entrant_office import (
     OfficeGroups,
-    archive_group_result,
     finished_group_pair,
-    name_key,
     office_groups,
 )
-from ..db_models import Match, MatchHistory, TournamentSchedule, utc_now_iso
+from ..db_models import Match, TournamentSchedule, utc_now_iso
 from ..services.match_result import winner_by_sets
 from .result_writer import correct_result
 
@@ -128,86 +126,9 @@ def _score_text(sets_history: list[dict[str, Any]]) -> str:
     return '  '.join(parts)
 
 
-def _player_pair_key(player1_name: str | None, player2_name: str | None) -> tuple[str, str]:
-    first, second = sorted((name_key(player1_name), name_key(player2_name)))
-    return first, second
-
-
 def _group_players_index(tournament_id: int, groups: list[dict[str, Any]]) -> tuple[dict[int, str], OfficeGroups]:
     """Group names by id, and who is in which group (by entrant id, names as a check)."""
     return {int(group['id']): group['name'] for group in groups}, office_groups(tournament_id, groups)
-
-
-def _history_sets_payload(history: MatchHistory) -> list[dict[str, Any]]:
-    sets_history = _json_loads(history.sets_history, None)
-    if isinstance(sets_history, list) and sets_history:
-        return sets_history
-
-    score_a = _json_loads(history.score_a, [])
-    score_b = _json_loads(history.score_b, [])
-    if not isinstance(score_a, list) or not isinstance(score_b, list):
-        return []
-    sets = []
-    for index, (player1_games, player2_games) in enumerate(zip(score_a, score_b), start=1):
-        sets.append({
-            "set_number": index,
-            "player1_games": int(player1_games),
-            "player2_games": int(player2_games),
-        })
-    return sets
-
-
-def _history_sets_score(sets_history: list[dict[str, Any]]) -> tuple[int, int]:
-    player1_sets = 0
-    player2_sets = 0
-    for set_score in sets_history:
-        if int(set_score.get('player1_games', 0)) > int(set_score.get('player2_games', 0)):
-            player1_sets += 1
-        elif int(set_score.get('player2_games', 0)) > int(set_score.get('player1_games', 0)):
-            player2_sets += 1
-    return player1_sets, player2_sets
-
-
-def _office_history_payload(
-    history: MatchHistory,
-    group_lookup: dict[int, str],
-    player_groups: OfficeGroups,
-) -> dict[str, Any]:
-    sets_history = _history_sets_payload(history)
-    player1_sets, player2_sets = _history_sets_score(sets_history)
-    group_id = (
-        player_groups.group_of(history.player_a, history.player_b, history.match_id)
-        if is_group_play(history.phase, rematch=False)
-        else None
-    )
-    group_name = group_lookup.get(group_id) if group_id else None
-    winner_name = history.winner_name if history.winner_name in {history.player_a, history.player_b} else None
-    if not winner_name:
-        winner_name = winner_by_sets(history.player_a, history.player_b, player1_sets, player2_sets)
-    return {
-        "id": history.id,
-        "source": "history",
-        "match_id": history.match_id,
-        "court_id": history.kort_id,
-        "player1_name": history.player_a,
-        "player2_name": history.player_b,
-        "winner_name": winner_name,
-        "status": 'finished',
-        "phase": history.phase,
-        "is_group_stage": bool(group_id or is_group_stage_phase(history.phase)),
-        "finish_reason": history.finish_reason or 'normal',
-        "injured_player_name": history.injured_player_name,
-        "result_note": history.result_note,
-        "bracket_group_id": group_id,
-        "group_name": group_name,
-        "category": history.category or _bracket_category_from_group(group_name),
-        "player1_sets": player1_sets,
-        "player2_sets": player2_sets,
-        "sets_history": sets_history,
-        "score_text": _shown_score(history.finish_reason, history.result_note, sets_history),
-        "created_at": history.ended_ts,
-        "updated_at": history.ended_ts,
-    }
 
 
 def office_result_outcome(
@@ -669,9 +590,7 @@ def _create_office_group_match(tournament_id: int, data: dict[str, Any]) -> tupl
         tournament_id, phase, group_id, player1_name, player2_name, int(named.id) if named else None,
         entrant1_id=entrant1_id, entrant2_id=entrant2_id,
     )
-    if existing_match or archive_group_result(
-        tournament_id, phase, group_id, player1_name, player2_name, player_groups,
-    ):
+    if existing_match:
         raise OfficeWorkflowError(
             'This group match already has a result. Edit the existing result instead.',
             409,
@@ -736,7 +655,6 @@ def _build_office_dashboard(
 
     match_rows = rows_where(Match, tournament_id=tournament_id)
     match_by_id = {int(match.id): match for match in match_rows}
-    history_rows = rows_where(MatchHistory, tournament_id=tournament_id)
     schedule = schedule if schedule is not None else fetch_tournament_schedule(tournament_id)
 
     for group in groups:
@@ -754,11 +672,6 @@ def _build_office_dashboard(
         })
 
     office_matches = [_office_match_payload(match, group_lookup, player_groups) for match in match_rows]
-    included_match_ids = {int(match['match_id']) for match in office_matches if match.get('match_id')}
-    for history in history_rows:
-        if history.match_id and int(history.match_id) in included_match_ids:
-            continue
-        office_matches.append(_office_history_payload(history, group_lookup, player_groups))
     office_matches.sort(key=lambda match: str(match.get('updated_at') or match.get('created_at') or ''), reverse=True)
     return {
         "tournament": tournament,
@@ -787,67 +700,17 @@ def _knockout_blocked(blocker: str) -> OfficeWorkflowError:
 
 
 def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]) -> dict[str, Any]:
-    """Correct a finished result, by `matches.id` or (source=history) `match_history.id`.
+    """Correct a finished result by `matches.id`.
 
-    The office page sends source=history with the history row's id. When that row
-    is the copy of a match of the same pair, the id is resolved once and the
-    correction follows the match path. The history row is left as it is.
-    An archive row with no match is edited in place. A match_id that points at
-    a different pair is a reused court row: that match is left alone and the
-    history row is edited in place.
+    The office list only has matches. A request that still names a history row
+    has nothing to correct.
     """
     source = (data.get('source') or 'match').strip().lower()
     groups = fetch_bracket_groups(tournament_id)
     group_lookup, player_groups = _group_players_index(tournament_id, groups)
 
     if source == 'history':
-        history = first_row_where(MatchHistory, id=match_id, tournament_id=tournament_id)
-        if not history:
-            raise OfficeWorkflowError("Match not found", 404)
-        linked = (
-            first_row_where(Match, id=history.match_id, tournament_id=tournament_id)
-            if history.match_id else None
-        )
-        if linked is not None and _player_pair_key(linked.player1_name, linked.player2_name) == _player_pair_key(
-            history.player_a, history.player_b,
-        ):
-            return _update_office_match(tournament_id, int(linked.id), {**data, "source": "match"})
-
-        sets_history, player1_sets, player2_sets = _normalize_office_sets(data, history.player_a, history.player_b)
-        outcome = office_result_outcome(data, history.player_a, history.player_b)
-        history_winner = outcome["winner_name"] or _required_winner(history.player_a, history.player_b, player1_sets, player2_sets)
-        if _is_knockout_phase(history.phase):
-            blocker = knockout_correction_blocker(
-                tournament_id, history.player_a, history.player_b, history.phase, history_winner, history.match_id)
-            if blocker:
-                raise _knockout_blocked(blocker)
-        previous_history_winner = history.winner_name
-        # The id points at no match in this tournament. Keep the old schedule link.
-        # A match_id that points at a different pair is left alone.
-        dangling = bool(history.match_id) and linked is None
-        linked_group = (
-            player_groups.group_of(history.player_a, history.player_b, history.match_id)
-            if dangling and is_group_play(history.phase) else None
-        )
-        correct_result(
-            None,
-            history=history,
-            outcome=outcome,
-            sets_history=sets_history,
-            player1_sets=player1_sets,
-            player2_sets=player2_sets,
-            link=dangling,
-            link_group_id=linked_group,
-            effect="correct" if dangling and _is_knockout_phase(history.phase) else "none",
-            previous_winner=previous_history_winner,
-            effect_match_id=int(history.match_id) if dangling else None,
-        )
-        return {
-            "message": "Match result updated",
-            "match": _office_history_payload(history, group_lookup, player_groups),
-            "knockout_generation": None,
-            "dashboard": _build_office_dashboard(tournament_id, groups=groups),
-        }
+        raise OfficeWorkflowError("Match not found", 404)
 
     match = first_row_where(Match, id=match_id, tournament_id=tournament_id)
     if not match:

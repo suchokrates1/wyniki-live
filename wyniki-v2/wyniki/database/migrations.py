@@ -95,6 +95,12 @@ def _match_finish_columns(cursor: sqlite3.Cursor) -> Any:
     return backfill_match_timing(cursor)
 
 
+def _drop_match_history(cursor: sqlite3.Cursor) -> Any:
+    from .drop_match_history import drop_match_history
+
+    return drop_match_history(cursor)
+
+
 def _phase_columns(step: str) -> Callable[[sqlite3.Cursor], Any]:
     def run(cursor: sqlite3.Cursor) -> Any:
         from . import phase_columns
@@ -131,6 +137,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(15, "add_phase_columns", _phase_columns("add_phase_columns")),
     Migration(16, "fill_phase_columns", _phase_columns("fill_phase_columns")),
     Migration(17, "match_finish_columns", _match_finish_columns),
+    Migration(18, "drop_match_history", _drop_match_history),
 )
 
 

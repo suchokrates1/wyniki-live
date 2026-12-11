@@ -137,7 +137,6 @@ def test_only_the_three_known_junk_matches_are_deleted(conn):
     _tournament(conn, 2)
     _tournament(conn, 25)
     _match(conn, 2, "Ana E2E-20260726-x", "Bo E2E-20260726-x", mid=349, created="2026-07-26T14:16:24.956170+00:00")
-    conn.execute("INSERT INTO match_history (kort_id, ended_ts, duration_seconds, match_id) VALUES ('c1', 'x', 1, 349)")
     for mid, created in ((229, "2026-05-23T07:33:40.028943+00:00"), (230, "2026-05-23T07:44:12.474546+00:00")):
         conn.execute("INSERT INTO matches (id, court_id, tournament_id, player1_name, player2_name, status, created_at) "
                      "VALUES (?, 't25-1', 25, 'A', 'B', 'abandoned', ?)", (mid, created))
@@ -147,7 +146,6 @@ def test_only_the_three_known_junk_matches_are_deleted(conn):
 
     assert delete_junk_matches(conn.cursor()) == "deleted 3"
     assert {row[0] for row in conn.execute("SELECT id FROM matches")} == {228, 231}
-    assert conn.execute("SELECT COUNT(*) FROM match_history").fetchone()[0] == 0
     assert delete_junk_matches(conn.cursor()) == "none"
 
 

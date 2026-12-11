@@ -7,7 +7,7 @@ from ..config import logger as logger
 from ..config import settings as settings  # the player import reads its AI settings; tests patch them here
 from ..database import (
     StreamUrlError,
-    counting_history_for,
+    counting_matches_of,
     delete_tournament,
     entries_in_counting_tournaments,
     fetch_active_tournaments,
@@ -24,6 +24,7 @@ from ..database import (
     save_tournament_court_streams,
     set_tournament_active_state,
 )
+from ..database.entrant_profiles import own_match_sides
 from ..database.tournament_titles import title_fields
 from ..services.history_results import result_winner
 from ..services.office_event_broker import emit_office_invalidation
@@ -364,10 +365,12 @@ def get_all_players():
         global_player = get_row(GlobalPlayer, gid) if gid else None
         full_name = canonical.full_name
 
-        counting_matches = counting_history_for(full_name)
+        sides = own_match_sides([player.id for player in group])
+        counting_matches = counting_matches_of(sides)
         match_count = len(counting_matches)
-
-        wins = sum(1 for match in counting_matches if result_winner(match) == full_name)
+        wins = sum(
+            1 for match in counting_matches if result_winner(match) == sides.get(match.match_id)
+        )
 
         result.append({
             'id': canonical.id,

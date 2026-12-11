@@ -214,49 +214,6 @@ class Court(db.Model):
         }
 
 
-class MatchHistory(db.Model):
-    """Match history model."""
-    __tablename__ = 'match_history'
-    __table_args__ = _AI
-
-    id = db.Column(db.Integer, primary_key=True, nullable=True)
-    kort_id = db.Column(db.Text, nullable=False)
-    ended_ts = db.Column(db.Text, nullable=False)
-    duration_seconds = db.Column(db.Integer, nullable=False)
-    player_a = db.Column(db.Text)
-    player_b = db.Column(db.Text)
-    score_a = db.Column(db.Text)
-    score_b = db.Column(db.Text)
-    category = db.Column(db.Text)
-    phase = db.Column(db.Text, default=GROUP_PHASE, server_default=sql_text(f"'{GROUP_PHASE}'"))
-    match_id = db.Column(db.Integer, nullable=True)
-    stats_mode = db.Column(db.Text, nullable=True)
-    sets_history = db.Column(db.Text, nullable=True)
-    tournament_id = db.Column(db.Integer, nullable=True)
-    finish_reason = db.Column(db.Text, nullable=True, default='normal', server_default=sql_text("'normal'"))
-    winner_name = db.Column(db.Text, nullable=True)
-    injured_player_name = db.Column(db.Text, nullable=True)
-    result_note = db.Column(db.Text, nullable=True)
-    
-    def to_dict(self):
-        return {
-            'id': self.id,
-            'kort_id': self.kort_id,
-            'ended_ts': self.ended_ts,
-            'duration_seconds': self.duration_seconds,
-            'player_a': self.player_a,
-            'player_b': self.player_b,
-            'score_a': self.score_a,
-            'score_b': self.score_b,
-            'category': self.category,
-            'phase': self.phase,
-            'finish_reason': self.finish_reason or 'normal',
-            'winner_name': self.winner_name,
-            'injured_player_name': self.injured_player_name,
-            'result_note': self.result_note,
-        }
-
-
 class Match(db.Model):
     """Active match model from Umpire app."""
     __tablename__ = 'matches'
@@ -312,8 +269,12 @@ class Match(db.Model):
     started_at = db.Column(db.Text, nullable=True)
     # Set once when the match becomes finished. A later correction moves updated_at only.
     finished_at = db.Column(db.Text, nullable=True)
-    # The duration the history writer stored. Statistics replace it in the public response.
+    # The duration the finish stored. Statistics replace it in the public response.
     duration_seconds = db.Column(db.Integer, nullable=True)
+    # Counting mode when the match has no statistics row. Statistics win when they exist.
+    stats_mode = db.Column(db.Text, nullable=True)
+    # Class label the finish stored. The public profile shows it on each result.
+    category = db.Column(db.Text, nullable=True)
     # Last live point state from the tablet (points, games, tiebreak, serve) — rebuilds the
     # overlay after a crash or restart; never a source for results.
     live_state = db.Column(db.Text, nullable=True)

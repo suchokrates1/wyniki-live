@@ -6,10 +6,8 @@ Two questions the office used to answer by comparing names:
 
 Both now go by entrant ids where the rows have them, with the old name answer kept as a check:
 a difference is logged as ``entrant_read_mismatch`` and the ids win, as in entrant_reads.py.
-This module does not treat match_history as a result. The match row wins. An archive
-row (no match) is the only history row that can still block a second entry, and it is
-read through fetch_archive_match_history. A caller that passes a match id gets that
-match's entrants; a match id that belongs to a different pair falls back to names.
+The match row is the result. A caller that passes a match id gets that match's entrants;
+a match id that belongs to a different pair falls back to names.
 """
 from __future__ import annotations
 
@@ -122,32 +120,3 @@ def finished_group_pair(
     if by_ids != by_names:
         mismatch("office_duplicate", group_id=group_id, by_ids=by_ids, by_names=by_names)
     return by_ids
-
-
-def archive_group_result(
-    tournament_id: int,
-    phase: str,
-    group_id: int,
-    player1: str,
-    player2: str,
-    groups: OfficeGroups,
-) -> int | None:
-    """The archive history id of this pair in this group phase, or none.
-
-    A row whose match_id points at a match is not read: that match is the result.
-    The condition is the one in fetch_archive_match_history.
-    """
-    from .brackets import normalize_group_stage_phase
-    from .history import fetch_archive_match_history
-
-    wanted = normalize_group_stage_phase(phase)
-    pair = tuple(sorted((name_key(player1), name_key(player2))))
-    for row in fetch_archive_match_history(tournament_id=tournament_id):
-        if normalize_group_stage_phase(row.get("phase")) != wanted:
-            continue
-        if groups.group_of(row.get("player_a"), row.get("player_b"), row.get("match_id")) != group_id:
-            continue
-        names = tuple(sorted((name_key(row.get("player_a")), name_key(row.get("player_b")))))
-        if names == pair and row.get("id") is not None:
-            return int(row["id"])
-    return None

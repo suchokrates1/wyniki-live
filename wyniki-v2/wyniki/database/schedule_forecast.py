@@ -61,8 +61,8 @@ def measured_matches_for_model() -> list[dict[str, Any]]:
     """Every match the referee app timed, with what the duration model needs.
 
     The sample stays `match_statistics.match_duration_ms`. `matches.duration_seconds`
-    was copied from `match_history`, whose timers were left running, so folding it
-    in would move every category median. `match_history` itself is not read.
+    was copied from a clock whose timers were left running, so folding it in would
+    move every category median. That copy is not read.
     """
     with db_conn() as conn:
         rows = conn.execute("""

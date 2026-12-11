@@ -1,13 +1,16 @@
 """Rows the emulator E2E run leaves behind, found and removed by their marker.
 
 Only this package knows how an "E2E-" marker maps onto tournaments, matches,
-statistics, history and base players; the endpoint asks for them by name.
+statistics and base players; the endpoint asks for them by name. The history
+list is the finished matches, in the shape the court history page already
+returns, so the tablet test can still find one by match id.
 """
 from __future__ import annotations
 
 from typing import Any
 
-from ..db_models import Court, GlobalPlayer, Match, MatchHistory, MatchStatistics, Tournament, db
+from ..db_models import Court, GlobalPlayer, Match, MatchStatistics, Tournament, db
+from .court_history import entries_for_finished_matches
 
 
 def _named_like(marker: str) -> str:
@@ -17,12 +20,6 @@ def _named_like(marker: str) -> str:
 def _match_filter(marker: str):
     like = _named_like(marker)
     return (Match.player1_name.like(like)) | (Match.player2_name.like(like))
-
-
-def _history_filter(marker: str, match_ids: list[int]):
-    like = _named_like(marker)
-    rule = (MatchHistory.player_a.like(like)) | (MatchHistory.player_b.like(like))
-    return rule | MatchHistory.match_id.in_(match_ids) if match_ids else rule
 
 
 def e2e_tournaments(marker: str) -> list[Tournament]:
@@ -38,13 +35,11 @@ def e2e_matches(marker: str) -> list[Match]:
     return db.session.query(Match).filter(_match_filter(marker)).order_by(Match.id.desc()).all()
 
 
-def e2e_history(marker: str, match_ids: list[int]) -> list[MatchHistory]:
-    return (
-        db.session.query(MatchHistory)
-        .filter(_history_filter(marker, match_ids))
-        .order_by(MatchHistory.id.desc())
-        .all()
-    )
+def e2e_history(marker: str, match_ids: list[int]) -> list[dict[str, Any]]:
+    """Finished matches of this run, as court-history entries (each has match_id)."""
+    ids = {int(mid) for mid in match_ids if mid}
+    ids.update(match.id for match in e2e_matches(marker) if match.status == "finished")
+    return entries_for_finished_matches(sorted(ids))
 
 
 def e2e_statistics(match_ids: list[int]) -> list[MatchStatistics]:
@@ -67,9 +62,8 @@ def delete_e2e_matches(match_ids: list[int]) -> tuple[int, int]:
 
 
 def delete_e2e_history(marker: str, match_ids: list[int]) -> int:
-    return db.session.query(MatchHistory).filter(_history_filter(marker, match_ids)).delete(
-        synchronize_session=False
-    )
+    """Nothing separate is left to delete. The match row is the result."""
+    return 0
 
 
 def delete_e2e_global_players(marker: str) -> int:

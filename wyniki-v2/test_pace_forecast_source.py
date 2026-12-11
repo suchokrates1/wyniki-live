@@ -12,7 +12,6 @@ from wyniki.services.schedule_forecast import VENUE_TZ, forecast_day, planned_st
 
 DAY = "2026-12-05"
 SETS = json.dumps([{"player1_games": 4, "player2_games": 2}])
-STALE_HISTORY_SECONDS = 8 * 3600
 MATCH_SECONDS = 40 * 60
 
 
@@ -46,14 +45,6 @@ def _insert_match(conn, tournament_id: int, *, duration_seconds: int, started: s
             "INSERT INTO match_statistics (match_id, match_duration_ms) VALUES (?, ?)",
             (match_id, clock_ms),
         )
-    conn.execute(
-        """
-        INSERT INTO match_history (
-            kort_id, ended_ts, duration_seconds, player_a, player_b, match_id, tournament_id
-        ) VALUES ('c1', ?, ?, 'Klara Bork', 'Nina Pasek', ?, ?)
-        """,
-        (updated, STALE_HISTORY_SECONDS, match_id, tournament_id),
-    )
     return match_id
 
 
@@ -115,11 +106,7 @@ def test_a_court_frees_at_the_match_end_not_a_stale_history_end(full_app_with_te
             ("Inga Pol", "Roma Lech", timed),
         )
         conn.commit()
-        history_end = conn.execute(
-            "SELECT ended_ts FROM match_history WHERE match_id = ?", (quiet,),
-        ).fetchone()[0]
 
-    assert history_end == stale
     database.upsert_tournament_schedule_entries(tournament_id, [
         _schedule("09:00", "c1", "Klara Bork", "Nina Pasek", status="completed", match_id=quiet),
         _schedule("10:00", "c1", "Hania Mroz", "Ola Kret"),

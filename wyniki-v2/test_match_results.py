@@ -55,7 +55,7 @@ def test_no_score_and_no_stored_winner_is_no_winner():
 
 
 def test_history_timing_prefers_the_umpire_clock_and_drops_a_runaway_one():
-    from wyniki.database.history import _history_timing
+    from wyniki.database.history_shape import _history_timing
 
     ended = "2026-08-27T16:13:55+00:00"
     created = "2026-08-27T15:34:52+00:00"
@@ -110,12 +110,19 @@ def test_history_pages_with_limit_and_offset(full_app):
         conn.execute("UPDATE tournaments SET active = 0")
         conn.commit()
     tid = database.insert_tournament("Paging Cup", "2026-09-26", "2026-09-27", active=True)
-    for i in range(7):
-        database.insert_match_history({
-            "kort_id": f"t{tid}-1", "ended_ts": f"2026-09-26T1{i}:00:00Z", "duration_seconds": 1500,
-            "player_a": f"Player {i}", "player_b": "Opponent", "score_a": [4, 4], "score_b": [1, 2],
-            "category": "B1", "phase": "Grupowa", "tournament_id": tid,
-        })
+    with database.db_conn() as conn:
+        for i in range(7):
+            ended = f"2026-09-26T1{i}:00:00Z"
+            conn.execute(
+                """
+                INSERT INTO matches (
+                    court_id, player1_name, player2_name, status, tournament_id, phase,
+                    finish_reason, winner_name, finished_at, updated_at, created_at, duration_seconds
+                ) VALUES (?, ?, 'Opponent', 'finished', ?, 'Grupowa', 'normal', ?, ?, ?, ?, 1500)
+                """,
+                (f"t{tid}-1", f"Player {i}", tid, f"Player {i}", ended, ended, ended),
+            )
+        conn.commit()
     client = full_app.test_client()
 
     first = [m["player_a"] for m in client.get("/api/history?limit=3").get_json()]

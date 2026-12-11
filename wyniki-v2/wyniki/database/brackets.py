@@ -814,8 +814,7 @@ def _count_finished_group_matches(
     """Count finished group-stage matches for a group.
 
     A match with no group id still counts when both players are in the group.
-    A test match does not. A match_history row does not: the match is the result,
-    and an archive row with no match is not a live group result.
+    A test match does not. The match row is the result.
     """
     group_keys = _group_competitor_keys(cursor, group_id)
     counted_match_ids: set[int] = set()

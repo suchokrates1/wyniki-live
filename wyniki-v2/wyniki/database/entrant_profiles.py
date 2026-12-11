@@ -1,11 +1,8 @@
 """Reads by entrant id for the public player profile (stage 3.1, area 5).
 
-A profile is one person with entries in several tournaments. Their matches used to be found
-by full name and by surname alone, so two players sharing a surname shared results. Now the
-matches are the ones where a side is their own entrant. History rows the ids cannot judge are
-still found by name: no match behind them, a match side without an entrant, or a match whose
-names differ from the row's (an old link to a court's reused match row). A name result the
-ids reject is logged. Doubles are found by the pairs' entrants alone and shown apart from singles.
+A profile is one person with entries in several tournaments. Their matches are the finished
+ones where a side is their own entrant. Doubles are the matches of the pairs they played in,
+shown apart from singles.
 """
 from __future__ import annotations
 

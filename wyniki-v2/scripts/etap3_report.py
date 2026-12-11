@@ -169,12 +169,18 @@ def tournament_report(db: sqlite3.Connection, tid: int, global_names: set[str]) 
                 phase_misses[(table, f"{row['phase']} | {hint or ''}")] += 1
         phases[table] = tally
 
-    history = db.execute(
-        "SELECT COUNT(*) AS total, SUM(h.match_id IS NULL) AS no_match, "
-        "SUM(h.match_id IS NOT NULL AND m.id IS NULL) AS dangling "
-        "FROM match_history h LEFT JOIN matches m ON m.id = h.match_id WHERE h.tournament_id = ?", (tid,)
+    has_history = db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'match_history'"
     ).fetchone()
-    return {"names": names, "phases": phases, "history": dict(history), "misses": misses,
+    if has_history is None:
+        history = {"total": 0, "no_match": 0, "dangling": 0}
+    else:
+        history = dict(db.execute(
+            "SELECT COUNT(*) AS total, SUM(h.match_id IS NULL) AS no_match, "
+            "SUM(h.match_id IS NOT NULL AND m.id IS NULL) AS dangling "
+            "FROM match_history h LEFT JOIN matches m ON m.id = h.match_id WHERE h.tournament_id = ?", (tid,)
+        ).fetchone())
+    return {"names": names, "phases": phases, "history": history, "misses": misses,
             "categories": len(categories), "loose": loose, "phase_misses": phase_misses}
 
 

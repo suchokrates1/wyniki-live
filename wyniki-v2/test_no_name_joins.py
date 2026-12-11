@@ -53,8 +53,6 @@ ALLOW: dict[tuple[str, str], str] = {
         "fallback: the office's 'this pair already has a result'. Entrant ids pick the match; the name comparison stays when the caller has no ids and is logged as office_pair.",
     ("wyniki/database/entrant_office.py", "finished_group_pair"):
         "fallback: which group members the office named. Passed entrant ids win. player_name IN remains only when the caller has no ids, which is how a typed pair is resolved, and the match itself is then read by those ids.",
-    ("wyniki/database/public_profiles.py", "counting_history_for"):
-        "name-answer: history rows of a public profile. match_history has no entrant id; archive rows (no match behind them) can only be found by player_a and player_b. A linked match is judged by entrant id in the profile and a difference is logged as profile_results.",
     ("wyniki/database/entrant_triggers.py", "_statements"):
         "writer: when a name is stored, the trigger fills the entrant id from the one entrant of that tournament with that name. It does not choose which match a read returns. An ambiguous name stays empty.",
 }
