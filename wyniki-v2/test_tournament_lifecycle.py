@@ -320,7 +320,7 @@ def test_mobile_finish_test_match_skips_history_statistics_and_schedule(umpire_a
     assert finished.status_code == 200
     assert finished.get_json()["finish_reason"] == "test"
     assert stats.status_code == 200
-    assert database.fetch_match_history(tournament_id=tournament_id) == []
+    assert database.fetch_court_history(tournament_id=tournament_id) == []
     assert _count_table(database, "match_statistics") == 0
     schedule = database.fetch_tournament_schedule(tournament_id)
     assert all(entry["match_id"] is None for entry in schedule)
@@ -359,7 +359,7 @@ def test_mobile_finish_retirement_upserts_history_with_last_score(umpire_app_wit
 
     assert first_finish.status_code == 200
     assert second_finish.status_code == 200
-    history = database.fetch_match_history(tournament_id=tournament_id)
+    history = database.fetch_court_history(tournament_id=tournament_id)
     assert len(history) == 1
     assert history[0]["finish_reason"] == "retirement"
     assert history[0]["winner_name"] == "Healthy Player"
@@ -403,7 +403,7 @@ def test_mobile_finish_keeps_match_names_when_court_shows_next_pair(umpire_app_w
     finished = client.post(f"/api/matches/{match_id}/finish", json={"finish_reason": "normal"})
     assert finished.status_code == 200
 
-    history = database.fetch_match_history(tournament_id=tournament_id)
+    history = database.fetch_court_history(tournament_id=tournament_id)
     assert len(history) == 1
     assert history[0]["player_a"] == "Finished Player One"
     assert history[0]["player_b"] == "Finished Player Two"
@@ -441,7 +441,7 @@ def test_mobile_finish_walkover_records_the_winner_without_a_score(umpire_app_wi
     assert payload["finish_reason"] == "walkover"
     assert payload["winner_name"] == "Walk Player Two"
     assert payload["score"]["sets_history"] == []
-    history = database.fetch_match_history(tournament_id=tournament_id)
+    history = database.fetch_court_history(tournament_id=tournament_id)
     assert len(history) == 1
     assert history[0]["finish_reason"] == "walkover"
     assert history[0]["winner_name"] == "Walk Player Two"
@@ -2234,7 +2234,7 @@ def test_shifted_history_names_do_not_complete_unfinished_group(full_app_with_te
         assert slot["player2_name"] not in real_a_names
 
 
-def test_legacy_history_without_match_id_still_counts_toward_group(full_app_with_temp_db):
+def test_legacy_history_without_a_match_does_not_count_toward_the_group(full_app_with_temp_db):
     from wyniki import database
 
     tournament_id = database.insert_tournament("Legacy Count Cup", "2026-04-26", "2026-04-27", active=True)
@@ -2260,7 +2260,7 @@ def test_legacy_history_without_match_id_still_counts_toward_group(full_app_with
         "finish_reason": "normal",
     })
 
-    assert database.count_finished_group_matches(tournament_id, group_id) == 1
+    assert database.count_finished_group_matches(tournament_id, group_id) == 0
 
 
 def test_schedule_office_and_knockout_flow_reaches_winners(full_app_with_temp_db):
@@ -2604,7 +2604,7 @@ def test_tournament_office_dashboard_adds_walkover_and_edits_result(full_app_wit
     assert edited_payload["match"]["winner_name"] == "Office Player One"
     assert edited_payload["match"]["score_text"] == "4:1  4:2"
 
-    history = database.fetch_match_history(limit=10, tournament_id=tournament_id)
+    history = database.fetch_court_history(limit=10, tournament_id=tournament_id)
     assert len(history) == 1
     assert history[0]["match_id"] == match_id
     assert history[0]["score_a"] == [4, 4]
@@ -2663,8 +2663,9 @@ def test_tournament_office_dashboard_uses_legacy_match_history_when_matches_are_
     assert dashboard.status_code == 200
     payload = dashboard.get_json()
     assert payload["progress"]["expected_matches"] == 3
-    assert payload["progress"]["finished_matches"] == 1
-    assert payload["progress"]["remaining_matches"] == 2
+    # The row is still listed from the archive. The count is finished matches.
+    assert payload["progress"]["finished_matches"] == 0
+    assert payload["progress"]["remaining_matches"] == 3
     assert payload["matches"][0]["source"] == "history"
     assert payload["matches"][0]["group_name"] == "B1 — Grupa A"
     assert payload["matches"][0]["score_text"] == "4:2  4:1"

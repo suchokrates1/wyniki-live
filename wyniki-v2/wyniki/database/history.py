@@ -1,8 +1,9 @@
-"""Match history writes, the legacy history read, and the archive read.
+"""Match history writes, and the archive read.
 
-The court page, the tournament history page and email reports do not use
-fetch_match_history. They read finished matches and call
-fetch_archive_match_history for rows that have no match.
+Court history, the tournament history page, email reports, group-completion
+counts and the office read finished matches. fetch_archive_match_history is
+the read of rows that have no match. Writing a copy of a match stays here
+until that copy is removed.
 """
 import json
 from typing import Any
@@ -17,10 +18,18 @@ from .history_shape import _history_timing, shape_match_history_rows
 __all__ = [
     "insert_match_history",
     "delete_latest_history_entry",
-    "fetch_match_history",
     "fetch_archive_match_history",
+    "LINKED_HISTORY_STATS_MODE",
     "_history_timing",
 ]
+
+# The stats_mode the history writer stored, for a finished match that has no
+# statistics row. Court history asks for this column. The result is the match.
+LINKED_HISTORY_STATS_MODE = (
+    "(SELECT mh.stats_mode FROM match_history mh "
+    "WHERE mh.match_id = m.id "
+    "ORDER BY mh.id DESC LIMIT 1)"
+)
 
 def insert_match_history(entry: dict[str, Any]) -> None:
     """Insert a match history entry."""
@@ -115,54 +124,15 @@ def delete_latest_history_entry() -> dict | None:
         logger.error("delete_history_entry_error", error=str(e))
         raise StorageError("delete_latest_history_entry") from e
 
-def fetch_match_history(
-    limit: int = 100,
-    tournament_id: int | None = None,
-    public_only: bool = False,
-    stats_enabled_only: bool = False,
-    offset: int = 0,
-) -> list[dict]:
-    """Legacy full-table read. No request path calls it.
-
-    The court page, the tournament history page and email reports read finished
-    matches. The office and the group-completion counts still read match_history
-    themselves.
-    """
-    try:
-        with db_conn() as conn:
-            cursor = conn.cursor()
-            conditions = []
-            params: list[Any] = []
-            if tournament_id is not None:
-                conditions.append("mh.tournament_id = ?")
-                params.append(tournament_id)
-            if public_only:
-                conditions.append(f"(mh.tournament_id IS NULL OR ({website_visible_sql('t')}))")
-            if stats_enabled_only:
-                conditions.append("(mh.tournament_id IS NULL OR COALESCE(t.stats_enabled, 1) = 1)")
-
-            where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
-            cursor.execute(f"""
-                SELECT mh.* FROM match_history mh
-                LEFT JOIN tournaments t ON t.id = mh.tournament_id
-                {where_clause}
-                ORDER BY mh.ended_ts DESC, mh.id DESC
-                LIMIT ? OFFSET ?
-            """, (*params, limit, max(0, int(offset or 0))))
-            return shape_match_history_rows(cursor, cursor.fetchall())
-    except Exception as e:
-        logger.error("fetch_match_history_error", error=str(e))
-        return []
-
-
 def fetch_archive_match_history(
     tournament_id: int | None = None,
     public_only: bool = False,
 ) -> list[dict]:
-    """History rows that have no match. The only court-history read of this table.
+    """History rows that have no match.
 
-    A row is archive when its match_id is null, or when that id is not a match.
-    A row whose match_id points at a match is left out: the match itself is the result.
+    Court history merges these with finished matches. A row is archive when its
+    match_id is null, or when that id is not a match. A row whose match_id
+    points at a match is left out: the match itself is the result.
     """
     try:
         with db_conn() as conn:

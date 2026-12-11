@@ -226,13 +226,13 @@ def test_a_group_semifinal_fills_its_own_groups_final(conn):
 
 def test_public_reads_carry_the_phase_codes(conn):
     from wyniki.database.brackets import get_full_bracket
-    from wyniki.database.history import fetch_match_history
+    from wyniki.database.court_history import fetch_court_history
     from wyniki.database.phase_columns import fill_phase_columns
     from wyniki.services.phase_codes import phase_fields
 
     conn.execute(
-        "INSERT INTO matches (court_id, player1_name, player2_name, tournament_id, phase) "
-        "VALUES ('c1', 'Ada Kol', 'Ewa Lis', 50, 'B1 Men — Runda 2')"
+        "INSERT INTO matches (court_id, player1_name, player2_name, tournament_id, phase, status) "
+        "VALUES ('c1', 'Ada Kol', 'Ewa Lis', 50, 'B1 Men — Runda 2', 'finished')"
     )
     match_id = conn.execute("SELECT id FROM matches").fetchone()[0]
     conn.execute(
@@ -249,6 +249,6 @@ def test_public_reads_carry_the_phase_codes(conn):
 
     slot = get_full_bracket(50)["knockout"]["B1 Men — Finał"][0]
     assert (slot["stage"], slot["draw"], slot["round"]) == ("knockout", "main", "F")
-    history = fetch_match_history(tournament_id=50)
+    history = fetch_court_history(tournament_id=50)
     assert (history[0]["stage"], history[0]["round"]) == ("knockout", "RD2")
     assert phase_fields("Game in 3rd") == {"stage": "knockout", "draw": "main", "round": "P3", "category_id": None}

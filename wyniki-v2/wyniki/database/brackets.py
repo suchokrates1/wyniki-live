@@ -355,20 +355,6 @@ def compute_groups_progress(tournament_id: int, groups: list[dict[str, Any]]) ->
         )
         finished_matches = cursor.fetchall()
 
-        cursor.execute(
-            """
-            SELECT match_id, player_a, player_b, phase
-            FROM match_history
-            WHERE tournament_id = ?
-              AND COALESCE(finish_reason, 'normal') != 'test'
-            """,
-            (tournament_id,),
-        )
-        unlinked_history = [
-            row for row in cursor.fetchall()
-            if row["match_id"] in (None, "", 0) and is_group_stage_phase(row["phase"])
-        ]
-
     out: dict[int, tuple[int, int]] = {}
     for group in groups:
         gid = int(group["id"])
@@ -412,11 +398,7 @@ def compute_groups_progress(tournament_id: int, groups: list[dict[str, Any]]) ->
             )
             if linked or inferred:
                 counted_ids.add(int(row["id"]))
-        extra = sum(
-            1 for row in unlinked_history
-            if _both_competitors_in_group(row["player_a"], row["player_b"], gkeys)
-        )
-        out[gid] = (expected, len(counted_ids) + extra)
+        out[gid] = (expected, len(counted_ids))
     return out
 
 def _group_sort_key(name: str) -> tuple[int, str]:
@@ -807,7 +789,12 @@ def _count_finished_group_matches(
     tournament_id: int,
     group_id: int,
 ) -> int:
-    """Count finished group-stage results for a group, including inferred and legacy history."""
+    """Count finished group-stage matches for a group.
+
+    A match with no group id still counts when both players are in the group.
+    A test match does not. A match_history row does not: the match is the result,
+    and an archive row with no match is not a live group result.
+    """
     group_keys = _group_competitor_keys(cursor, group_id)
     counted_match_ids: set[int] = set()
     cursor.execute(
@@ -829,29 +816,7 @@ def _count_finished_group_matches(
         )
         if linked or inferred:
             counted_match_ids.add(int(row["id"]))
-
-    cursor.execute(
-        """
-        SELECT match_id, player_a, player_b, phase
-        FROM match_history
-        WHERE tournament_id = ?
-          AND COALESCE(finish_reason, 'normal') != 'test'
-        """,
-        (tournament_id,),
-    )
-    history_extra = 0
-    for row in cursor.fetchall():
-        if not is_group_stage_phase(row["phase"]):
-            continue
-        match_id = row["match_id"]
-        # Rows linked to a match are owned by the matches table. Counting them
-        # again from history names lets a name-shift (next pair on court) inflate
-        # another group's finished total and fire knockout too early.
-        if match_id not in (None, "", 0):
-            continue
-        if _both_competitors_in_group(row["player_a"], row["player_b"], group_keys):
-            history_extra += 1
-    return len(counted_match_ids) + history_extra
+    return len(counted_match_ids)
 
 def _assign_knockout_slot_player(cursor, slot: sqlite3.Row, side: int, player_name: str) -> None:
     """Write a player into the requested side if the slot is empty or placeholder-only."""
