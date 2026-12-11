@@ -2,10 +2,10 @@
 
 The insert trigger fills an id only from an exact name. A tablet can start the
 scheduled match under another spelling. The plan row (or the knockout slot it
-came from) still has both ids. They are copied in the plan's order. The two
-sides are swapped only when the match's names are exactly the plan's names
-the other way round. A partial overlap is not a guess: the ids stay empty.
-An id that is already set is left as it is.
+came from) still has both ids. One side that spells a plan name, or one id the
+trigger already filled, fixes the order, and the empty side is filled. The ids
+stay empty only when that evidence contradicts itself. An id already set is
+left as it is.
 """
 from __future__ import annotations
 
@@ -42,29 +42,64 @@ def _plan(cursor: sqlite3.Cursor, schedule_id: int | None) -> sqlite3.Row | None
     return None
 
 
+def _id_order(have1: int | None, have2: int | None, first: int, second: int) -> str | None:
+    """How an id the trigger already filled sits on the plan: plan, reversed, foreign, or contradict."""
+    if not have1 and not have2:
+        return None
+    plan = {first, second}
+    if (have1 and have1 not in plan) or (have2 and have2 not in plan):
+        return "foreign"
+    as_plan = have1 == first or have2 == second
+    as_reversed = have1 == second or have2 == first
+    if as_plan and as_reversed:
+        return "contradict"
+    if as_plan:
+        return "plan"
+    if as_reversed:
+        return "reversed"
+    return None
+
+
+def _name_order(left: str, right: str, plan_left: str, plan_right: str) -> str | None:
+    """How the spellings sit on the plan. One exact side is enough; both on one name is not."""
+    if left == right and left in {plan_left, plan_right} and plan_left != plan_right:
+        return "contradict"
+    as_plan = (left == plan_left and right != plan_left) or (right == plan_right and left != plan_right)
+    as_reversed = (left == plan_right and right != plan_right) or (right == plan_left and left != plan_left)
+    if as_plan and as_reversed:
+        return "contradict"
+    if as_plan:
+        return "plan"
+    if as_reversed:
+        return "reversed"
+    return None
+
+
 def oriented_plan_ids(
     plan_p1: str | None, plan_p2: str | None, plan_e1: Any, plan_e2: Any,
     match_p1: str | None, match_p2: str | None,
+    have1: Any = None, have2: Any = None,
 ) -> tuple[int, int] | None:
-    """The plan's two ids in the match's side order, or None when that order cannot be told."""
+    """The plan's two ids in the match's side order, or None when the evidence contradicts itself.
+
+    One id the trigger already filled, or one side that spells a plan name, tells the
+    order. The other side may be spelled differently. Both sides spelling one plan
+    name, or an id that is not on the plan, does not.
+    """
     first, second = _as_id(plan_e1), _as_id(plan_e2)
     if not first or not second or first == second:
         return None
     left, right = _side_key(match_p1), _side_key(match_p2)
-    plan_left, plan_right = _side_key(plan_p1), _side_key(plan_p2)
     if not left or not right:
         missing_ids("linked_entrants")
         return None
-    if left == plan_right and right == plan_left and left != right:
-        return second, first
-    if left == plan_left and right == plan_right:
-        return first, second
-    # One side spells a plan name and the other does not: not the order, and not the reverse.
-    known = {name for name in (plan_left, plan_right) if name}
-    if left in known or right in known:
+    by_id = _id_order(_as_id(have1), _as_id(have2), first, second)
+    by_name = _name_order(left, right, _side_key(plan_p1), _side_key(plan_p2))
+    if by_id in {"foreign", "contradict"} or by_name == "contradict" or (by_id and by_name and by_id != by_name):
         missing_ids("linked_entrants")
         return None
-    return first, second
+    order = by_id or by_name or "plan"
+    return (first, second) if order == "plan" else (second, first)
 
 
 def stored_match_entrants(cursor: sqlite3.Cursor, match_id: int) -> tuple[int | None, int | None]:
@@ -104,13 +139,14 @@ def copy_linked_entrant_ids(
         return have1, have2
     oriented = oriented_plan_ids(
         plan["player1_name"], plan["player2_name"], plan["entrant1_id"], plan["entrant2_id"],
-        match["player1_name"], match["player2_name"],
+        match["player1_name"], match["player2_name"], have1, have2,
     )
     if oriented is None:
         return have1, have2
-    new1, new2 = have1 or oriented[0], have2 or oriented[1]
-    if (have1 and new1 != have1) or (have2 and new2 != have2):
+    if (have1 and oriented[0] != have1) or (have2 and oriented[1] != have2):
+        missing_ids("linked_entrants")
         return have1, have2
+    new1, new2 = have1 or oriented[0], have2 or oriented[1]
     if new1 == have1 and new2 == have2:
         return have1, have2
     cursor.execute(
