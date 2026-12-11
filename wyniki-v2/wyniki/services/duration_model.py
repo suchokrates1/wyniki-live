@@ -181,12 +181,17 @@ def predict_minutes(category: str | None, gid1: int | None, gid2: int | None,
 
 
 def _fixture_gid(name: str, entrant_id: Any, by_name: dict[str, int], by_entrant: dict[int, int]) -> int | None:
-    """The global player of one side: the entrant when the plan row has one, else the unique name."""
+    """The global player of one side.
+
+    A plan row that names an entrant uses only that entrant. No global player on it
+    means no history, not the history of someone else who shares the display name.
+    The name is used only when the row has no entrant id at all.
+    """
     if split_team_display_name(name):
         return None
     named = by_name.get(str(name or "").strip())
-    if entrant_id and int(entrant_id) in by_entrant:
-        gid = by_entrant[int(entrant_id)]
+    if entrant_id:
+        gid = by_entrant.get(int(entrant_id))
         if named and named != gid:
             mismatch("forecast_gid", entrant_id=int(entrant_id), by_ids=gid, by_names=named)
         return gid

@@ -118,7 +118,11 @@ def measured_matches_for_model() -> list[dict[str, Any]]:
 
 
 def global_player_ids(tournament_id: int, names: list[str]) -> dict[str, int]:
-    """Tournament entry name -> global player id, for the names that have one."""
+    """Tournament entry name -> global player id, when every entry of that name has it.
+
+    An entry with no global player counts. One unlinked namesake makes the name
+    ambiguous, and it is left out.
+    """
     wanted = [n for n in {str(n or "").strip() for n in names} if n]
     if not wanted:
         return {}
@@ -126,9 +130,9 @@ def global_player_ids(tournament_id: int, names: list[str]) -> dict[str, int]:
     with db_conn() as conn:
         rows = conn.execute(f"""
             SELECT name, MIN(global_player_id) AS global_player_id FROM players
-            WHERE tournament_id = ? AND global_player_id IS NOT NULL AND name IN ({marks})
+            WHERE tournament_id = ? AND name IN ({marks})
             GROUP BY name
-            HAVING COUNT(DISTINCT global_player_id) = 1
+            HAVING COUNT(*) = COUNT(global_player_id) AND COUNT(DISTINCT global_player_id) = 1
         """, [tournament_id, *wanted]).fetchall()
     return {r["name"]: int(r["global_player_id"]) for r in rows}
 

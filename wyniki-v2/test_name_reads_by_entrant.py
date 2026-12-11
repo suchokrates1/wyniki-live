@@ -239,6 +239,44 @@ def test_a_shared_display_name_is_not_one_global_player(conn):
     assert globals_by_entrant(TOURNAMENT, [anna_b1]) == {anna_b1: 10}
 
 
+def test_an_unlinked_namesake_gets_no_history_ratio(conn, monkeypatch):
+    import math
+
+    from wyniki.database.schedule_forecast import global_player_ids
+    from wyniki.services import duration_model
+    from wyniki.services.duration_model import _fixture_gid, predict_fixtures, predict_minutes
+
+    _global(conn, 10, "Anna", "Nowak")
+    _person(conn, ANNA, category="B1", gid=10)
+    _, unlinked = _person(conn, ANNA, category="B1", gid=None)
+    _, ewa = _person(conn, EWA, category="B1")
+    # Five logged matches make the linked player's ratio sit away from 1.
+    trained = {
+        "overall_minutes": 40.0,
+        "overall_pace": None,
+        "category_minutes": {"B1": 40.0},
+        "category_pace": {},
+        "category_p75": {},
+        "player_log_ratio": {10: (math.log(2.0) * 5, 5)},
+        "samples": 5,
+    }
+    monkeypatch.setattr(duration_model, "model", lambda: trained)
+    plain = int(round(predict_minutes("B1", None, None, trained)))
+    with_history = int(round(predict_minutes("B1", 10, None, trained)))
+
+    assert ANNA not in global_player_ids(TOURNAMENT, [ANNA])
+    assert _fixture_gid(ANNA, unlinked, {ANNA: 10}, {}) is None
+    assert plain != with_history
+    assert predict_fixtures(TOURNAMENT, [{
+        "id": 7,
+        "category_name": "B1",
+        "player1_name": ANNA,
+        "player2_name": EWA,
+        "entrant1_id": unlinked,
+        "entrant2_id": ewa,
+    }])[7] == plain
+
+
 def test_renaming_one_entry_leaves_the_namesake_on_the_plan(conn):
     from wyniki.database.players import update_player
 
