@@ -143,7 +143,7 @@ def test_place_matches_unmapped_band_uses_flex_court():
     assert placements[0]["scheduled_time"] == "09:30"
 
 
-def test_phase_rank_orders_group_before_final():
+def test_playing_rank_orders_group_before_final():
     config = sched.build_default_config(_courts())
     matches = [
         {"id": 1, "category_name": "B3", "phase": "B3 Mężczyźni — Finał", "player1_name": "A", "player2_name": "B", "sort_order": 5},
@@ -298,12 +298,12 @@ def test_flex_courts_push_a_match_later_instead_of_double_booking():
     assert all(p["court_id"] for p in placements)
 
 
-def test_phase_rank_knockout_of_single_group_is_not_group_phase():
-    assert sched._phase_rank("B4 Men — Grupa A — Finał") == 8
-    assert sched._phase_rank("B1 — Grupa 1. miejsc") == sched._phase_rank("B1 — Grupa 3. miejsc") == 5
-    assert sched._phase_rank("B4 Men — Grupa A — o 3. miejsce") == 7
-    assert sched._phase_rank("Grupowa") == 0
-    assert sched._phase_rank("Grupowa — Rewanż") == 0
+def test_playing_rank_knockout_of_single_group_is_not_group_phase():
+    assert sched._playing_rank("B4 Men — Grupa A — Finał") == 8
+    assert sched._playing_rank("B1 — Grupa 1. miejsc") == sched._playing_rank("B1 — Grupa 3. miejsc") == 5
+    assert sched._playing_rank("B4 Men — Grupa A — o 3. miejsce") == 7
+    assert sched._playing_rank("Grupowa") == 0
+    assert sched._playing_rank("Grupowa — Rewanż") == 0
 
 
 def test_knockout_waits_for_the_end_of_its_group_phase():
@@ -323,15 +323,15 @@ def test_knockout_waits_for_the_end_of_its_group_phase():
     assert by_id[8]["day_date"] == "2026-08-24"
 
 
-def test_phase_rank_orders_vilnius_draw_rounds():
+def test_playing_rank_orders_vilnius_draw_rounds():
     order = [
         "B1 Men — 1/8 finału", "B1 Men — Ćwierćfinał", "B1 Men — Półfinał",
         "B1 Men — o 13. miejsce", "B1 Men — o 3. miejsce", "B1 Men — Finał",
     ]
-    ranks = [sched._phase_rank(phase) for phase in order]
+    ranks = [sched._playing_rank(phase) for phase in order]
     assert ranks == sorted(ranks) and len(set(ranks)) == len(ranks)
-    assert sched._phase_rank("B1 Men — o miejsca 9–16") == sched._phase_rank("B1 Men — Ćwierćfinał")
-    assert sched._phase_rank("B1 Men — o miejsca 5–8") == sched._phase_rank("B1 Men — Półfinał")
+    assert sched._playing_rank("B1 Men — o miejsca 9–16") == sched._playing_rank("B1 Men — Ćwierćfinał")
+    assert sched._playing_rank("B1 Men — o miejsca 5–8") == sched._playing_rank("B1 Men — Półfinał")
 
 
 def test_a_pair_blocks_both_partners_and_pending_names_never_clash():
@@ -378,13 +378,13 @@ def test_rest_slots_zero_means_no_rest_and_missing_means_one():
 def test_english_and_consolation_place_rounds_are_ordered_before_the_final():
     """Stage 3.2: the order comes from the phase parser, which reads labels the word matching
     could not ("7th place", "Game in 3rd", "08 Consolation 5–8") and so put after the final."""
-    from wyniki.services.auto_scheduler import _phase_rank
+    from wyniki.services.auto_scheduler import _playing_rank
 
-    final = _phase_rank("B1 MEN — Final")
-    assert _phase_rank("B1 Men — 08 Consolation 5–8") == _phase_rank("B1 Men — Półfinał") < final
-    assert _phase_rank("B1 MEN — 7th place") < _phase_rank("Game in 3rd") < final
-    assert _phase_rank("Grupowa") == 0 and _phase_rank("B1 — Grupa 1. miejsc") == 5
-    assert _phase_rank("B1 Men — 1/32 finału") == _phase_rank("B1 Men — 1/16 finału") == 1, "64 players: first, not last"
+    final = _playing_rank("B1 MEN — Final")
+    assert _playing_rank("B1 Men — 08 Consolation 5–8") == _playing_rank("B1 Men — Półfinał") < final
+    assert _playing_rank("B1 MEN — 7th place") < _playing_rank("Game in 3rd") < final
+    assert _playing_rank("Grupowa") == 0 and _playing_rank("B1 — Grupa 1. miejsc") == 5
+    assert _playing_rank("B1 Men — 1/32 finału") == _playing_rank("B1 Men — 1/16 finału") == 1, "64 players: first, not last"
 
 
 def test_the_round_column_decides_the_order_when_the_label_disagrees():
@@ -396,5 +396,5 @@ def test_the_round_column_decides_the_order_when_the_label_disagrees():
         "round": "SF",
     }
     final = {"phase": "B1 Men — Półfinał", "stage": "knockout", "draw": "main", "round": "F"}
-    assert sched._phase_rank(semifinal) == 4
-    assert sched._phase_rank(final) == 8
+    assert sched._playing_rank(semifinal) == 4
+    assert sched._playing_rank(final) == 8
