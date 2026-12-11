@@ -165,7 +165,7 @@ def apply_b1_courts(config: dict[str, Any], b1_court_ids: list[str] | None) -> d
     return result
 
 
-def _phase_rank(match: Any) -> int:
+def _playing_rank(match: Any) -> int:
     """Playing order of a match, from its stage, draw and round columns.
 
     A bare label still works: the tests and a row written before it was coded pass one,
@@ -279,7 +279,7 @@ def _slot_available_for_player(
 def _order_matches_for_scheduling(matches: list[dict[str, Any]], rest_slots: int) -> list[dict[str, Any]]:
     buckets: dict[int, list[dict[str, Any]]] = {}
     for match in matches:
-        buckets.setdefault(_phase_rank(match), []).append(match)
+        buckets.setdefault(_playing_rank(match), []).append(match)
     ordered: list[dict[str, Any]] = []
     for rank in sorted(buckets):
         phase_matches = sorted(
@@ -306,14 +306,14 @@ def _category_root(match: dict[str, Any]) -> str:
 
 def _phase_floor(match: dict[str, Any], scheduled: list[dict[str, Any]], config: dict[str, Any]) -> int:
     """Earliest minute a match may start: after every earlier-phase match of its category."""
-    rank = _phase_rank(match)
+    rank = _playing_rank(match)
     if rank == 0:
         return 0
     root = _category_root(match)
     floor = 0
     for placement in scheduled:
         other = placement.get("match") or {}
-        if _category_root(other) != root or _phase_rank(other) >= rank:
+        if _category_root(other) != root or _playing_rank(other) >= rank:
             continue
         if not str(placement.get("scheduled_time") or "").strip():
             continue
@@ -533,12 +533,12 @@ def place_matches_across_days(
     for index, day in enumerate(days):
         for placement in occupied_by_day.get(day) or []:
             other = placement.get("match") or {}
-            key = (_category_root(other), _phase_rank(other))
+            key = (_category_root(other), _playing_rank(other))
             last_day_by_phase[key] = max(last_day_by_phase.get(key, -1), index)
 
     def waits(match: dict[str, Any], index: int) -> bool:
         root = _category_root(match)
-        rank = _phase_rank(match)
+        rank = _playing_rank(match)
         return any(r < rank and last > index for (c, r), last in last_day_by_phase.items() if c == root)
 
     for index, day in enumerate(days):
