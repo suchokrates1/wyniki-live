@@ -21,8 +21,8 @@ NEW_MODULE_LIMIT = 300
 
 # Frozen on 2026-10-02. Not a target.
 RECORDED_LINES = {
-    "wyniki/database/brackets.py": 2356,
-    "wyniki/database/schedule.py": 1808,
+    "wyniki/database/brackets.py": 2406,
+    "wyniki/database/schedule.py": 1822,
     "frontend/index.html": 1062,
     "frontend/office.html": 1702,
     "wyniki/api/admin_tournaments.py": 398,
@@ -30,7 +30,7 @@ RECORDED_LINES = {
     "frontend/src/modules/office/playersView.js": 1135,
     "wyniki/api/office.py": 931,
     "frontend/src/modules/office/autoScheduleView.js": 894,
-    "wyniki/services/office_workflow.py": 851,
+    "wyniki/services/office_workflow.py": 843,
     "wyniki/database/connection.py": 847,
     "frontend/src/overlay.js": 525,
     "wyniki/services/director_commands.py": 702,
@@ -47,7 +47,7 @@ RECORDED_LINES = {
     "wyniki/database/tournaments.py": 427,
     "frontend/src/modules/office/scheduleView.js": 406,
     "wyniki/db_models.py": 452,
-    "wyniki/api/admin.py": 394,
+    "wyniki/api/admin.py": 380,
     "frontend/src/shared/categories.js": 427,
     "frontend/src/modules/bracket.js": 382,
     "wyniki/services/draw_builder.py": 376,

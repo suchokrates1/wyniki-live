@@ -2,8 +2,8 @@
 
 Court history, the tournament history page, email reports, group-completion
 counts and the office read finished matches. fetch_archive_match_history is
-the read of rows that have no match. Writing a copy of a match stays here
-until that copy is removed.
+the read of rows that have no match. The tablet still writes a copy through
+insert_match_history. The office does not.
 """
 import json
 from typing import Any
@@ -11,13 +11,11 @@ from typing import Any
 from ..config import logger
 from ..services.phase_codes import GROUP_PHASE
 
-from .errors import StorageError
 from .connection import db_conn, website_visible_sql
 from .history_shape import _history_timing, shape_match_history_rows
 
 __all__ = [
     "insert_match_history",
-    "delete_latest_history_entry",
     "fetch_archive_match_history",
     "LINKED_HISTORY_STATS_MODE",
     "_history_timing",
@@ -94,35 +92,6 @@ def insert_match_history(entry: dict[str, Any]) -> None:
         logger.info("match_history_inserted", kort_id=entry.get("kort_id"))
     except Exception as e:
         logger.error("insert_match_history_error", error=str(e), entry=entry)
-
-def delete_latest_history_entry() -> dict | None:
-    """Delete the most recent history entry."""
-    try:
-        with db_conn() as conn:
-            cursor = conn.cursor()
-            
-            # Get latest entry
-            cursor.execute("""
-                SELECT * FROM match_history
-                ORDER BY id DESC
-                LIMIT 1
-            """)
-            row = cursor.fetchone()
-            
-            if not row:
-                return None
-            
-            deleted = dict(row)
-            
-            # Delete it
-            cursor.execute("DELETE FROM match_history WHERE id = ?", (row["id"],))
-            conn.commit()
-            
-        logger.info("history_entry_deleted", id=deleted["id"])
-        return deleted
-    except Exception as e:
-        logger.error("delete_history_entry_error", error=str(e))
-        raise StorageError("delete_latest_history_entry") from e
 
 def fetch_archive_match_history(
     tournament_id: int | None = None,

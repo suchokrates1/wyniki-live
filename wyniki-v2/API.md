@@ -25,7 +25,6 @@ The umpire app's calls are explained in more detail in [UMPIRE_API.md](UMPIRE_AP
 | GET | `/admin/api/director/tablets` | Live umpire tablets (heartbeat/events) plus in-progress matches on a court. |
 | GET | `/admin/api/e2e/artifacts` | Return emulator E2E artifacts created with an E2E-* marker. |
 | POST | `/admin/api/e2e/cleanup` | Delete emulator E2E artifacts created with an E2E-* marker. |
-| DELETE | `/admin/api/history/latest` | Delete the latest history entry. |
 | POST | `/admin/api/matches/<int:match_id>/control` | Push court, names, score, and match rules onto the umpire tablet. |
 | GET | `/admin/api/settings/email` | Get SMTP/email settings used for match and tournament reports. |
 | PUT | `/admin/api/settings/email` | Persist SMTP/email settings. |

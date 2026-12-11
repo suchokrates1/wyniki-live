@@ -14,6 +14,7 @@ from ..services.teams import (
 from ..services.match_result import resolve_match_winner
 
 from .connection import _utc_now, db_conn, fetch_app_settings, upsert_app_settings
+from .write_conn import join_conn
 from .entrant_reads import IDS_FIRST, compare_pick, schedule_pair
 from .errors import StorageError
 from .courts import fetch_courts_for_tournament
@@ -829,11 +830,14 @@ def ensure_knockout_schedule_entries(
     tournament_id: int,
     *,
     schedule_day: str | None = None,
+    conn: sqlite3.Connection | None = None,
 ) -> list[dict[str, Any]]:
     """Ensure every relevant knockout slot has a schedule entry for office assignment."""
     removed = load_removed_fixtures(tournament_id)
+    shared = conn
+    owns = shared is None
     try:
-        with db_conn() as conn:
+        with join_conn(shared) as conn:
             cursor = conn.cursor()
             default_day = (
                 str(schedule_day).strip()
@@ -922,7 +926,10 @@ def ensure_knockout_schedule_entries(
                 )
                 next_order += 1
             refresh_phase_codes(cursor, ("tournament_schedule",))
-            conn.commit()
+            if owns:
+                conn.commit()
+        if not owns:
+            return []
         return fetch_tournament_schedule(tournament_id)
     except Exception as e:
         logger.error("ensure_knockout_schedule_error", error=str(e), tournament_id=tournament_id)
@@ -1022,14 +1029,17 @@ def link_schedule_to_match(
     phase: str | None = None,
     bracket_group_id: int | None = None,
     status: str = "completed",
+    conn: sqlite3.Connection | None = None,
 ) -> dict[str, Any] | None:
     """Link a planned schedule slot to the real match row.
 
     A second start of the same pair replaces the slot when the row already there
     is still 0:0. A started or finished match stays where it is.
     """
+    shared = conn
+    owns = shared is None
     try:
-        with db_conn() as conn:
+        with join_conn(shared) as conn:
             cursor = conn.cursor()
             if schedule_id:
                 cursor.execute(
@@ -1059,6 +1069,8 @@ def link_schedule_to_match(
                     _void_empty_shell(cursor, shell_id, match_id)
                     row = occupied
                 _claim_schedule_slot(cursor, row["id"], match_id, status)
+                if not owns:
+                    return None
                 conn.commit()
                 return next((entry for entry in fetch_tournament_schedule(tournament_id) if int(entry["id"]) == int(row["id"])), None)
 
@@ -1120,8 +1132,10 @@ def link_schedule_to_match(
                 row = occupied
             _claim_schedule_slot(cursor, row["id"], match_id, status)
             _prune_duplicate_schedule_entries(cursor, tournament_id)
-            conn.commit()
             schedule_id = int(row["id"])
+            if not owns:
+                return None
+            conn.commit()
         return next((entry for entry in fetch_tournament_schedule(tournament_id) if int(entry["id"]) == int(schedule_id)), None)
     except Exception as e:
         logger.error("link_schedule_to_match_error", error=str(e), tournament_id=tournament_id, match_id=match_id)

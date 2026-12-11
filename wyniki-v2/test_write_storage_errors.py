@@ -8,7 +8,7 @@ import sqlite3
 
 import pytest
 
-from wyniki.database import categories, courts, history, players, teams, tournaments
+from wyniki.database import categories, courts, players, teams, tournaments
 from wyniki.database.errors import StorageError
 
 
@@ -66,7 +66,7 @@ def test_a_category_write_raises(locked):
         categories.delete_tournament_category(2, force=True)
 
 
-def test_a_court_a_team_and_a_history_write_raise(locked):
+def test_a_court_and_a_team_write_raise(locked):
     locked(courts)
     with pytest.raises(StorageError):
         courts.delete_court("t32-1")
@@ -76,10 +76,6 @@ def test_a_court_a_team_and_a_history_write_raise(locked):
     locked(teams)
     with pytest.raises(StorageError):
         teams.delete_tournament_team(2)
-
-    locked(history)
-    with pytest.raises(StorageError):
-        history.delete_latest_history_entry()
 
 
 def test_reads_still_come_back_empty_rather_than_blowing_up(locked):

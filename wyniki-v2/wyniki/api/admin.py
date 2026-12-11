@@ -128,20 +128,6 @@ def update_court(kort_id):
     return jsonify({"status": "ok", "kort_id": new_kort_id})
 
 
-@blueprint.route('/api/history/latest', methods=['DELETE'])
-def delete_latest_history():
-    """Delete the latest history entry."""
-    from ..services import history_manager
-    
-    deleted = history_manager.delete_latest_history()
-    
-    if deleted:
-        logger.info("history_entry_deleted", entry=deleted)
-        return jsonify({"status": "ok", "deleted": deleted})
-    else:
-        return jsonify({"status": "ok", "message": "No history to delete"})
-
-
 @blueprint.route('/api/e2e/cleanup', methods=['POST'])
 def cleanup_e2e_artifacts():
     """Delete emulator E2E artifacts created with an E2E-* marker."""

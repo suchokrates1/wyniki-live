@@ -154,7 +154,7 @@ def test_an_archive_only_group_in_a_closed_tournament_does_not_grow_a_knockout(
 
 
 def test_a_history_correction_of_the_same_pair_updates_the_match(full_app_with_temp_db):
-    """source=history on a row that copies a match corrects that match, then the copy."""
+    """source=history on a row that copies a match corrects that match and leaves the copy."""
     from wyniki import database
     from wyniki.db_models import Match, MatchHistory, db
     from wyniki.services.office_workflow import _update_office_match
@@ -221,8 +221,8 @@ def test_a_history_correction_of_the_same_pair_updates_the_match(full_app_with_t
         ).fetchone()
     assert (stored["player1_sets"], stored["player2_sets"]) == (2, 0)
     assert copy["match_id"] == match_id
-    assert copy["score_a"] == "[6, 6]"
-    assert copy["score_b"] == "[1, 2]"
+    assert copy["score_a"] == "[4, 4]"
+    assert copy["score_b"] == "[0, 0]"
 
 
 def test_an_archive_row_blocks_a_second_result_and_a_linked_row_does_not(full_app_with_temp_db):

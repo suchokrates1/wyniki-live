@@ -143,8 +143,3 @@ def _persist_history_entry(entry: dict[str, Any]) -> None:
     except Exception as e:
         logger.error("history_persist_failed", error=str(e))
 
-
-def delete_latest_history() -> bool:
-    """Remove the most recent history entry."""
-    from ..database import delete_latest_history_entry
-    return delete_latest_history_entry() is not None
