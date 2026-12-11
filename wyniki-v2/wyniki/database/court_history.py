@@ -12,6 +12,7 @@ from ..services.history_manager import _score_arrays_from_sets_history
 from ..services.phase_codes import GROUP_PHASE, label_category, phase_fields
 
 from .connection import db_conn, website_visible_sql
+from .history import LINKED_HISTORY_STATS_MODE, fetch_archive_match_history
 from .history_shape import _history_timing, _resolve_name
 
 
@@ -44,9 +45,7 @@ def fetch_court_history(
                        s.id AS statistics_id, s.match_duration_ms, s.stats_mode,
                        c.kort_id AS court_row_id, c.name AS court_name,
                        t.name AS tournament_name, tc.label AS category_label,
-                       (SELECT mh.stats_mode FROM match_history mh
-                        WHERE mh.match_id = m.id
-                        ORDER BY mh.id DESC LIMIT 1) AS history_stats_mode
+                       {LINKED_HISTORY_STATS_MODE} AS history_stats_mode
                 FROM matches m
                 LEFT JOIN match_statistics s ON s.match_id = m.id
                 LEFT JOIN courts c ON c.kort_id = m.court_id
@@ -57,8 +56,6 @@ def fetch_court_history(
             rows = cursor.fetchall()
             names = _player_names(cursor)
             matches = [_match_entry(row, names) for row in rows]
-        from .history import fetch_archive_match_history
-
         archive = fetch_archive_match_history(tournament_id=tournament_id, public_only=public_only)
         merged = matches + archive
         merged.sort(key=lambda row: (row.get("ended_ts") or "", int(row.get("id") or 0)), reverse=True)

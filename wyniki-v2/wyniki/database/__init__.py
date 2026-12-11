@@ -164,7 +164,6 @@ from .knockout_formats import (
 from .history import (
     insert_match_history,
     delete_latest_history_entry,
-    fetch_match_history,
 )
 
 from .court_history import fetch_court_history
