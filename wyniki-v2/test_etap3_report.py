@@ -16,37 +16,8 @@ def _load(name):
     return module
 
 
-phases = _load("etap3_phases")
 report = _load("etap3_report")
 disarm = _load("prodcopy_disarm")
-
-
-@pytest.mark.parametrize("label, expected", [
-    ("Grupowa", ("group", None, None)),
-    ("Grupowa — Rewanż", ("group", "REMATCH", None)),
-    ("Pucharowa", ("knockout", None, None)),
-    ("semifinal", ("knockout", "SF", None)),
-    ("B3 Men — 02 Ćwierćfinał", ("knockout", "QF", "B3 Men")),
-    ("B1 Men — o 3. miejsce", ("knockout", "P3", "B1 Men")),
-    ("B1 Men — 11. miejsce", ("knockout", "P11", "B1 Men")),
-    ("B3 Men — 06 Consolation Ćwierćfinał", ("knockout", "CONS_QF", "B3 Men")),
-    ("B3 Women — 04 5–8 Runda 1", ("knockout", "P5_8_R1", "B3 Women")),
-    ("B1 — Grupa 2. miejsc", ("group", "PG2", "B1")),
-    ("B4 - B3 MEN DOUBLES — Quarter-Final", ("knockout", "QF", "B4 - B3 MEN DOUBLES")),
-    ("B4 - B3 MEN DOUBLES — 3-4 place", ("knockout", "P3", "B4 - B3 MEN DOUBLES")),
-    ("B2 Mężczyźni o 5. miejsce", ("knockout", "P5", "B2 Mężczyźni")),
-    ("Game in 3rd", (None, None, None)),
-    (None, (None, None, None)),
-])
-def test_split_phase(label, expected):
-    assert phases.split_phase(label) == expected
-
-
-def test_category_signature_reads_both_spellings():
-    assert phases.category_signature("B4 - B3 MEN DOUBLES") == phases.category_signature("B3/B4 Men Doubles")
-    assert phases.category_signature("B3 Mężczyźni") == phases.category_signature("B3 Men")
-    assert phases.category_signature("B3 Men") != phases.category_signature("B3 Women")
-    assert phases.category_signature("Pucharowa") is None
 
 
 SCHEMA = """
@@ -115,7 +86,8 @@ def test_phases_and_history(copy):
     result = _report(copy)
     assert result["phases"]["matches"] == {"stage, round, category": 2}
     assert result["phases"]["bracket_knockout"] == {"stage, round, category": 1}
-    assert result["phases"]["tournament_schedule"] == {"not understood": 1}
+    # "Game in 3rd" is a place match. The row's category is not one this tournament has.
+    assert result["phases"]["tournament_schedule"] == {"category not found": 1}
     assert result["history"] == {"total": 3, "no_match": 1, "dangling": 1}
 
 

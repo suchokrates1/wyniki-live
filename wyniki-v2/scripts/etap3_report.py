@@ -19,7 +19,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from etap3_phases import category_signature, fold, split_phase  # noqa: E402
+from etap3_phases import category_signature, fold, parse_phase  # noqa: E402
 
 PAIR = " / "
 PLACEHOLDER = re.compile(
@@ -149,11 +149,12 @@ def tournament_report(db: sqlite3.Connection, tid: int, global_names: set[str]) 
     for table, sql in PHASES.items():
         tally = Counter()
         for row in db.execute(sql, (tid,)):
-            stage, code, category = split_phase(row["phase"])
-            if stage is None:
+            parsed = parse_phase(row["phase"])
+            if parsed is None:
                 tally["not understood"] += 1
                 phase_misses[(table, row["phase"])] += 1
                 continue
+            stage, code, category = parsed.stage, parsed.round, parsed.category or None
             hint = row["group_category"]
             if isinstance(hint, int) and hint in categories:
                 found = True
