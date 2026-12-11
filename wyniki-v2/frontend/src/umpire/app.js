@@ -119,6 +119,8 @@ export function createUmpireApp() {
       themes: THEMES,
       historyEntries: [],
       historyDetail: null,
+      pendingSyncCount: 0,
+      finishAnnouncement: '',
       diagnosticsCopyOk: false,
       canInstall: false,
       installed: false,
@@ -161,7 +163,9 @@ export function createUmpireApp() {
         this.maybeShowTutorialBanner();
         window.addEventListener('hashchange', () => this.syncFromHash());
         window.addEventListener('online', () => {
-          if (!this.tutorialMode) this.flushOutbox();
+          if (this.tutorialMode) return;
+          this.flushOutbox();
+          this.reconcilePending();
         });
         window.addEventListener('beforeunload', (event) => {
           if (this.match?.chrome()?.confirmLeave) {

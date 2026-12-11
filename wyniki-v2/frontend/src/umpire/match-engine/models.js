@@ -280,11 +280,15 @@ export class FinishMatchRequest {
     winnerName = null,
     injuredPlayerName = null,
     resultNote = null,
+    endedAt = null,
+    durationSeconds = null,
   } = {}) {
     this.finishReason = finishReason;
     this.winnerName = winnerName;
     this.injuredPlayerName = injuredPlayerName;
     this.resultNote = resultNote;
+    this.endedAt = endedAt;
+    this.durationSeconds = durationSeconds;
   }
 }
 
@@ -363,6 +367,7 @@ export class MatchState {
     tiebreakOpeningServer = 1,
     matchStartTime = 0,
     matchDuration = 0,
+    matchEndTime = null,
     player1Stats = new MatchStatistics(),
     player2Stats = new MatchStatistics(),
     statsMode = matchConfig.statsMode,
@@ -407,6 +412,7 @@ export class MatchState {
     this.tiebreakOpeningServer = tiebreakOpeningServer;
     this.matchStartTime = matchStartTime;
     this.matchDuration = matchDuration;
+    this.matchEndTime = matchEndTime;
     this.player1Stats = player1Stats;
     this.player2Stats = player2Stats;
     this.statsMode = statsMode;
@@ -454,6 +460,7 @@ export class MatchState {
       tiebreakOpeningServer: this.tiebreakOpeningServer,
       matchStartTime: this.matchStartTime,
       matchDuration: this.matchDuration,
+      matchEndTime: this.matchEndTime,
       player1Stats: this.player1Stats,
       player2Stats: this.player2Stats,
       statsMode: this.statsMode,

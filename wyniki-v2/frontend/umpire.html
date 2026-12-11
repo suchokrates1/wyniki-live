@@ -85,6 +85,7 @@
     </section>
 
     <section class="ump-screen" x-show="screen === 'court'">
+      <p class="ump-sub" x-show="!tutorialMode && pendingSyncCount > 0" x-text="t('pendingSyncNotice', { count: pendingSyncCount })"></p>
       <button class="ump-btn" type="button" @click="loadCourts()" x-text="t('refresh')"></button>
       <p x-show="!loading && !courts.length" x-text="t('emptyCourts')"></p>
       <div class="ump-scroll ump-courts">
@@ -371,9 +372,11 @@
         <button class="ump-btn ump-btn--accent" type="button" data-tutorial="announcementContinue" @click="continueAnnouncement()" x-text="t('continue')"></button>
       </div>
 
-      <div class="ump-panel ump-card ump-finish" data-tutorial="done" :class="panelClass('MATCH_FINISHED')">
-        <h2 x-text="t('matchFinished')"></h2>
-        <p class="ump-finish__winner" x-show="winnerName()" x-text="t('winnerLabel', { name: winnerName() })"></p>
+      <div class="ump-panel ump-card ump-finish" data-tutorial="done" :class="panelClass('MATCH_FINISHED')" x-effect="onFinishScreenShown()">
+        <h2 id="ump-finish-title" tabindex="-1" x-ref="finishTitle" x-text="t('matchFinished')"></h2>
+        <p class="ump-finish__reason" data-testid="finish-reason" x-text="finishReasonLine()"></p>
+        <p class="ump-finish__note" x-show="finishNoteLine()" x-text="finishNoteLine()"></p>
+        <p class="ump-finish__winner" x-show="showsFinishWinnerLine()" x-text="t('winnerLabel', { name: winnerName() })"></p>
         <p class="ump-finish__sets" x-text="finalSets()"></p>
         <p class="ump-finish__setbyset" x-show="finalSetBySet()" x-text="finalSetBySet()"></p>
         <dl class="ump-stats">
@@ -387,6 +390,7 @@
         <button class="ump-btn ump-btn--accent" type="button" @click="nextMatch(true)" x-text="t('nextSame')"></button>
         <button class="ump-btn" type="button" @click="nextMatch(false)" x-text="t('nextNew')"></button>
       </div>
+      <div class="ump-sr" aria-live="polite" aria-atomic="true" x-text="finishAnnouncement"></div>
       </div>
 
       <div class="ump-match__chrome" x-show="chrome().showUndo || chrome().showFinish">
@@ -478,12 +482,13 @@
       <div class="ump-scroll ump-list" style="margin-top:12px">
         <template x-for="entry in historyEntries" :key="entry.clientMatchUuid">
           <article class="ump-card ump-history">
-            <button type="button" class="ump-history__main" @click="openHistoryDetail(entry)">
+            <button type="button" class="ump-history__main" @click="openHistoryDetail(entry)" :aria-label="historyRowLabel(entry) || null">
               <strong x-text="entry.player1Name + ' vs ' + entry.player2Name"></strong>
               <span x-text="historyScore(entry)"></span>
               <span class="ump-sub" x-text="historyWhen(entry)"></span>
               <span class="ump-sub" x-text="(entry.courtName || '') + ' · ' + historyDuration(entry)"></span>
               <span class="ump-sub" x-show="entry.winnerName" x-text="t('winnerLabel', { name: entry.winnerName })"></span>
+              <span class="ump-sub" x-show="historySyncLabel(entry)" x-text="historySyncLabel(entry)"></span>
             </button>
             <button type="button" class="ump-btn ump-btn--ghost ump-history__delete" @click="askDeleteHistory(entry)">✕</button>
           </article>

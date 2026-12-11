@@ -98,6 +98,7 @@ export const MatchProgressReducer = {
 
       if (state.shouldEndMatch()) {
         state.isMatchFinished = true;
+        state.matchEndTime = nowMs;
         state.matchDuration = nowMs - state.matchStartTime;
         return {
           events,
@@ -155,6 +156,7 @@ export const MatchProgressReducer = {
 
       if (state.shouldEndMatch()) {
         state.isMatchFinished = true;
+        state.matchEndTime = nowMs;
         state.matchDuration = nowMs - state.matchStartTime;
         return {
           events,

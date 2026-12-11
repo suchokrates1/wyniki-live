@@ -51,5 +51,7 @@ test('21 walkover picks a winner and hides Undo', async ({ page }) => {
   // in landscape the serve buttons stay beside the finish sheet and carry the same name
   await prompt.locator('xpath=..').getByRole('button', { name: /Kowalski/ }).click();
   await expect(page.getByRole('heading', { name: 'Match Finished!' })).toBeVisible();
+  await expect(page.getByTestId('finish-reason')).toHaveText('Walkover. Jan Kowalski wins.');
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Finish Match' })).toHaveCount(0);
 });

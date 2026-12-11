@@ -23,6 +23,60 @@ export function matchApiStatus(state) {
   return STATUS_API[MatchStatus.NOT_STARTED];
 }
 
+/** ISO 8601 with a numeric offset, from the device clock. */
+export function isoOffset(epochMs, date = new Date(epochMs)) {
+  const pad = (value, width = 2) => String(Math.trunc(Math.abs(value))).padStart(width, '0');
+  const offsetMinutes = -date.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? '+' : '-';
+  const hours = Math.floor(Math.abs(offsetMinutes) / 60);
+  const minutes = Math.abs(offsetMinutes) % 60;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+    + `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+    + `${sign}${pad(hours)}:${pad(minutes)}`;
+}
+
+export function durationSecondsOf(durationMs) {
+  const seconds = Math.floor(Math.max(0, Number(durationMs) || 0) / 1000);
+  return Math.min(seconds, 2_147_483_647);
+}
+
+/** Clock fields for a match the tablet has already finished. Omitted while it is in play. */
+export function finishedMatchClock(state) {
+  if (!state?.isMatchFinished && state?.matchEndTime == null) return {};
+  return {
+    ended_at: state?.matchEndTime != null ? isoOffset(state.matchEndTime) : null,
+    duration_seconds: durationSecondsOf(state?.matchDuration),
+  };
+}
+
+/**
+ * A finish the umpire already named keeps that request and only gains the clock
+ * when the caller did not set it. The dialog builds the request before the end
+ * time is known; the state has it once the outcome is applied.
+ */
+export function applyFinishClock(state, request = {}) {
+  if (!state?.isMatchFinished && state?.matchEndTime == null) return request;
+  const clock = finishedMatchClock(state);
+  return {
+    ...request,
+    endedAt: request.endedAt ?? clock.ended_at ?? null,
+    durationSeconds: request.durationSeconds ?? clock.duration_seconds ?? null,
+  };
+}
+
+export function matchConfigPayload(state) {
+  return {
+    games_per_set: state.matchConfig.gamesPerSet,
+    sets_to_win: state.matchConfig.setsToWin,
+    tiebreak_points: state.matchConfig.tiebreakPoints,
+    super_tiebreak_points: state.matchConfig.superTiebreakPoints,
+    tiebreak_at_games: state.matchConfig.tiebreakAt,
+    no_advantage: state.matchConfig.noAdvantage || state.noAdvantage,
+    tiebreak_only: state.matchConfig.tiebreakOnly,
+    stats_mode: state.statsMode,
+  };
+}
+
 export function toMatchPayload(state) {
   return {
     id: state.matchId || 0,
@@ -55,16 +109,8 @@ export function toMatchPayload(state) {
     winner_name: state.finishWinnerName,
     injured_player_name: state.injuredPlayerName,
     result_note: state.resultNote,
-    match_config: {
-      games_per_set: state.matchConfig.gamesPerSet,
-      sets_to_win: state.matchConfig.setsToWin,
-      tiebreak_points: state.matchConfig.tiebreakPoints,
-      super_tiebreak_points: state.matchConfig.superTiebreakPoints,
-      tiebreak_at_games: state.matchConfig.tiebreakAt,
-      no_advantage: state.matchConfig.noAdvantage || state.noAdvantage,
-      tiebreak_only: state.matchConfig.tiebreakOnly,
-      stats_mode: state.statsMode,
-    },
+    match_config: matchConfigPayload(state),
+    ...finishedMatchClock(state),
   };
 }
 
@@ -105,6 +151,8 @@ export function toFinishPayload(request) {
     winner_name: request.winnerName ?? null,
     injured_player_name: request.injuredPlayerName ?? null,
     result_note: request.resultNote ?? null,
+    ended_at: request.endedAt ?? null,
+    duration_seconds: request.durationSeconds ?? null,
   };
 }
 
@@ -133,6 +181,15 @@ export function toStatisticsPayload(state, matchId = state.matchId) {
     winner,
     stats_mode: state.statsMode,
   };
+}
+
+/** POST /match-statistics fields without match_id, for the reconcile body. */
+export function statisticsWithoutMatchId(state) {
+  const payload = toStatisticsPayload(state);
+  if (!payload) return null;
+  const rest = { ...payload };
+  delete rest.match_id;
+  return rest;
 }
 
 function playerStatsPayload(stats) {

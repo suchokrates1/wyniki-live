@@ -12,6 +12,7 @@ export const MatchFinishOutcomeApplier = {
     }
 
     state.isMatchFinished = true;
+    state.matchEndTime = nowMs;
     state.matchDuration = state.matchStartTime > 0
       ? nowMs - state.matchStartTime
       : state.matchDuration;

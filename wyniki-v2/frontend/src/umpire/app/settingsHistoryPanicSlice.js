@@ -4,6 +4,8 @@ import {
   formatHistoryDuration,
   formatHistoryScore,
   formatHistoryWhen,
+  historyRowAccessibleName,
+  historySyncLabelKey,
 } from '../offline/history.js';
 
 const PANIC_POLL_MS = 5_000;
@@ -99,6 +101,26 @@ export function createUmpireSettingsHistoryPanicSlice({ api, session }) {
 
     async loadHistory() {
       this.historyEntries = this._history ? await this._history.list() : [];
+      await this.refreshPendingSyncCount();
+    },
+
+    async refreshPendingSyncCount() {
+      if (this.tutorialMode || !this._history?.pendingCount) {
+        this.pendingSyncCount = 0;
+        return;
+      }
+      this.pendingSyncCount = await this._history.pendingCount();
+    },
+
+    historySyncLabel(entry) {
+      const key = historySyncLabelKey(entry);
+      return key ? this.t(key) : '';
+    },
+
+    historyRowLabel(entry) {
+      const sync = this.historySyncLabel(entry);
+      if (!sync) return '';
+      return historyRowAccessibleName(entry, this.historyScore(entry), sync);
     },
 
     async openHistory() {
