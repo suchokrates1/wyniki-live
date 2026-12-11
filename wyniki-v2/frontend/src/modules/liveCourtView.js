@@ -19,6 +19,7 @@ import {
 import { formatDuration } from '../shared/date.js';
 import { calcMatchTime } from '../shared/matchTime.js';
 import { formatTemplate as fmt } from '../shared/text.js';
+import { isPendingCompetitorName } from '../shared/labelDisplay.js';
 import { formatTeamLabelForWrap, isTeamDisplayName, lastNameToken, splitTeamDisplayName, TEAM_WRAP_BREAK } from '../shared/teamDisplay.js';
 import { publicApi } from '../api/publicApi.js';
 import { nextMatchForCourt, pageFeatures } from './courtNext.js';
@@ -318,6 +319,8 @@ export function createLiveCourtView() {
 
     courtNextShortName(name, otherName) {
       const full = this.scheduleParticipantName(name, otherName);
+      // "1. B1 Men — Grupa A" is the whole label; the last word is only the group letter.
+      if (isPendingCompetitorName(name)) return full;
       const pair = splitTeamDisplayName(full);
       if (pair) return `${lastNameToken(pair[0])} / ${lastNameToken(pair[1])}`;
       return lastNameToken(full) || full;

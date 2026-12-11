@@ -63,6 +63,9 @@ export function translateStoredScheduleLabel(name, labels = {}) {
 
   result = result.replace(/Kobiety/g, women);
   result = result.replace(/Mężczyźni/g, men);
+  // Standing slots store the English gender word: "1. B1 Men — Grupa A".
+  if (women) result = result.replace(/\bwomen\b/gi, women);
+  if (men) result = result.replace(/\bmen\b/gi, men);
   if (mixed) result = result.replace(/B3\/4 Mixed/g, mixed);
   if (labels.doubles) {
     result = result.replace(/\bDoubles\b/gi, labels.doubles);
