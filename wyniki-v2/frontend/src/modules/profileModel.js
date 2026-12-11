@@ -57,8 +57,11 @@ export function tournamentPath(tournament) {
     steps.push({ kind: 'group', phase: tournament.group_name, place: tournament.group_position, won: null });
   }
   (tournament?.matches || []).forEach((match) => {
-    if (isGroupPhase(match.phase)) return;
-    steps.push({ kind: 'knockout', phase: match.phase, won: Boolean(match.won) });
+    if (match.stage === 'group' || (!match.stage && isGroupPhase(match.phase))) return;
+    steps.push({
+      kind: 'knockout', phase: match.phase, stage: match.stage, draw: match.draw, round: match.round,
+      won: Boolean(match.won),
+    });
   });
   return steps;
 }
@@ -86,6 +89,9 @@ function matchRows(tournament, matches, self, kind) {
   return matches.map((match, matchIndex) => ({
     key: `${tournament.tournament_id}-${kind}-${matchIndex}`,
     phase: match.phase,
+    stage: match.stage,
+    draw: match.draw,
+    round: match.round,
     date: match.date,
     duration: match.duration || 0,
     won: Boolean(match.won),

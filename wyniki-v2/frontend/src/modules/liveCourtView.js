@@ -276,6 +276,11 @@ export function createLiveCourtView() {
         qf: scoreboard.phaseQF,
         sf: scoreboard.phaseSF,
         final: scoreboard.phaseFinal || bracket.finalLabel,
+        semifinal: bracket.semifinal || scoreboard.phaseSF,
+        quarterfinal: bracket.quarterfinal,
+        round: this.tr()?.bracketView?.round,
+        roundOf: bracket.roundOf,
+        placeGroup: this.tr()?.bracketView?.placeGroup,
         third: bracket.thirdPlace,
       };
     },

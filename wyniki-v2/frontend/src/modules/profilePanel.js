@@ -1,4 +1,5 @@
 import { buildProfileView } from './profileModel.js';
+import { formatPhaseFromCodes } from '../shared/phaseFromCodes.js';
 import { formatTemplate as fmt } from '../shared/text.js';
 
 // The Alpine side of the player profile: the view model and the few texts it assembles.
@@ -165,13 +166,18 @@ export function createProfilePanelView() {
 
     /** One step of a tournament's path: "Grupa A · 1. miejsce" or the round ("Finał"). */
     profileStepLabel(step) {
-      if (step?.kind !== 'group') return this.profilePhaseLabel(step?.phase);
+      if (step?.kind !== 'group') return this.profilePhaseLabel(step);
       const group = this.translateCategory(String(step.phase).split(' — ').pop());
       return this.profileViewText('groupStep', { group, place: step.place });
     },
 
     /** "B1 Men — 06 Consolation Ćwierćfinał" → "Pocieszenie · Ćwierćfinał": the category and draw order go. */
     profilePhaseLabel(phase) {
+      if (phase && typeof phase === 'object') {
+        const fromCodes = formatPhaseFromCodes(phase, this.phaseLabels(), { roundOnly: true });
+        if (fromCodes) return fromCodes;
+        phase = phase.phase;
+      }
       let text = String(phase || '').split(' — ').pop().replace(/^\d+\s+/, '').trim();
       const consolation = /consolation|pocieszeni/i.test(text);
       text = text.replace(/consolation\s*/i, '').trim();

@@ -2238,7 +2238,8 @@ def get_full_bracket(tournament_id: int) -> dict:
 
             # Knockout
             cursor.execute(
-                "SELECT phase, position, player1_name, player2_name, winner_name, score_summary, finish_reason, result_note "
+                "SELECT phase, stage, draw, round, category_id, position, player1_name, player2_name, "
+                "winner_name, score_summary, finish_reason, result_note "
                 "FROM bracket_knockout WHERE tournament_id = ? ORDER BY phase, position",
                 (tournament_id,)
             )
@@ -2249,6 +2250,10 @@ def get_full_bracket(tournament_id: int) -> dict:
                 phase = r["phase"]
                 slot = {
                     "position": r["position"],
+                    "stage": r["stage"],
+                    "draw": r["draw"],
+                    "round": r["round"],
+                    "category_id": r["category_id"],
                     "player1": r["player1_name"],
                     "player2": r["player2_name"],
                     "winner": r["winner_name"],

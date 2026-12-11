@@ -106,11 +106,15 @@ def _match_rows(
         unnamed_knockout = code is not None and code.stage == "knockout" and not code.round and not code.category
         if live_phase and (not phase or unnamed_knockout):
             phase = live_phase
+        shown = parse_phase(phase)
         rows.append({
             'opponent': result.player_b if is_a else result.player_a,
             'score': sets,
             'won': winner == (result.player_a if is_a else result.player_b),
             'phase': phase,
+            'stage': shown.stage if shown else None,
+            'draw': shown.draw if shown else None,
+            'round': shown.round if shown else None,
             'category': result.category or '',
             'date': result.ended_ts or '',
             'duration': result.duration_seconds or 0,

@@ -467,7 +467,7 @@
                                                         <div class="schedule-card__meta" aria-hidden="true">
                                                             <span class="schedule-card__badge" x-show="scheduleSortMode !== 'court' || scheduleSearch.trim()" x-text="scheduleCourtLabel(match)"></span>
                                                             <span class="schedule-card__badge schedule-card__badge--accent" x-text="scheduleCategoryLabel(match)"></span>
-                                                            <span class="schedule-card__badge" x-text="translatePhase(match.phase || '')"></span>
+                                                            <span class="schedule-card__badge" x-text="translatePhase(match)"></span>
                                                         </div>
 
                                                         <template x-if="match.notes_public">
@@ -506,7 +506,7 @@
                                                                 </td>
                                                                 <td x-text="scheduleCourtLabel(match)"></td>
                                                                 <td x-text="scheduleCategoryLabel(match)"></td>
-                                                                <td x-text="translatePhase(match.phase || '')"></td>
+                                                                <td x-text="translatePhase(match)"></td>
                                                                 <td>
                                                                     <!-- one sentence for a screen reader: WebKit trims the spaces around a hidden word -->
                                                                     <span class="sr-only" x-text="scheduleMatchupLabel(match)"></span><span class="cross-links"><template x-for="(link, li) in scheduleAccessLinks(match, 'live')" :key="li"><a class="sr-only sr-only--focusable" :href="link.href" x-text="link.label"></a></template></span>
@@ -597,7 +597,7 @@
                                                                 <div class="schedule-card__meta" aria-hidden="true">
                                                                     <span class="schedule-card__badge" x-show="scheduleSortMode !== 'court' || scheduleSearch.trim()" x-text="scheduleCourtLabel(match)"></span>
                                                                     <span class="schedule-card__badge schedule-card__badge--accent" x-text="scheduleCategoryLabel(match)"></span>
-                                                                    <span class="schedule-card__badge" x-text="translatePhase(match.phase || '')"></span>
+                                                                    <span class="schedule-card__badge" x-text="translatePhase(match)"></span>
                                                                 </div>
 
                                                                 <template x-if="match.notes_public">
@@ -636,7 +636,7 @@
                                                                         </td>
                                                                         <td x-text="scheduleCourtLabel(match)"></td>
                                                                         <td x-text="scheduleCategoryLabel(match)"></td>
-                                                                        <td x-text="translatePhase(match.phase || '')"></td>
+                                                                        <td x-text="translatePhase(match)"></td>
                                                                         <td>
                                                                             <!-- one sentence for a screen reader: WebKit trims the spaces around a hidden word -->
                                                                             <span class="sr-only" x-text="scheduleMatchupLabel(match)"></span><span class="cross-links"><template x-for="(link, li) in scheduleAccessLinks(match, 'live')" :key="li"><a class="sr-only sr-only--focusable" :href="link.href" x-text="link.label"></a></template></span>
@@ -836,7 +836,7 @@
                                                     </div>
                                                     <div class="schedule-card__meta" aria-hidden="true">
                                                         <span class="schedule-card__badge" x-text="scheduleCourtLabel(match)"></span>
-                                                        <span class="schedule-card__badge" x-text="translatePhase(match.phase || '')"></span>
+                                                        <span class="schedule-card__badge" x-text="translatePhase(match)"></span>
                                                     </div>
                                                 </article>
                                             </template>
@@ -862,7 +862,7 @@
                                                                 <template x-if="!match.scheduled_time"><span x-text="scheduleText().timeTbd"></span></template>
                                                             </td>
                                                             <td x-text="scheduleCourtLabel(match)"></td>
-                                                            <td x-text="translatePhase(match.phase || '')"></td>
+                                                            <td x-text="translatePhase(match)"></td>
                                                             <td>
                                                                 <!-- one sentence for a screen reader: WebKit trims the spaces around a hidden word -->
                                                                 <span class="sr-only" x-text="scheduleMatchupLabel(match)"></span><span class="cross-links"><template x-for="(link, li) in scheduleAccessLinks(match, 'tournament')" :key="li"><a class="sr-only sr-only--focusable" :href="link.href" x-text="link.label"></a></template></span>

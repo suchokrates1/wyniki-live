@@ -40,7 +40,7 @@
           <li class="rsv-item" x-data="{ match: entry.match }" :data-match-id="match.match_id || null">
             <p class="sr-only" x-text="getHistoryAriaLabel(match)"></p>
             <div class="rsv-phase" :class="resultsPhaseTone(match.phase)" aria-hidden="true">
-              <span x-text="profilePhaseLabel(match.phase) || translatePhase(match.phase || '')"></span>
+              <span x-text="profilePhaseLabel(match) || translatePhase(match)"></span>
               <span class="rsv-cat" x-show="match.category" x-text="bracketCategoryLabel(match.category)"></span>
             </div>
             <div>

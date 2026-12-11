@@ -5,7 +5,7 @@ from typing import Any
 
 from ..config import logger
 from ..services.match_result import plausible_duration
-from ..services.phase_codes import GROUP_PHASE
+from ..services.phase_codes import GROUP_PHASE, phase_fields
 
 from .errors import StorageError
 from .connection import db_conn, website_visible_sql
@@ -178,15 +178,14 @@ def fetch_match_history(
             if match_ids:
                 placeholders = ",".join("?" for _ in match_ids)
                 cursor.execute(
-                    f"SELECT id, player1_name, player2_name, created_at, started_at FROM matches WHERE id IN ({placeholders})",
+                    f"SELECT id, player1_name, player2_name, created_at, started_at, stage, draw, round, category_id FROM matches WHERE id IN ({placeholders})",
                     match_ids,
                 )
                 for mr in cursor.fetchall():
                     match_lookup[mr["id"]] = {
-                        "p1": mr["player1_name"],
-                        "p2": mr["player2_name"],
-                        "started_at": mr["started_at"],
-                        "created_at": mr["created_at"],
+                        "p1": mr["player1_name"], "p2": mr["player2_name"],
+                        "started_at": mr["started_at"], "created_at": mr["created_at"],
+                        "stage": mr["stage"], "draw": mr["draw"], "round": mr["round"], "category_id": mr["category_id"],
                     }
                 # Fetch duration from match_statistics for entries with duration=0
                 cursor.execute(
@@ -262,6 +261,7 @@ def fetch_match_history(
                 # Enrich names — always resolve through player DB
                 # Start with best available raw name, then resolve
                 ml = match_lookup.get(mid) if mid else None
+                entry.update(phase_fields(entry["phase"], ml))
                 raw_a = entry["player_a"]
                 raw_b = entry["player_b"]
                 if ml:
