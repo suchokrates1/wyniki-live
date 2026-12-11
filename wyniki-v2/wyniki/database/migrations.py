@@ -86,6 +86,15 @@ def _entrant_triggers(cursor: sqlite3.Cursor) -> Any:
     return create_entrant_triggers(cursor)
 
 
+def _match_finish_columns(cursor: sqlite3.Cursor) -> Any:
+    """End time and the history duration live on the match. A correction must not move the end."""
+    add_column(cursor, "matches", "finished_at", "TEXT")
+    add_column(cursor, "matches", "duration_seconds", "INTEGER")
+    from .match_timing import backfill_match_timing
+
+    return backfill_match_timing(cursor)
+
+
 def _phase_columns(step: str) -> Callable[[sqlite3.Cursor], Any]:
     def run(cursor: sqlite3.Cursor) -> Any:
         from . import phase_columns
@@ -121,6 +130,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(14, "create_entrant_triggers", _entrant_triggers),
     Migration(15, "add_phase_columns", _phase_columns("add_phase_columns")),
     Migration(16, "fill_phase_columns", _phase_columns("fill_phase_columns")),
+    Migration(17, "match_finish_columns", _match_finish_columns),
 )
 
 

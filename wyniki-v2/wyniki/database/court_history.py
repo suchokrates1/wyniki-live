@@ -39,10 +39,14 @@ def fetch_court_history(
                 SELECT m.id, m.court_id, m.player1_name, m.player2_name, m.phase,
                        m.finish_reason, m.winner_name, m.injured_player_name, m.result_note,
                        m.sets_history, m.created_at, m.updated_at, m.started_at,
+                       m.finished_at, m.duration_seconds AS stored_duration,
                        m.stage, m.draw, m.round, m.category_id,
-                       s.match_duration_ms, s.stats_mode,
+                       s.id AS statistics_id, s.match_duration_ms, s.stats_mode,
                        c.kort_id AS court_row_id, c.name AS court_name,
-                       t.name AS tournament_name, tc.label AS category_label
+                       t.name AS tournament_name, tc.label AS category_label,
+                       (SELECT mh.stats_mode FROM match_history mh
+                        WHERE mh.match_id = m.id
+                        ORDER BY mh.id DESC LIMIT 1) AS history_stats_mode
                 FROM matches m
                 LEFT JOIN match_statistics s ON s.match_id = m.id
                 LEFT JOIN courts c ON c.kort_id = m.court_id
@@ -84,15 +88,23 @@ def _sets(raw: Any) -> list | None:
     return parsed if isinstance(parsed, list) else None
 
 
+def _games_sets(sets: list | None) -> list | None:
+    """A super tie-break is not a games set. The history writer scores the games sets."""
+    if not sets:
+        return sets
+    return [item for item in sets if not (isinstance(item, dict) and item.get("is_super_tiebreak"))]
+
+
 def _match_entry(row, names: dict[str, str]) -> dict:
     """One finished match in the same shape the history page already returns."""
     sets = _sets(row["sets_history"])
-    score_a, score_b = _score_arrays_from_sets_history(sets)
+    score_a, score_b = _score_arrays_from_sets_history(_games_sets(sets))
     phase = row["phase"] or GROUP_PHASE
-    ended = row["updated_at"]
+    ended = row["finished_at"] or row["updated_at"]
     tablet = int(row["match_duration_ms"]) // 1000 if row["match_duration_ms"] else None
-    duration, started = _history_timing(None, tablet, row["started_at"], row["created_at"], ended)
+    duration, started = _history_timing(row["stored_duration"], tablet, row["started_at"], row["created_at"], ended)
     category = (row["category_label"] or "").strip() or label_category(phase) or None
+    stats_mode = row["stats_mode"] if row["statistics_id"] is not None else row["history_stats_mode"]
     court_name = None
     if row["court_row_id"] is not None:
         court_name = row["court_name"] or row["court_id"]
@@ -112,7 +124,7 @@ def _match_entry(row, names: dict[str, str]) -> dict:
         "score_a": score_a,
         "score_b": score_b,
         "match_id": row["id"],
-        "stats_mode": row["stats_mode"],
+        "stats_mode": stats_mode,
         "sets_history": sets,
         "started_at": started,
         "court_name": court_name,

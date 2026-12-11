@@ -275,6 +275,10 @@ class Match(db.Model):
     created_at = db.Column(db.String(50), default=utc_now_iso)
     updated_at = db.Column(db.String(50), default=utc_now_iso, onupdate=utc_now_iso)
     started_at = db.Column(db.String(50), nullable=True)
+    # Set once when the match becomes finished. A later correction moves updated_at only.
+    finished_at = db.Column(db.String(50), nullable=True)
+    # The duration the history writer stored. Statistics replace it in the public response.
+    duration_seconds = db.Column(db.Integer, nullable=True)
     # Last live point state from the tablet (points, games, tiebreak, serve) — rebuilds the
     # overlay after a crash or restart; never a source for results.
     live_state = db.Column(db.Text, nullable=True)

@@ -72,6 +72,14 @@ def insert_match_history(entry: dict[str, Any]) -> None:
                         tournament_id, finish_reason, winner_name, injured_player_name, result_note
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, values)
+            if entry.get("match_id"):
+                # The end sticks. Duration follows this write, as it does on the history row.
+                cursor.execute("""
+                    UPDATE matches
+                    SET duration_seconds = ?,
+                        finished_at = COALESCE(finished_at, ?)
+                    WHERE id = ?
+                """, (entry.get("duration_seconds") or 0, entry.get("ended_ts"), entry.get("match_id")))
             conn.commit()
         logger.info("match_history_inserted", kort_id=entry.get("kort_id"))
     except Exception as e:
