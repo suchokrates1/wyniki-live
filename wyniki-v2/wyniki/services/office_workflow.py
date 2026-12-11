@@ -315,9 +315,16 @@ def _sync_office_match_history(match: Match, group_name: str | None = None) -> N
     score_a = [set_score.get('player1_games', 0) for set_score in sets_history]
     score_b = [set_score.get('player2_games', 0) for set_score in sets_history]
     history = first_row_where(MatchHistory, match_id=match.id)
+    new_history = history is None
     if not history:
         history = MatchHistory(match_id=match.id, duration_seconds=0)
         add_row(history)
+    # The end is the moment the result is first written. A correction changes updated_at
+    # and the history row's ended_ts, and leaves finished_at where it is.
+    if not match.finished_at:
+        match.finished_at = match.updated_at or utc_now_iso()
+    if new_history:
+        match.duration_seconds = 0
 
     history.kort_id = match.court_id or f"office-{match.tournament_id}"
     history.ended_ts = match.updated_at or utc_now_iso()

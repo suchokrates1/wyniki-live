@@ -81,6 +81,10 @@ def _finalize_match_record(match: Match, data: dict) -> None:
     _maybe_backfill_match_bracket_context(match)
     match.status = "finished"
     match.updated_at = utc_now_iso()
+    # A normal finish stamps finished_at from the history row it is about to write.
+    # A test match is not written there, so the end is this moment, and only this once.
+    if match.finish_reason == FINISH_REASON_TEST and not match.finished_at:
+        match.finished_at = match.updated_at
 
 
 def _dispatch_match_finished_emails(match: Match, state_snapshot: dict) -> None:
