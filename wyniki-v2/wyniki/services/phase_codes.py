@@ -17,6 +17,7 @@ A label the parser cannot read gives None, and goes to a list for a person to de
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 
@@ -33,6 +34,8 @@ _SUB_DRAW = re.compile(r"^(\d+)\s*[–-]\s*(\d+)(?:\s+|$)")
 # an older import wrote "B2 Mężczyźni Finał": the category, then a whole round name, no dash
 _DASHLESS_ROUND = re.compile(r"^(?:finał|final|półfinał|semifinal|ćwierćfinał|quarterfinal|o \d+\. miejsce)$", re.IGNORECASE)
 _PLACE = re.compile(r"(?:o\s+)?(\d+)\s*(?:\.|st|nd|rd|th)?\s*(?:-\s*\d+\s*)?(?:miejsce|place)")
+# "B3/B4 Women Doubles — Grupa A" is one category; the group letter is not part of its name.
+_GROUP_PARTITION = re.compile(r"(?:\s+—\s+(?:grupa|group)\s+[a-z])+$", re.IGNORECASE)
 
 # The label a new group row stores, and the label a tablet sends. Readers use the stage column.
 GROUP_PHASE = "Grupowa"
@@ -144,6 +147,52 @@ def phase_fields(label: str | None, columns: dict | None = None) -> dict:
         "round": pick("round", code.round if code else None),
         "category_id": source.get("category_id"),
     }
+
+
+def label_category(label: str | None) -> str:
+    """Category at the front of a phase label.
+
+    A round the parser cannot read still leaves the category, so a doubles pair
+    is filed under it. "Grupowa — Rewanż" is a phase, not a category.
+    """
+    code = parse_phase(label)
+    if code is not None:
+        return _GROUP_PARTITION.sub("", code.category).strip()
+    text = " ".join(str(label or "").split())
+    category, separator, _rest = text.partition(" — ")
+    if not separator or category.casefold() in ("grupowa", "group"):
+        return ""
+    return category.strip()
+
+
+_GENDER = {
+    "men": "M", "mężczyźni": "M", "man": "M", "kobiety": "K", "women": "K", "woman": "K",
+    "mixed": "MIX", "mikst": "MIX",
+}
+
+
+def fold(value: str | None) -> str:
+    """Lower case, one space between words, no diacritics (ł → l as well)."""
+    text = " ".join(str(value or "").strip().lower().split()).replace("ł", "l")
+    return "".join(ch for ch in unicodedata.normalize("NFKD", text) if not unicodedata.combining(ch))
+
+
+def category_signature(label: str | None) -> tuple | None:
+    """(classes, gender, doubles, plus). "B4 - B3 MEN DOUBLES" and "B3/B4 Men Doubles" agree."""
+    value = fold(label)
+    if not value:
+        return None
+    classes: set[int] = set()
+    for first, last in re.findall(r"b(\d)(?:\s*[-/]\s*b?(\d))?", value):
+        low, high = sorted((int(first), int(last or first)))
+        classes.update(range(low, high + 1))
+    if not classes:
+        return None
+    words = set(re.findall(r"[a-z]+", value))
+    gender = next((_GENDER[word] for word in _GENDER if fold(word) in words), None)
+    doubles = bool(words & {"doubles", "debel", "deble", "double"})
+    plus = "plus" in words or "+" in value
+    return (frozenset(classes), gender, doubles, plus)
 
 
 def is_group_play(label: str | None, *, rematch: bool = True) -> bool:

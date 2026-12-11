@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from wyniki.services.phase_codes import PhaseCode, parse_phase
+from wyniki.services.phase_codes import PhaseCode, category_signature, label_category, parse_phase
 
 K, G = "knockout", "group"
 
@@ -98,6 +98,36 @@ def test_group_play_in_the_office_and_tablet_languages(label, group, first_round
 
     assert is_group_stage_phase(label) is group
     assert is_group_play(label, rematch=False) is first_round
+
+
+@pytest.mark.parametrize("label,expected", [
+    ("B3 Men — 02 Ćwierćfinał", PhaseCode(K, "main", "QF", "B3 Men")),
+    ("B1 Men — 11. miejsce", PhaseCode(K, "main", "P11", "B1 Men")),
+    ("B3 Women — 04 5–8 Runda 1", PhaseCode(K, "P5_8", "RD1", "B3 Women")),
+    ("B1 — Grupa 2. miejsc", PhaseCode(G, "place_group", "PG2", "B1")),
+    ("B4 - B3 MEN DOUBLES — Quarter-Final", PhaseCode(K, "main", "QF", "B4 - B3 MEN DOUBLES")),
+    ("B4 - B3 MEN DOUBLES — 3-4 place", PhaseCode(K, "main", "P3", "B4 - B3 MEN DOUBLES")),
+    ("B2 Mężczyźni o 5. miejsce", PhaseCode(K, "main", "P5", "B2 Mężczyźni")),
+    ("Game in 3rd", PhaseCode(K, "main", "P3", "")),
+])
+def test_labels_the_old_parser_read(label, expected):
+    """The stage 3.0 parser's cases, in the one parser's codes."""
+    assert parse_phase(label) == expected
+
+
+def test_category_signature_reads_both_spellings():
+    assert category_signature("B4 - B3 MEN DOUBLES") == category_signature("B3/B4 Men Doubles")
+    assert category_signature("B3 Mężczyźni") == category_signature("B3 Men")
+    assert category_signature("B3 Men") != category_signature("B3 Women")
+    assert category_signature("Pucharowa") is None
+
+
+def test_an_unread_round_still_names_its_category():
+    assert label_category("B3/B4 Women Doubles — not a round") == "B3/B4 Women Doubles"
+    assert label_category("Grupowa — Rewanż") == ""
+    assert label_category("B1 Men — Finał") == "B1 Men"
+    assert label_category("B3/B4 Women Doubles — Grupa A — Finał") == "B3/B4 Women Doubles"
+    assert label_category("B1 Men — Group B — Semifinal") == "B1 Men"
 
 
 @pytest.mark.parametrize("label,round_code", [
