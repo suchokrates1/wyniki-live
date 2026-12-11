@@ -1,10 +1,20 @@
 """SQLAlchemy models for database."""
 from datetime import datetime, date, UTC
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import text as sql_text
+from sqlalchemy.dialects.sqlite import REAL
 
 from .services.phase_codes import GROUP_PHASE
 
 db = SQLAlchemy()
+
+# DDL defaults. The Python default next to each one is what an ORM insert sends,
+# so a flush does not write NULL over the database default.
+_EMPTY = sql_text("''")
+_NOW = sql_text("CURRENT_TIMESTAMP")
+_ZERO = sql_text("0")
+_ONE = sql_text("1")
+_AI = {"sqlite_autoincrement": True}
 
 
 def utc_now_iso() -> str:
@@ -14,17 +24,20 @@ def utc_now_iso() -> str:
 class GlobalPlayer(db.Model):
     """Universal player — one record per real person, across all tournaments."""
     __tablename__ = 'global_players'
+    __table_args__ = _AI
 
-    id = db.Column(db.Integer, primary_key=True)
-    first_name = db.Column(db.String(100), nullable=False, default='')
-    last_name = db.Column(db.String(100), nullable=False, default='')
-    gender = db.Column(db.String(1), nullable=True, default='')
-    birth_date = db.Column(db.String(10), nullable=True)  # YYYY-MM-DD
-    country = db.Column(db.String(10), nullable=True, default='')
-    category = db.Column(db.String(100), nullable=True, default='')
-    photo_url = db.Column(db.String(500), nullable=True)
+    # nullable on an integer primary key: SQLite's INTEGER PRIMARY KEY is the rowid and
+    # reports not-null as false unless the column also says NOT NULL. The migrations omit it.
+    id = db.Column(db.Integer, primary_key=True, nullable=True)
+    first_name = db.Column(db.Text, nullable=False, default='', server_default=_EMPTY)
+    last_name = db.Column(db.Text, nullable=False, default='', server_default=_EMPTY)
+    gender = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    birth_date = db.Column(db.Text, nullable=True)  # YYYY-MM-DD
+    country = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    category = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    photo_url = db.Column(db.Text, nullable=True)
     notes = db.Column(db.Text, nullable=True)
-    created_at = db.Column(db.String(50), default=utc_now_iso)
+    created_at = db.Column(db.Text, default=utc_now_iso, server_default=_NOW)
 
     # Relationships
     tournament_entries = db.relationship('Player', back_populates='global_player', lazy='dynamic')
@@ -68,31 +81,37 @@ class GlobalPlayer(db.Model):
 class Tournament(db.Model):
     """Tournament model."""
     __tablename__ = 'tournaments'
-    
-    id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(200), nullable=False)
-    start_date = db.Column(db.String(50), nullable=False)
-    end_date = db.Column(db.String(50), nullable=False)
-    active = db.Column(db.Integer, default=0)
-    location = db.Column(db.String(200), nullable=True, default='')
-    city = db.Column(db.String(200), nullable=True, default='')
-    country = db.Column(db.String(50), nullable=True, default='')
-    logo_path = db.Column(db.String(500), nullable=True)
-    report_email = db.Column(db.String(255), nullable=True, default='')
-    summary_sent_at = db.Column(db.String(50), nullable=True)
-    is_public = db.Column(db.Integer, default=1)
-    stats_enabled = db.Column(db.Integer, default=1)
-    is_simulation = db.Column(db.Integer, default=0)
-    access_key = db.Column(db.String(100), nullable=True, default='')
-    office_password_hash = db.Column(db.String(255), nullable=True, default='')
-    language = db.Column(db.String(2), nullable=False, default='pl')
-    table_order = db.Column(db.String(30), nullable=False, default='wins_sets_games', server_default='wins_sets_games')
-    timezone = db.Column(db.String(64), nullable=False, default='Europe/Warsaw', server_default='Europe/Warsaw')
-    created_at = db.Column(db.String(50), default=utc_now_iso)
-    
-    # Relationships
+    __table_args__ = _AI
+
+    id = db.Column(db.Integer, primary_key=True, nullable=True)
+    name = db.Column(db.Text, nullable=False)
+    start_date = db.Column(db.Text, nullable=False)
+    end_date = db.Column(db.Text, nullable=False)
+    active = db.Column(db.Integer, default=0, server_default=_ZERO)
+    location = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    city = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    country = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    logo_path = db.Column(db.Text, nullable=True)
+    logo_dark_path = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    report_email = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    summary_sent_at = db.Column(db.Text, nullable=True)
+    is_public = db.Column(db.Integer, default=1, server_default=_ONE)
+    stats_enabled = db.Column(db.Integer, default=1, server_default=_ONE)
+    is_simulation = db.Column(db.Integer, default=0, server_default=_ZERO)
+    access_key = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    office_password_hash = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    language = db.Column(db.Text, nullable=False, default='pl', server_default=sql_text("'pl'"))
+    table_order = db.Column(db.Text, nullable=False, default='wins_sets_games', server_default='wins_sets_games')
+    results_external = db.Column(db.Integer, nullable=False, default=0, server_default=_ZERO)
+    timezone = db.Column(db.Text, nullable=False, default='Europe/Warsaw', server_default='Europe/Warsaw')
+    created_at = db.Column(db.Text, default=utc_now_iso, server_default=_NOW)
+
+    # Relationships. Courts have no foreign key in the migrations.
     players = db.relationship('Player', back_populates='tournament', cascade='all, delete-orphan')
-    courts = db.relationship('Court', back_populates='tournament', lazy='dynamic')
+    courts = db.relationship(
+        'Court', back_populates='tournament', lazy='dynamic',
+        primaryjoin='Court.tournament_id == Tournament.id', foreign_keys='Court.tournament_id',
+    )
     
     def to_dict(self):
         return {
@@ -122,17 +141,18 @@ class Tournament(db.Model):
 class Player(db.Model):
     """Player model — tournament entry linked to a GlobalPlayer."""
     __tablename__ = 'players'
-    
-    id = db.Column(db.Integer, primary_key=True)
+    __table_args__ = _AI
+
+    id = db.Column(db.Integer, primary_key=True, nullable=True)
     tournament_id = db.Column(db.Integer, db.ForeignKey('tournaments.id', ondelete='CASCADE'), nullable=False)
     global_player_id = db.Column(db.Integer, db.ForeignKey('global_players.id', ondelete='SET NULL'), nullable=True)
-    name = db.Column(db.String(200), nullable=False)  # legacy: full name
-    first_name = db.Column(db.String(100), nullable=True, default='')  # imię
-    last_name = db.Column(db.String(100), nullable=True, default='')   # nazwisko
-    gender = db.Column(db.String(1), nullable=True, default='')  # M or F
-    category = db.Column(db.String(100))
-    country = db.Column(db.String(10))
-    created_at = db.Column(db.String(50), default=utc_now_iso)
+    name = db.Column(db.Text, nullable=False)  # legacy: full name
+    first_name = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    last_name = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    gender = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)  # M or F
+    category = db.Column(db.Text)
+    country = db.Column(db.Text)
+    created_at = db.Column(db.Text, default=utc_now_iso, server_default=_NOW)
     
     # Relationships
     tournament = db.relationship('Tournament', back_populates='players')
@@ -169,15 +189,18 @@ class Player(db.Model):
 class Court(db.Model):
     """Court model."""
     __tablename__ = 'courts'
-    
-    kort_id = db.Column(db.String(50), primary_key=True)
-    pin = db.Column(db.String(10))
-    name = db.Column(db.String(200), nullable=True)
-    tournament_id = db.Column(db.Integer, db.ForeignKey('tournaments.id', ondelete='SET NULL'), nullable=True)
-    display_order = db.Column(db.Integer, default=0)
-    active = db.Column(db.Integer, default=1)
 
-    tournament = db.relationship('Tournament', back_populates='courts')
+    kort_id = db.Column(db.Text, primary_key=True, nullable=True)
+    pin = db.Column(db.Text)
+    name = db.Column(db.Text, nullable=True)
+    tournament_id = db.Column(db.Integer, nullable=True)
+    display_order = db.Column(db.Integer, default=0, server_default=_ZERO)
+    active = db.Column(db.Integer, default=1, server_default=_ONE)
+
+    tournament = db.relationship(
+        'Tournament', back_populates='courts',
+        primaryjoin='Court.tournament_id == Tournament.id', foreign_keys='Court.tournament_id',
+    )
     
     def to_dict(self):
         return {
@@ -194,25 +217,26 @@ class Court(db.Model):
 class MatchHistory(db.Model):
     """Match history model."""
     __tablename__ = 'match_history'
-    
-    id = db.Column(db.Integer, primary_key=True)
-    kort_id = db.Column(db.String(50), nullable=False)
-    ended_ts = db.Column(db.String(50), nullable=False)
+    __table_args__ = _AI
+
+    id = db.Column(db.Integer, primary_key=True, nullable=True)
+    kort_id = db.Column(db.Text, nullable=False)
+    ended_ts = db.Column(db.Text, nullable=False)
     duration_seconds = db.Column(db.Integer, nullable=False)
-    player_a = db.Column(db.String(200))
-    player_b = db.Column(db.String(200))
-    score_a = db.Column(db.String(50))
-    score_b = db.Column(db.String(50))
-    category = db.Column(db.String(100))
-    phase = db.Column(db.String(100), default=GROUP_PHASE)
+    player_a = db.Column(db.Text)
+    player_b = db.Column(db.Text)
+    score_a = db.Column(db.Text)
+    score_b = db.Column(db.Text)
+    category = db.Column(db.Text)
+    phase = db.Column(db.Text, default=GROUP_PHASE, server_default=sql_text(f"'{GROUP_PHASE}'"))
     match_id = db.Column(db.Integer, nullable=True)
-    stats_mode = db.Column(db.String(20), nullable=True)
+    stats_mode = db.Column(db.Text, nullable=True)
     sets_history = db.Column(db.Text, nullable=True)
     tournament_id = db.Column(db.Integer, nullable=True)
-    finish_reason = db.Column(db.String(20), nullable=True, default='normal')
-    winner_name = db.Column(db.String(200), nullable=True)
-    injured_player_name = db.Column(db.String(200), nullable=True)
-    result_note = db.Column(db.String(255), nullable=True)
+    finish_reason = db.Column(db.Text, nullable=True, default='normal', server_default=sql_text("'normal'"))
+    winner_name = db.Column(db.Text, nullable=True)
+    injured_player_name = db.Column(db.Text, nullable=True)
+    result_note = db.Column(db.Text, nullable=True)
     
     def to_dict(self):
         return {
@@ -236,47 +260,58 @@ class MatchHistory(db.Model):
 class Match(db.Model):
     """Active match model from Umpire app."""
     __tablename__ = 'matches'
-    
-    id = db.Column(db.Integer, primary_key=True)
-    court_id = db.Column(db.String(50), nullable=False)
-    player1_name = db.Column(db.String(200), nullable=False)
-    player2_name = db.Column(db.String(200), nullable=False)
-    status = db.Column(db.String(20), default='in_progress')
-    
-    tournament_id = db.Column(db.Integer, nullable=True)
+    __table_args__ = (
+        db.Index('idx_matches_client_uuid', 'client_match_uuid'),
+        db.Index('idx_matches_schedule_id', 'schedule_id'),
+        _AI,
+    )
+
+    id = db.Column(db.Integer, primary_key=True, nullable=True)
+    court_id = db.Column(db.Text, nullable=False)
+    player1_name = db.Column(db.Text, nullable=False)
+    player2_name = db.Column(db.Text, nullable=False)
+    status = db.Column(db.Text, default='in_progress', server_default=sql_text("'in_progress'"))
+
+    tournament_id = db.Column(db.Integer, db.ForeignKey('tournaments.id', ondelete='CASCADE'), nullable=True)
     bracket_group_id = db.Column(db.Integer, nullable=True)
-    phase = db.Column(db.String(50), nullable=True)
-    client_match_uuid = db.Column(db.String(80), nullable=True, index=True)
-    schedule_id = db.Column(db.Integer, nullable=True, index=True)
-    # Stage 3.1 entrant ids (entrant1_id, entrant2_id, winner_entrant_id) are deliberately not mapped:
-    # db.create_all() runs before the migrations, and a mapped column or table would be created
-    # here without the migration's foreign keys and CHECK. Database triggers fill them.
-    finish_reason = db.Column(db.String(20), nullable=True, default='normal')
-    winner_name = db.Column(db.String(200), nullable=True)
-    injured_player_name = db.Column(db.String(200), nullable=True)
-    result_note = db.Column(db.String(255), nullable=True)
-    
+    phase = db.Column(db.Text, nullable=True)
+    client_match_uuid = db.Column(db.Text, nullable=True)
+    schedule_id = db.Column(db.Integer, nullable=True)
+    # The triggers in database/entrant_triggers.py fill these when a name is written.
+    entrant1_id = db.Column(db.Integer, db.ForeignKey('entrants.id', ondelete='SET NULL'), nullable=True)
+    entrant2_id = db.Column(db.Integer, db.ForeignKey('entrants.id', ondelete='SET NULL'), nullable=True)
+    winner_entrant_id = db.Column(db.Integer, db.ForeignKey('entrants.id', ondelete='SET NULL'), nullable=True)
+    stage = db.Column(db.Text, nullable=True)
+    draw = db.Column(db.Text, nullable=True)
+    round = db.Column(db.Text, nullable=True)
+    category_id = db.Column(db.Integer, db.ForeignKey('tournament_categories.id', ondelete='SET NULL'), nullable=True)
+    phase_coded = db.Column(db.Text, nullable=True)
+    finish_reason = db.Column(db.Text, nullable=True, default='normal', server_default=sql_text("'normal'"))
+    winner_name = db.Column(db.Text, nullable=True)
+    injured_player_name = db.Column(db.Text, nullable=True)
+    result_note = db.Column(db.Text, nullable=True)
+
     # Score data stored as JSON strings
-    player1_sets = db.Column(db.Integer, default=0)
-    player2_sets = db.Column(db.Integer, default=0)
-    player1_games = db.Column(db.Integer, default=0)
-    player2_games = db.Column(db.Integer, default=0)
-    player1_points = db.Column(db.Integer, default=0)
-    player2_points = db.Column(db.Integer, default=0)
-    
+    player1_sets = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player2_sets = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player1_games = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player2_games = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player1_points = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player2_points = db.Column(db.Integer, default=0, server_default=_ZERO)
+
     sets_history = db.Column(db.Text)  # JSON string
     match_config = db.Column(db.Text, nullable=True)
 
     client_info = db.Column(db.Text, nullable=True)
-    client_ip = db.Column(db.String(100), nullable=True)
-    client_country = db.Column(db.String(10), nullable=True)
-    client_user_agent = db.Column(db.String(500), nullable=True)
-    
-    created_at = db.Column(db.String(50), default=utc_now_iso)
-    updated_at = db.Column(db.String(50), default=utc_now_iso, onupdate=utc_now_iso)
-    started_at = db.Column(db.String(50), nullable=True)
+    client_ip = db.Column(db.Text, nullable=True)
+    client_country = db.Column(db.Text, nullable=True)
+    client_user_agent = db.Column(db.Text, nullable=True)
+
+    created_at = db.Column(db.Text, default=utc_now_iso, server_default=_NOW)
+    updated_at = db.Column(db.Text, default=utc_now_iso, onupdate=utc_now_iso, server_default=_NOW)
+    started_at = db.Column(db.Text, nullable=True)
     # Set once when the match becomes finished. A later correction moves updated_at only.
-    finished_at = db.Column(db.String(50), nullable=True)
+    finished_at = db.Column(db.Text, nullable=True)
     # The duration the history writer stored. Statistics replace it in the public response.
     duration_seconds = db.Column(db.Integer, nullable=True)
     # Last live point state from the tablet (points, games, tiebreak, serve) — rebuilds the
@@ -333,29 +368,41 @@ class Match(db.Model):
 class TournamentSchedule(db.Model):
     """Planned tournament match slot, optionally linked to a real match."""
     __tablename__ = 'tournament_schedule'
+    __table_args__ = (
+        db.Index('idx_tournament_schedule_day', 'tournament_id', 'day_date', 'sort_order'),
+        db.Index('idx_tournament_schedule_court', 'tournament_id', 'court_id', 'day_date', 'scheduled_time'),
+        db.Index('idx_tournament_schedule_match', 'match_id'),
+        _AI,
+    )
 
-    id = db.Column(db.Integer, primary_key=True)
+    id = db.Column(db.Integer, primary_key=True, nullable=True)
     tournament_id = db.Column(db.Integer, db.ForeignKey('tournaments.id', ondelete='CASCADE'), nullable=False)
-    day_date = db.Column(db.String(10), nullable=False)
-    scheduled_time = db.Column(db.String(5), nullable=True, default='')
-    court_id = db.Column(db.String(50), nullable=True, default='')
-    court_label = db.Column(db.String(200), nullable=True, default='')
-    category_name = db.Column(db.String(100), nullable=True, default='')
+    day_date = db.Column(db.Text, nullable=False)
+    scheduled_time = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    court_id = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    court_label = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    category_name = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
     bracket_group_id = db.Column(db.Integer, nullable=True)
-    group_name = db.Column(db.String(200), nullable=True, default='')
-    phase = db.Column(db.String(100), nullable=True, default=GROUP_PHASE)
-    player1_name = db.Column(db.String(200), nullable=False, default='')
-    player2_name = db.Column(db.String(200), nullable=False, default='')
-    status = db.Column(db.String(20), nullable=False, default='draft')
-    source_type = db.Column(db.String(20), nullable=False, default='manual')
+    group_name = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    phase = db.Column(db.Text, nullable=True, default=GROUP_PHASE, server_default=sql_text(f"'{GROUP_PHASE}'"))
+    player1_name = db.Column(db.Text, nullable=False, default='', server_default=_EMPTY)
+    player2_name = db.Column(db.Text, nullable=False, default='', server_default=_EMPTY)
+    status = db.Column(db.Text, nullable=True, default='draft', server_default=sql_text("'draft'"))
+    source_type = db.Column(db.Text, nullable=True, default='manual', server_default=sql_text("'manual'"))
     source_ref_id = db.Column(db.Integer, nullable=True)
     match_id = db.Column(db.Integer, nullable=True)
-    # entrant1_id, entrant2_id: not mapped, see Match
-    sort_order = db.Column(db.Integer, nullable=False, default=0)
-    notes_public = db.Column(db.Text, nullable=True, default='')
-    notes_internal = db.Column(db.Text, nullable=True, default='')
-    created_at = db.Column(db.String(50), default=utc_now_iso)
-    updated_at = db.Column(db.String(50), default=utc_now_iso, onupdate=utc_now_iso)
+    entrant1_id = db.Column(db.Integer, db.ForeignKey('entrants.id', ondelete='SET NULL'), nullable=True)
+    entrant2_id = db.Column(db.Integer, db.ForeignKey('entrants.id', ondelete='SET NULL'), nullable=True)
+    stage = db.Column(db.Text, nullable=True)
+    draw = db.Column(db.Text, nullable=True)
+    round = db.Column(db.Text, nullable=True)
+    category_id = db.Column(db.Integer, db.ForeignKey('tournament_categories.id', ondelete='SET NULL'), nullable=True)
+    phase_coded = db.Column(db.Text, nullable=True)
+    sort_order = db.Column(db.Integer, nullable=True, default=0, server_default=_ZERO)
+    notes_public = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    notes_internal = db.Column(db.Text, nullable=True, default='', server_default=_EMPTY)
+    created_at = db.Column(db.Text, default=utc_now_iso, server_default=_NOW)
+    updated_at = db.Column(db.Text, default=utc_now_iso, onupdate=utc_now_iso, server_default=_NOW)
 
     def to_dict(self):
         return {
@@ -386,34 +433,35 @@ class TournamentSchedule(db.Model):
 class MatchStatistics(db.Model):
     """Match statistics model."""
     __tablename__ = 'match_statistics'
-    
-    id = db.Column(db.Integer, primary_key=True)
+    __table_args__ = _AI
+
+    id = db.Column(db.Integer, primary_key=True, nullable=True)
     match_id = db.Column(db.Integer, db.ForeignKey('matches.id', ondelete='CASCADE'), nullable=False, unique=True)
-    
+
     # Player 1 stats
-    player1_aces = db.Column(db.Integer, default=0)
-    player1_double_faults = db.Column(db.Integer, default=0)
-    player1_winners = db.Column(db.Integer, default=0)
-    player1_forced_errors = db.Column(db.Integer, default=0)
-    player1_unforced_errors = db.Column(db.Integer, default=0)
-    player1_first_serves = db.Column(db.Integer, default=0)
-    player1_first_serves_in = db.Column(db.Integer, default=0)
-    player1_first_serve_percentage = db.Column(db.Float, default=0.0)
-    
+    player1_aces = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player1_double_faults = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player1_winners = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player1_forced_errors = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player1_unforced_errors = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player1_first_serves = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player1_first_serves_in = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player1_first_serve_percentage = db.Column(REAL, default=0.0, server_default=sql_text("0.0"))
+
     # Player 2 stats
-    player2_aces = db.Column(db.Integer, default=0)
-    player2_double_faults = db.Column(db.Integer, default=0)
-    player2_winners = db.Column(db.Integer, default=0)
-    player2_forced_errors = db.Column(db.Integer, default=0)
-    player2_unforced_errors = db.Column(db.Integer, default=0)
-    player2_first_serves = db.Column(db.Integer, default=0)
-    player2_first_serves_in = db.Column(db.Integer, default=0)
-    player2_first_serve_percentage = db.Column(db.Float, default=0.0)
-    
-    match_duration_ms = db.Column(db.BigInteger, default=0)
-    winner = db.Column(db.String(200))
-    stats_mode = db.Column(db.String(20))
-    received_at = db.Column(db.String(50), default=utc_now_iso)
+    player2_aces = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player2_double_faults = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player2_winners = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player2_forced_errors = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player2_unforced_errors = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player2_first_serves = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player2_first_serves_in = db.Column(db.Integer, default=0, server_default=_ZERO)
+    player2_first_serve_percentage = db.Column(REAL, default=0.0, server_default=sql_text("0.0"))
+
+    match_duration_ms = db.Column(db.Integer, default=0, server_default=_ZERO)
+    winner = db.Column(db.Text)
+    stats_mode = db.Column(db.Text)
+    received_at = db.Column(db.Text, default=utc_now_iso, server_default=_NOW)
     
     # Relationships
     match = db.relationship('Match', back_populates='statistics')
@@ -448,5 +496,7 @@ class MatchStatistics(db.Model):
         }
 
 
-# kept in its own module so this one does not grow; imported here so create_all sees it
+# Imported here so create_all sees every table. The classes live next door so this file
+# does not have to hold them.
 from .profile_report_model import ProfileReport  # noqa: E402,F401
+from . import orm_tables  # noqa: E402,F401

@@ -89,10 +89,10 @@ def create_app() -> Flask:
     # Initialize SQLAlchemy
     db.init_app(app)
     
-    # Create tables
+    # The numbered migrations build the schema. create_all() describes the same
+    # tables; running it first would make CREATE TABLE IF NOT EXISTS a no-op.
     with app.app_context():
         event.listen(db.engine, "connect", _apply_sqlite_pragmas)
-        db.create_all()
         initialize_state()
 
     # Match reminders need something to watch the clock; the loop declines to
