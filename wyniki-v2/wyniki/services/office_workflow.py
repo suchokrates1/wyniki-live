@@ -817,9 +817,15 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
         history.injured_player_name = outcome["injured_player_name"]
         history.result_note = outcome["result_note"]
         linked_group = None
+        played_a, played_b = history.player_a, history.player_b
+        match = None
+        same_pair = False
         if history.match_id:
             match = first_row_where(Match, id=history.match_id, tournament_id=tournament_id)
-            if match:
+            same_pair = bool(match) and _player_pair_key(match.player1_name, match.player2_name) == _player_pair_key(
+                played_a, played_b)
+            # A history row can point at another court's match. Do not copy that match's group or score.
+            if match is not None and same_pair:
                 match.status = 'finished'
                 match.finish_reason = history.finish_reason
                 match.winner_name = history.winner_name
@@ -834,15 +840,15 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
                 group_name = group_lookup.get(linked_group) if linked_group else None
                 _sync_office_match_history(match, group_name)
         commit_writes()
-        if history.match_id:
+        if history.match_id and (match is None or same_pair):
             # A rematch label is the same in every group, so the phase text cannot pick the row.
             if linked_group is None and is_group_play(history.phase):
-                linked_group = player_groups.group_of(history.player_a, history.player_b, history.match_id)
+                linked_group = player_groups.group_of(played_a, played_b, history.match_id)
             link_schedule_to_match(
                 tournament_id,
                 history.match_id,
-                player1_name=history.player_a,
-                player2_name=history.player_b,
+                player1_name=played_a,
+                player2_name=played_b,
                 phase=history.phase,
                 bracket_group_id=linked_group,
             )
