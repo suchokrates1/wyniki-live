@@ -6,6 +6,14 @@ export function isPendingCompetitorName(name) {
   return /^(Zwycięzca|Przegrany)( PF)?[: ]/.test(text) || /^\d+\.\s/.test(text);
 }
 
+/** The court strip shows a surname. A slot label stays whole: its last word is only a letter or a number. */
+export function shortDisplayedName(rawName, displayedName) {
+  const text = String(displayedName || '').trim();
+  if (isPendingCompetitorName(rawName)) return text;
+  const parts = text.split(/\s+/).filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : '';
+}
+
 /** The server stores finish notes in Polish ("Krecz: Jan Nowak", "Walkower", "Mecz testowy"). */
 export function translateResultNote(note, labels = {}) {
   const text = String(note || '').trim();
@@ -63,6 +71,9 @@ export function translateStoredScheduleLabel(name, labels = {}) {
 
   result = result.replace(/Kobiety/g, women);
   result = result.replace(/Mężczyźni/g, men);
+  // Standing slots store the English gender word: "1. B1 Men — Grupa A".
+  if (women) result = result.replace(/\bwomen\b/gi, women);
+  if (men) result = result.replace(/\bmen\b/gi, men);
   if (mixed) result = result.replace(/B3\/4 Mixed/g, mixed);
   if (labels.doubles) {
     result = result.replace(/\bDoubles\b/gi, labels.doubles);

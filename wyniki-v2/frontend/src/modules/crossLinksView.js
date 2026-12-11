@@ -1,7 +1,8 @@
 import { publicApi } from '../api/publicApi.js';
 import { profileHref } from './bracketCards.js';
 import { indexFromPlayerList, liveCourtHref, mergePlayerIndex, scheduleMatchLink, sidePeople } from './crossLinks.js';
-import { lastNameToken, splitTeamDisplayName } from '../shared/teamDisplay.js';
+import { shortDisplayedName } from '../shared/labelDisplay.js';
+import { splitTeamDisplayName } from '../shared/teamDisplay.js';
 
 const REVEAL_TRIES = 40;
 const REVEAL_STEP_MS = 150;
@@ -117,7 +118,7 @@ export function createCrossLinksView() {
       if (!next || next.last) return [];
       const index = this.playerIndex('live');
       const sideOf = (name, other) => sidePeople(this.scheduleParticipantName(name, other), index)
-        .map((person) => ({ ...person, short: lastNameToken(person.name) || person.name }));
+        .map((person) => ({ ...person, short: shortDisplayedName(name, person.name) || person.name }));
       return [sideOf(next.player1_name, next.player2_name), sideOf(next.player2_name, next.player1_name)];
     },
 
