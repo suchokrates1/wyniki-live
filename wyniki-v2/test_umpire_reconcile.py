@@ -259,7 +259,7 @@ def test_confirmed_fills_only_what_is_missing_and_the_second_call_changes_nothin
     first = _reconcile(client, [_item(court, "same-1", schedule_id, ended_at=ended, statistics=stats)])
     assert first.status_code == 200
     assert first.get_json()["results"][0]["status"] == "confirmed"
-    assert _match(match["id"])["finished_at"] == arrival
+    assert _match(match["id"])["finished_at"] == ended
     assert _stats(match["id"])[0]["player1_aces"] == 3
 
     from wyniki import database
@@ -449,6 +449,88 @@ def test_a_duration_past_four_hours_is_not_stored_and_a_shorter_one_shows_in_his
     history = {row["match_id"]: row for row in database.fetch_court_history(tournament_id=tournament_id)}
     assert history[short_match["id"]]["duration_seconds"] == kept
     assert history[long_match["id"]]["duration_seconds"] != too_long
+
+
+def _winning_replay(client, court, uuid, start_ms):
+    """The offline replay: a later CREATE carries the final score and no end time."""
+    created = _create(client, court, uuid, start_ms=start_ms)
+    replay = client.post("/api/matches", json={
+        "court_id": court,
+        "player1_name": "Ada Kol",
+        "player2_name": "Bea Lis",
+        "status": "in_progress",
+        "client_match_uuid": uuid,
+        "score": {"player1_sets": 2, "player2_sets": 0, "sets_history": SETS},
+        "match_config": {"games_per_set": 4, "sets_to_win": 2},
+    })
+    assert replay.status_code == 200, replay.get_data(as_text=True)
+    assert replay.get_json()["status"] == "finished"
+    assert replay.get_json()["id"] == created["id"]
+    return created
+
+
+def test_finish_after_a_replay_replaces_the_upload_time_with_an_earlier_tablet_end(umpire_app):
+    _tournament, court, _other, _schedule = _cup()
+    client = umpire_app.test_client()
+    now = _now()
+    tablet_end = _iso(now - timedelta(minutes=40))
+    match = _winning_replay(client, court, "replay-finish", int((now - timedelta(minutes=50)).timestamp() * 1000))
+    upload = _match(match["id"])["finished_at"]
+    assert _near_now(upload)
+    assert upload != tablet_end
+
+    finished = client.post(f"/api/matches/{match['id']}/finish", json={
+        "finish_reason": "normal", "ended_at": tablet_end, "duration_seconds": 2400,
+    })
+    assert finished.status_code == 200
+    stored = _match(match["id"])
+    assert stored["finished_at"] == tablet_end
+    assert stored["duration_seconds"] == 2400
+    assert stored["winner_name"] == "Ada Kol"
+
+
+def test_reconcile_confirmed_replaces_the_upload_time_with_an_earlier_tablet_end(umpire_app):
+    _tournament, court, _other, schedule_id = _cup()
+    client = umpire_app.test_client()
+    now = _now()
+    tablet_end = _iso(now - timedelta(minutes=40))
+    match = _winning_replay(client, court, "replay-confirm", int((now - timedelta(minutes=50)).timestamp() * 1000))
+    assert _near_now(_match(match["id"])["finished_at"])
+
+    response = _reconcile(client, [_item(
+        court, "replay-confirm", schedule_id, ended_at=tablet_end, duration_seconds=2400,
+    )])
+    assert response.status_code == 200, response.get_data(as_text=True)
+    assert response.get_json()["results"][0]["status"] == "confirmed"
+    stored = _match(match["id"])
+    assert stored["finished_at"] == tablet_end
+    assert stored["duration_seconds"] == 2400
+
+
+def test_a_later_ended_at_does_not_move_the_stored_end(umpire_app):
+    _tournament, court, _other, schedule_id = _cup()
+    client = umpire_app.test_client()
+    now = _now()
+    tablet_end = _iso(now - timedelta(minutes=40))
+    later = _iso(now - timedelta(minutes=10))
+    match = _winning_replay(client, court, "replay-later", int((now - timedelta(minutes=50)).timestamp() * 1000))
+    client.post(f"/api/matches/{match['id']}/finish", json={
+        "finish_reason": "normal", "ended_at": tablet_end, "duration_seconds": 2400,
+    })
+
+    again = client.post(f"/api/matches/{match['id']}/finish", json={
+        "finish_reason": "normal", "ended_at": later, "duration_seconds": 1000,
+    })
+    assert again.status_code == 200
+    assert _match(match["id"])["finished_at"] == tablet_end
+    assert _match(match["id"])["duration_seconds"] == 2400
+
+    response = _reconcile(client, [_item(
+        court, "replay-later", schedule_id, ended_at=later, duration_seconds=1000,
+    )])
+    assert response.get_json()["results"][0]["status"] == "confirmed"
+    assert _match(match["id"])["finished_at"] == tablet_end
+    assert _match(match["id"])["duration_seconds"] == 2400
 
 
 def test_more_than_fifty_matches_is_rejected(umpire_app):

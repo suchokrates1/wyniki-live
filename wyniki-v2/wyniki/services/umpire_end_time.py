@@ -58,19 +58,31 @@ def accepted_duration_seconds(value: Any) -> int | None:
     return plausible_duration(value)
 
 
-def apply_tablet_finish_clock(match: Any, data: dict | None, *, overwrite: bool, now: datetime | None = None) -> None:
-    """Write the tablet clock onto the match when it passes the checks.
+def apply_tablet_finish_clock(match: Any, data: dict | None, *, now: datetime | None = None) -> bool:
+    """Keep the earlier end. The upload time must not outlive the tablet's clock.
 
-    `overwrite` replaces an end that a replay already stamped with the arrival
-    time. A confirm fills `finished_at` only while it is still null.
+    An accepted `ended_at` fills a null `finished_at`, and replaces a stored end
+    only when it is earlier. A later device end is ignored. An accepted duration
+    is stored when the match has none, or when the end was just replaced.
     """
     payload = data or {}
     ended = accepted_ended_at(payload.get("ended_at"), getattr(match, "started_at", None), now)
-    if ended and (overwrite or not getattr(match, "finished_at", None)):
-        match.finished_at = ended
+    changed = False
+    replaced = False
+    if ended:
+        current = getattr(match, "finished_at", None)
+        stored = _started(current) if current else None
+        incoming = device_timestamp(ended)
+        if not current or (stored is not None and incoming is not None and incoming < stored):
+            match.finished_at = ended
+            replaced = True
+            changed = True
     duration = accepted_duration_seconds(payload.get("duration_seconds"))
-    if duration is not None and (overwrite or not getattr(match, "duration_seconds", None)):
-        match.duration_seconds = duration
+    if duration is not None and (replaced or not getattr(match, "duration_seconds", None)):
+        if match.duration_seconds != duration:
+            match.duration_seconds = duration
+            changed = True
+    return changed
 
 
 def _has_offset(text: str) -> bool:

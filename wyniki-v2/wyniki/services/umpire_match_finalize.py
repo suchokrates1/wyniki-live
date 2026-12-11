@@ -88,7 +88,7 @@ def _finalize_match_record(match: Match, data: dict) -> None:
     # A tablet end inside the window is the match's end. Otherwise a normal finish
     # still takes the arrival time from the history stamp below. A test match is
     # not written there, so with no usable ended_at its end is this moment, once.
-    apply_tablet_finish_clock(match, data, overwrite=True)
+    apply_tablet_finish_clock(match, data)
     if match.finish_reason == FINISH_REASON_TEST and not match.finished_at:
         match.finished_at = match.updated_at
 

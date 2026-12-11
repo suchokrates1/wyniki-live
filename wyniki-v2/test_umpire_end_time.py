@@ -47,22 +47,29 @@ def test_duration_uses_the_history_limit():
     assert accepted_duration_seconds(None) is None
 
 
-def test_apply_overwrites_only_when_asked_and_never_clears_a_refused_value():
-    match = SimpleNamespace(started_at=STARTED, finished_at="arrival", duration_seconds=None)
-    apply_tablet_finish_clock(
-        match, {"ended_at": _ended(timedelta(minutes=-5)), "duration_seconds": 2228}, overwrite=False, now=NOW,
-    )
-    assert match.finished_at == "arrival"
-    assert match.duration_seconds == 2228
+def test_an_earlier_tablet_end_replaces_the_stored_one_and_a_later_one_does_not():
+    started = (NOW - timedelta(hours=2)).isoformat()
+    upload = (NOW - timedelta(minutes=10)).isoformat()
+    earlier = (NOW - timedelta(minutes=50)).isoformat()
+    later = (NOW - timedelta(minutes=5)).isoformat()
+
+    pulled = SimpleNamespace(started_at=started, finished_at=upload, duration_seconds=600)
+    assert apply_tablet_finish_clock(pulled, {"ended_at": earlier, "duration_seconds": 2400}, now=NOW)
+    assert pulled.finished_at == earlier
+    assert pulled.duration_seconds == 2400
+
+    kept = SimpleNamespace(started_at=started, finished_at=earlier, duration_seconds=2400)
+    assert apply_tablet_finish_clock(kept, {"ended_at": later, "duration_seconds": 1000}, now=NOW) is False
+    assert kept.finished_at == earlier
+    assert kept.duration_seconds == 2400
+
+    # An unreadable stored end is not a null, so a device end does not replace it.
+    opaque = SimpleNamespace(started_at=STARTED, finished_at="arrival", duration_seconds=None)
+    apply_tablet_finish_clock(opaque, {"ended_at": _ended(timedelta(minutes=-5)), "duration_seconds": 2228}, now=NOW)
+    assert opaque.finished_at == "arrival"
+    assert opaque.duration_seconds == 2228
 
     filled = SimpleNamespace(started_at=STARTED, finished_at=None, duration_seconds=0)
-    apply_tablet_finish_clock(filled, {"ended_at": _ended(timedelta(minutes=-5)), "duration_seconds": 0}, overwrite=False, now=NOW)
+    apply_tablet_finish_clock(filled, {"ended_at": _ended(timedelta(minutes=-5)), "duration_seconds": 0}, now=NOW)
     assert filled.finished_at == _ended(timedelta(minutes=-5))
     assert filled.duration_seconds == 0
-
-    replaced = SimpleNamespace(started_at=STARTED, finished_at="arrival", duration_seconds=10)
-    apply_tablet_finish_clock(
-        replaced, {"ended_at": _ended(timedelta(minutes=30)), "duration_seconds": 2228}, overwrite=True, now=NOW,
-    )
-    assert replaced.finished_at == "arrival"
-    assert replaced.duration_seconds == 2228

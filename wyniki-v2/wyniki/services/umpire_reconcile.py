@@ -143,13 +143,13 @@ def _write_final(match: Match, item: dict) -> None:
 
 
 def _fill_missing(match: Match, item: dict) -> None:
-    """A stored end stays put. Only a null finished_at is filled from ended_at."""
+    """Fill a null end, and pull a stored end back when the tablet's end is earlier."""
     if not match.started_at:
         started = device_timestamp(item.get("started_at"))
         if started is not None:
             match.started_at = started.isoformat()
     before = (match.finished_at, match.duration_seconds, match.started_at)
-    apply_tablet_finish_clock(match, item, overwrite=False)
+    apply_tablet_finish_clock(match, item)
     if (match.finished_at, match.duration_seconds, match.started_at) != before:
         commit_writes()
 
