@@ -122,11 +122,20 @@ def live_remaining_minutes(match: dict[str, Any], now: datetime, prior_pace: flo
 
 
 def _finished_end(fixture: dict[str, Any]) -> datetime | None:
+    """When this finished match let the court go.
+
+    A match the referee timed still ends at its start plus that clock. That is
+    the end the forecast already used, and it does not come from `match_history`.
+    Without that clock the end is `matches.finished_at` (else `updated_at`), the
+    same end court history uses. `finished_at` stays put when a correction
+    rewrites `match_history.ended_ts` and `matches.updated_at`. A history row
+    with no match is not a fixture on today's court, so it is not read.
+    """
     started = parse_ts(fixture.get("started_at"))
     duration_ms = int(fixture.get("match_duration_ms") or 0)
     if started and duration_ms > 0:
         return started + timedelta(milliseconds=duration_ms)
-    return parse_ts(fixture.get("match_updated_at"))
+    return parse_ts(fixture.get("finished_at")) or parse_ts(fixture.get("match_updated_at"))
 
 
 def forecast_day(
