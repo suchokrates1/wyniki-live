@@ -45,7 +45,9 @@ export function toReconcileItem(entry) {
     player1_full_name: side1,
     player2_full_name: side2,
     match_config: entry.matchConfig || null,
-    started_at: entry.startTime > 0 ? isoOffset(entry.startTime) : null,
+    // A walkover before the first serve leaves matchStartTime at 0. Sending that
+    // would store 1970 as the start. Omit the field until a real start exists.
+    ...(entry.startTime > 0 ? { started_at: isoOffset(entry.startTime) } : {}),
     ended_at: entry.endTime != null ? isoOffset(entry.endTime) : null,
     duration_seconds: entry.duration != null ? durationSecondsOf(entry.duration) : null,
     finish_reason: toApiFinishReason(entry.finishReason),

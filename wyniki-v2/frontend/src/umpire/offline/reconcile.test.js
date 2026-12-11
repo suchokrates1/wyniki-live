@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MatchFinishReason } from '../match-engine/models.js';
-import { createHistory, HistorySyncState } from './history.js';
+import { FinishMatchRequest, MatchFinishReason } from '../match-engine/models.js';
+import { MatchFinishOutcomeApplier } from '../match-engine/matchFinishOutcomeApplier.js';
+import { matchState } from '../match-engine/testSupport.js';
+import { isoOffset } from '../match/matchPayload.js';
+import { createHistory, historyEntryFromState, HistorySyncState } from './history.js';
 import { createMemoryTable } from './memoryTable.js';
 import {
   createMatchReconciler,
@@ -50,6 +53,26 @@ test('reconcile status mapping keeps conflict and rejected, and confirms the thr
   assert.equal(syncStateForReconcileStatus('conflict'), HistorySyncState.CONFLICT);
   assert.equal(syncStateForReconcileStatus('rejected'), HistorySyncState.REJECTED);
   assert.equal(syncStateForReconcileStatus('nope'), null);
+});
+
+test('a walkover before play does not send an epoch start', () => {
+  const state = matchState({ clientMatchUuid: 'uuid-wo-early' });
+  assert.equal(state.matchStartTime, 0);
+  const end = Date.UTC(2026, 11, 11, 18, 0, 0);
+  MatchFinishOutcomeApplier.apply(state, new FinishMatchRequest({
+    finishReason: MatchFinishReason.WALKOVER,
+    winnerName: state.getTeam1FullName(),
+  }), end);
+  const item = toReconcileItem(historyEntryFromState(state, end));
+  assert.equal('started_at' in item, false);
+  assert.equal(JSON.stringify(item).includes('1970'), false);
+  assert.equal(item.finish_reason, 'walkover');
+  assert.equal(item.ended_at, isoOffset(end));
+
+  state.matchStartTime = end - 60_000;
+  const played = toReconcileItem(historyEntryFromState(state, end));
+  assert.equal(played.started_at, isoOffset(state.matchStartTime));
+  assert.notEqual(played.started_at, played.ended_at);
 });
 
 test('reconcile item uses the contract field names', () => {
