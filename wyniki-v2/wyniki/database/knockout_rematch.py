@@ -96,9 +96,11 @@ def _rows_for_slots(
     """Stored rows for these slots, paired with the slot. Codes match a dashless label."""
     labels = category_labels(cursor, tournament_id)
     found: list[tuple[dict[str, Any], sqlite3.Row]] = []
+    taken: set[int] = set()
     for slot in slots:
-        row = find_knockout_slot(cursor, tournament_id, slot, labels)
+        row = find_knockout_slot(cursor, tournament_id, slot, labels, taken)
         if row is not None:
+            taken.add(int(row["id"]))
             found.append((slot, row))
     return found
 

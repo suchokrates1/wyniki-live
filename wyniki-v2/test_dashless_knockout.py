@@ -134,7 +134,7 @@ def test_dashless_slot_with_empty_names_is_filled_in_place(full_app_with_temp_db
     _play(tournament_id, groups[GROUP_A], "Ada Kol", "Ewa Lis", "Ada Kol", "2026-06-01T09:00:00")
     _play(tournament_id, groups[GROUP_A], "Ada Kol", "Nina Berg", "Ada Kol", "2026-06-01T10:00:00")
     _play(tournament_id, groups[GROUP_A], "Ewa Lis", "Nina Berg", "Ewa Lis", "2026-06-01T11:00:00")
-    _store(tournament_id, category_id, "B2 Mężczyźni Finał", "F", None, None)
+    _store(tournament_id, category_id, "B2 Mężczyźni Grupa A Finał", "F", None, None)
 
     generation = database.maybe_generate_knockout_from_completed_groups(tournament_id)
 
@@ -142,7 +142,7 @@ def test_dashless_slot_with_empty_names_is_filled_in_place(full_app_with_temp_db
     assert generation.get("inserted", 0) == 0
     rows = _rows(tournament_id)
     assert len(rows) == 1
-    assert rows[0]["phase"] == "B2 Mężczyźni Finał"
+    assert rows[0]["phase"] == "B2 Mężczyźni Grupa A Finał"
     assert rows[0]["player1_name"] == "Ada Kol"
     assert rows[0]["player2_name"] == "Ewa Lis"
 

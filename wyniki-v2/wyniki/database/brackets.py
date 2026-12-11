@@ -10,10 +10,11 @@ from .phase_columns import group_stage, label_partition, refresh_phase_codes, ro
 from .tournament_time import tournament_result_window_closed
 from .knockout_rematch import attach_knockout_stale, plan_knockout_refresh
 from .knockout_slot_lookup import (
-    categories_with_knockout,
     category_labels,
     find_knockout_slot,
+    knockout_partitions,
     slot_category_id,
+    slot_partition,
 )
 
 from .bracket_players import bracket_player_directory
@@ -1213,8 +1214,8 @@ def _merge_bracket_knockout_slots(
 ) -> dict[str, Any]:
     """Insert missing knockout slots and fill empty names without overwriting a result.
 
-    An existing slot is the row with the same category, draw, round and position.
-    A category that already has any knockout row does not gain further rounds here;
+    An existing slot is the row with the same category, draw, round, position and group.
+    A group that already has a knockout row does not gain further rounds here;
     only a matching slot can receive a name it does not have yet. The stored phase
     text is left as it is.
     """
@@ -1225,17 +1226,21 @@ def _merge_bracket_knockout_slots(
             cursor = conn.cursor()
             refresh_phase_codes(cursor, ("bracket_knockout",))
             labels = category_labels(cursor, tournament_id)
-            already = categories_with_knockout(cursor, tournament_id)
+            partitions = knockout_partitions(cursor, tournament_id, labels)
+            taken: set[int] = set()
             for slot in slots:
                 phase = str(slot.get("phase") or "").strip()
                 position = int(slot.get("position") or 1)
                 if not phase:
                     continue
 
-                existing = find_knockout_slot(cursor, tournament_id, slot, labels)
+                existing = find_knockout_slot(cursor, tournament_id, slot, labels, taken)
                 if not existing:
                     category_id = slot_category_id(slot, labels)
-                    if category_id is not None and category_id in already:
+                    part = slot_partition(phase, labels, category_id)
+                    # A group that already has a knockout row does not gain further rounds.
+                    # Another group's final is its own slot.
+                    if part is not None and part in partitions:
                         continue
                     cursor.execute(
                         """
@@ -1259,6 +1264,7 @@ def _merge_bracket_knockout_slots(
                     inserted += 1
                     continue
 
+                taken.add(int(existing["id"]))
                 assignments: list[str] = []
                 values: list[Any] = []
                 for field in ("player1_name", "player2_name"):
