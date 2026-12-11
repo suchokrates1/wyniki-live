@@ -12,7 +12,6 @@ from ..database import (
     first_row_where,
     get_active_tournament_id,
     get_tournament_id_for_court,
-    latest_match_with_uuid,
 )
 from ..database.phase_columns import code_written_matches
 from ..db_models import Match, MatchStatistics, utc_now_iso
@@ -25,6 +24,7 @@ from .match_format import match_score_satisfies_format
 from .match_timer import apply_match_start_from_payload
 from .office_event_broker import emit_office_invalidation
 from .umpire_client_meta import _clean_client_text, _clean_int, _match_client_audit
+from .umpire_create_replay import replay_create_for_uuid
 from .umpire_match_finalize import (
     FINISH_REASON_NORMAL,
     FINISH_REASON_RETIREMENT,
@@ -67,10 +67,9 @@ def create_umpire_match(data: dict) -> tuple[dict, int]:
     p2_name = data.get("player2_name")
 
     if client_match_uuid:
-        existing_match = latest_match_with_uuid(client_match_uuid)
-        if existing_match:
-            logger.info("match_create_reused", match_id=existing_match.id, client_match_uuid=client_match_uuid)
-            return existing_match.to_dict(), 200
+        reused = replay_create_for_uuid(client_match_uuid, data)
+        if reused is not None:
+            return reused
 
     if tournament_id and p1_name and p2_name:
         bracket_ctx = detect_bracket_context(p1_name, p2_name, tournament_id)
