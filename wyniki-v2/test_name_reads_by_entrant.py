@@ -318,3 +318,111 @@ def test_finished_group_pair_returns_the_entrants_match(conn):
     ).lastrowid
 
     assert finished_group_pair(TOURNAMENT, "Grupowa", group, ANNA, EWA, None, entrant1_id=anna, entrant2_id=ewa) == own
+
+
+def test_an_office_knockout_result_keeps_the_slots_entrants(full_app_with_temp_db):
+    from wyniki import database
+    from wyniki.services.office_workflow import _create_office_knockout_match
+
+    app = full_app_with_temp_db
+    with app.app_context():
+        tournament_id = database.insert_tournament("Namesake Cup", "2026-12-01", "2026-12-20", active=True)
+
+        def person(name):
+            player_id = database.insert_player(tournament_id, name, "B1", "PL")
+            with database.db_conn() as conn:
+                return conn.execute("SELECT id FROM entrants WHERE player_id = ?", (player_id,)).fetchone()[0]
+
+        anna, other_anna = person(ANNA), person(ANNA)
+        ewa, other_ewa = person(EWA), person(EWA)
+        with database.db_conn() as conn:
+            def slot(position, first, second):
+                return conn.execute(
+                    "INSERT INTO bracket_knockout (tournament_id, phase, position, player1_name, player2_name, "
+                    "entrant1_id, entrant2_id) VALUES (?, 'B1 — Finał', ?, ?, ?, ?, ?)",
+                    (tournament_id, position, ANNA, EWA, first, second),
+                ).lastrowid
+
+            own = slot(1, anna, ewa)
+            slot(2, other_anna, other_ewa)
+            conn.commit()
+        _create_office_knockout_match(tournament_id, {
+            "knockout_slot_id": own,
+            "player1_name": ANNA,
+            "player2_name": EWA,
+            "phase": "B1 — Finał",
+            "sets": [{"player1_games": 4, "player2_games": 1}, {"player1_games": 4, "player2_games": 2}],
+        })
+        with database.db_conn() as conn:
+            saved = conn.execute(
+                "SELECT entrant1_id, entrant2_id, winner_entrant_id FROM matches WHERE tournament_id = ?",
+                (tournament_id,),
+            ).fetchone()
+        shown = {
+            item["position"]: item["score"]
+            for item in database.get_full_bracket(tournament_id)["knockout"]["B1 — Finał"]
+        }
+
+    assert tuple(saved) == (anna, ewa, anna)
+    assert shown[1] == "4:1  4:2"
+    assert shown[2] is None
+
+
+def test_a_rename_onto_a_shared_name_keeps_the_plan_rows_entrant(conn):
+    from wyniki.database.players import update_player
+
+    anna_id, anna = _person(conn, ANNA)
+    _person(conn, "Anna Kowalska")
+    group = conn.execute(
+        "INSERT INTO bracket_groups (tournament_id, name) VALUES (?, 'A')", (TOURNAMENT,),
+    ).lastrowid
+    member = conn.execute(
+        "INSERT INTO bracket_group_players (group_id, player_id, player_name, entrant_id) VALUES (?, ?, ?, ?)",
+        (group, anna_id, ANNA, anna),
+    ).lastrowid
+    plan = conn.execute(
+        "INSERT INTO tournament_schedule (tournament_id, day_date, phase, player1_name, player2_name, entrant1_id) "
+        "VALUES (?, '2026-06-01', 'Grupowa', ?, ?, ?)",
+        (TOURNAMENT, ANNA, EWA, anna),
+    ).lastrowid
+
+    assert update_player(anna_id, "Anna Kowalska", "B1", "PL", tournament_id=TOURNAMENT)
+
+    row = conn.execute(
+        "SELECT player1_name, entrant1_id FROM tournament_schedule WHERE id = ?", (plan,),
+    ).fetchone()
+    group_row = conn.execute(
+        "SELECT player_name, entrant_id FROM bracket_group_players WHERE id = ?", (member,),
+    ).fetchone()
+    assert (row["player1_name"], row["entrant1_id"]) == ("Anna Kowalska", anna)
+    assert (group_row["player_name"], group_row["entrant_id"]) == ("Anna Kowalska", anna)
+
+
+def test_upsert_writes_ids_onto_the_legacy_row_it_matched_by_name(conn):
+    from wyniki.database.schedule import upsert_tournament_schedule_entries
+
+    _, anna = _person(conn, ANNA)
+    _, ewa = _person(conn, EWA)
+    plan = conn.execute(
+        "INSERT INTO tournament_schedule (tournament_id, day_date, phase, player1_name, player2_name) "
+        "VALUES (?, '2026-06-01', 'B1 — Finał', ?, ?)",
+        (TOURNAMENT, ANNA, EWA),
+    ).lastrowid
+    conn.execute(
+        "UPDATE tournament_schedule SET entrant1_id = NULL, entrant2_id = NULL WHERE id = ?", (plan,),
+    )
+
+    upsert_tournament_schedule_entries(TOURNAMENT, [{
+        "phase": "B1 — Finał",
+        "player1_name": ANNA,
+        "player2_name": EWA,
+        "entrant1_id": anna,
+        "entrant2_id": ewa,
+        "court_id": "c9",
+        "day_date": "2026-06-01",
+    }])
+
+    row = conn.execute(
+        "SELECT court_id, entrant1_id, entrant2_id FROM tournament_schedule WHERE id = ?", (plan,),
+    ).fetchone()
+    assert (row["court_id"], row["entrant1_id"], row["entrant2_id"]) == ("c9", anna, ewa)

@@ -15,7 +15,7 @@ from ..services.match_result import resolve_match_winner
 
 from .connection import _utc_now, db_conn, fetch_app_settings, upsert_app_settings
 from .write_conn import join_conn
-from .entrant_reads import IDS_FIRST, compare_pick, mismatch, pair_clause_for, schedule_pair
+from .entrant_reads import IDS_FIRST, _as_id, compare_pick, mismatch, pair_clause_for, schedule_pair
 from .errors import StorageError
 from .courts import fetch_courts_for_tournament
 from .tournaments import fetch_tournament
@@ -613,13 +613,16 @@ def upsert_tournament_schedule_entries(tournament_id: int, entries: list[dict[st
                     compare_pick("schedule_upsert", int(entry.get("match_id") or 0), existing, cursor.fetchone())
                 if existing:
                     schedule_id = int(existing["id"])
+                    side1, side2 = _as_id(raw_entry.get("entrant1_id")), _as_id(raw_entry.get("entrant2_id"))
+                    entrant_sql = ", entrant1_id = ?, entrant2_id = ?" if side1 and side2 else ""
+                    entrant_params = (side1, side2) if side1 and side2 else ()
                     cursor.execute(
-                        """
+                        f"""
                         UPDATE tournament_schedule
                         SET day_date = ?, scheduled_time = ?, court_id = ?, court_label = ?, category_name = ?,
                             bracket_group_id = COALESCE(?, bracket_group_id), group_name = CASE
                                 WHEN COALESCE(?, '') != '' THEN ? ELSE group_name END,
-                            phase = ?, player1_name = ?, player2_name = ?,
+                            phase = ?, player1_name = ?, player2_name = ?{entrant_sql},
                             status = ?, source_type = ?, source_ref_id = ?, match_id = COALESCE(?, match_id),
                             sort_order = ?, notes_public = ?, notes_internal = ?, updated_at = ?
                         WHERE id = ? AND tournament_id = ?
@@ -627,9 +630,10 @@ def upsert_tournament_schedule_entries(tournament_id: int, entries: list[dict[st
                         (
                             entry["day_date"], entry["scheduled_time"], entry["court_id"], entry["court_label"],
                             entry["category_name"], entry["bracket_group_id"], entry["group_name"], entry["group_name"],
-                            entry["phase"], entry["player1_name"], entry["player2_name"], entry["status"],
-                            entry["source_type"], entry["source_ref_id"], entry["match_id"], entry["sort_order"],
-                            entry["notes_public"], entry["notes_internal"], now, schedule_id, tournament_id,
+                            entry["phase"], entry["player1_name"], entry["player2_name"], *entrant_params,
+                            entry["status"], entry["source_type"], entry["source_ref_id"], entry["match_id"],
+                            entry["sort_order"], entry["notes_public"], entry["notes_internal"], now,
+                            schedule_id, tournament_id,
                         ),
                     )
                 else:
