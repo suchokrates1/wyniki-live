@@ -686,6 +686,7 @@ export const OFFICE_TRANSLATION_PATCHES_LT = {
       retiredPlayerRequired: 'Pasitraukimo atveju nurodykite, kas pasitraukė',
       resultSaved: 'Rezultatas išsaugotas.',
       knockoutGenerated: ' Lentelė sugeneruota.',
+      knockoutStale: 'Grupės lentelė ({category}) pasikeitė po to, kai prasidėjo atkrintamosios. Atkrintamųjų lentelė palikta nepakeista.',
       addResultError: 'Rezultato pridėjimo klaida',
       knockoutSlotIncomplete: 'Atkrintamųjų langelis dar neturi dviejų varžovų',
       knockoutResultSaved: 'Atkrintamųjų rezultatas išsaugotas',

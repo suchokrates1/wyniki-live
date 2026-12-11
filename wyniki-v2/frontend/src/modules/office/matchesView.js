@@ -4,6 +4,17 @@ import { officeErrorText, officeJson, officeResponse } from './api.js';
 
 export function createOfficeMatchesView() {
   return {
+    officeKnockoutStale: '',
+
+    noteKnockoutStale(payload) {
+      const generation = payload?.knockout_generation || {};
+      if (!generation.knockout_stale && !payload?.knockout_stale) return;
+      const listed = (generation.stale_categories || payload?.stale_categories || [])
+        .map((item) => item?.category)
+        .filter(Boolean);
+      this.officeKnockoutStale = listed.join(', ') || generation.category || payload?.category || '';
+    },
+
     ensureDefaultGroupSelection() {
       // A refresh while the result dialog is open must not swap the players being entered.
       if (this.addMatchOpen || this.officeNewMatch.lockedFromSlot || this.officeNewMatch.mode === 'knockout') return;
@@ -409,6 +420,7 @@ export function createOfficeMatchesView() {
         if (!payload) return;
         this.applyDashboard(payload.dashboard, { notify: false });
         this.closeAddMatchModal();
+        this.noteKnockoutStale(payload);
         const generated = payload.knockout_generation?.status === 'ok' ? this.ot('toast.knockoutGenerated') : '';
         this.showToast(`${this.ot('toast.resultSaved')}${generated}`, 'success');
       } catch (error) {
@@ -554,6 +566,7 @@ export function createOfficeMatchesView() {
         }
         if (!result.ok) throw new Error(officeErrorText(this, payload, 'errors.correctionFailed'));
         this.applyDashboard(payload.dashboard, { notify: false });
+        this.noteKnockoutStale(payload);
         this.closeEditModal();
         this.showToast(this.ot('toast.resultCorrected'), 'success');
       } catch (error) {

@@ -53,6 +53,19 @@ def _is_knockout_phase(phase: str | None) -> bool:
     return is_knockout_stage_phase(phase)
 
 
+def _knockout_stale_fields(generation: dict[str, Any] | None) -> dict[str, Any]:
+    """The rematch warning, on the office response as well as inside knockout_generation."""
+    generation = generation or {}
+    if not generation.get("knockout_stale"):
+        return {}
+    return {
+        "knockout_stale": True,
+        "category": generation.get("category"),
+        "category_id": generation.get("category_id"),
+        "stale_categories": generation.get("stale_categories") or [],
+    }
+
+
 def _normalize_int(value: Any, default: int = 0) -> int:
     try:
         return int(value)
@@ -719,6 +732,7 @@ def _create_office_group_match(tournament_id: int, data: dict[str, Any]) -> tupl
         "message": "Group match added",
         "match": _office_match_payload(match, {group_id: str(group.get('name') or '')}, player_groups),
         "knockout_generation": generation,
+        **_knockout_stale_fields(generation),
         "dashboard": _build_office_dashboard(tournament_id, groups=groups),
     }, 201
 
@@ -908,5 +922,6 @@ def _update_office_match(tournament_id: int, match_id: int, data: dict[str, Any]
         "message": "Match result updated",
         "match": _office_match_payload(match, {match.bracket_group_id: group_name} if group_name else {}, player_groups),
         "knockout_generation": generation,
+        **_knockout_stale_fields(generation),
         "dashboard": _build_office_dashboard(tournament_id, groups=groups),
     }
