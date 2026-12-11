@@ -43,8 +43,16 @@ def _seed_tournament_with_group(database, *, end_date: str):
         group_id = cursor.lastrowid
         for name in ("Schäfer", "Bouwens", "Other A", "Other B"):
             cursor.execute(
-                "INSERT INTO bracket_group_players (group_id, player_name) VALUES (?, ?)",
-                (group_id, name),
+                "INSERT INTO players (tournament_id, name, category) VALUES (?, ?, 'B3')",
+                (tid, name),
+            )
+            player_id = cursor.lastrowid
+            entrant_id = cursor.execute(
+                "SELECT id FROM entrants WHERE player_id = ?", (player_id,),
+            ).fetchone()[0]
+            cursor.execute(
+                "INSERT INTO bracket_group_players (group_id, player_id, player_name, entrant_id) VALUES (?, ?, ?, ?)",
+                (group_id, player_id, name, entrant_id),
             )
         conn.commit()
     return tid
@@ -131,52 +139,3 @@ def test_late_office_rematch_included_in_group_standings(standings_db):
     assert standings_by_name["Schäfer"]["wins"] >= 1
 
 
-def test_find_group_matches_skips_date_filter_when_tournament_scoped(standings_db):
-    end_date = "2026-05-10"
-    tid = _seed_tournament_with_group(standings_db, end_date=end_date)
-    late_id = _insert_finished_group_match(
-        standings_db,
-        tournament_id=tid,
-        player1="Schäfer",
-        player2="Bouwens",
-        winner="Bouwens",
-        created_at="2026-06-01T10:00:00",
-    )
-
-    with standings_db.db_conn() as conn:
-        cursor = conn.cursor()
-        matches = standings_db._find_group_matches(
-            cursor,
-            ["Schäfer", "Bouwens", "Other A", "Other B"],
-            "2026-05-08",
-            end_date,
-            tid,
-        )
-    assert any(m["id"] == late_id for m in matches)
-
-
-def test_find_group_matches_still_date_filters_legacy_unscoped_rows(standings_db):
-    """Without tournament_id, date window still applies (legacy behaviour)."""
-    end_date = "2026-05-10"
-    tid = _seed_tournament_with_group(standings_db, end_date=end_date)
-    # Insert as tournament-linked then clear tournament_id to simulate legacy row
-    late_id = _insert_finished_group_match(
-        standings_db,
-        tournament_id=tid,
-        player1="Schäfer",
-        player2="Bouwens",
-        winner="Bouwens",
-        created_at="2026-06-01T10:00:00",
-    )
-    with standings_db.db_conn() as conn:
-        cursor = conn.cursor()
-        cursor.execute("UPDATE matches SET tournament_id = NULL WHERE id = ?", (late_id,))
-        conn.commit()
-        matches = standings_db._find_group_matches(
-            cursor,
-            ["Schäfer", "Bouwens", "Other A", "Other B"],
-            "2026-05-08",
-            end_date,
-            None,
-        )
-    assert not any(m["id"] == late_id for m in matches)

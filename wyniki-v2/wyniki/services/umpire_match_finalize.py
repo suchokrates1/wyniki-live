@@ -42,12 +42,33 @@ from .phase_codes import is_group_play
 from .umpire_overlay_sync import _set_live_super_tiebreak_flag
 
 
+def _take_linked_entrant_ids(match: Match) -> None:
+    """The plan row's ids, when the trigger left this match without them.
+
+    Runs even when the schedule already filled the group and the phase: that
+    early return used to skip the only chance to copy the ids.
+    """
+    if not match.id or (match.entrant1_id and match.entrant2_id):
+        return
+    from ..database.linked_entrants import copy_match_entrants_from_plan
+
+    copied = copy_match_entrants_from_plan(match.id, match.schedule_id)
+    if copied and (copied[0] or copied[1]):
+        match.entrant1_id, match.entrant2_id = copied
+
+
 def _maybe_backfill_match_bracket_context(match: Match) -> dict:
     """Fill missing group/phase data for mobile-created matches."""
+    _take_linked_entrant_ids(match)
     if not match.tournament_id or not match.player1_name or not match.player2_name:
         return {"group_id": match.bracket_group_id, "phase": match.phase, "warning": None}
     if match.bracket_group_id and match.phase:
         return {"group_id": match.bracket_group_id, "phase": match.phase, "warning": None}
+    # The insert trigger fills the ids. The ORM object does not see that write.
+    if match.id and not (match.entrant1_id and match.entrant2_id):
+        from ..database.entrant_profiles import entrant_ids_on_match
+
+        match.entrant1_id, match.entrant2_id = entrant_ids_on_match(match.id)
 
     bracket_ctx = detect_bracket_context(
         match.player1_name, match.player2_name, match.tournament_id,

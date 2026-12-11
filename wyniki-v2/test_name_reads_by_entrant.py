@@ -105,7 +105,7 @@ def test_a_namesake_who_already_played_does_not_block_the_swap(conn):
     assert (moved["player1_name"], moved["entrant1_id"]) == ("Jan Kowalski", jan)
 
 
-def test_a_decided_slot_without_ids_still_blocks_the_swap(conn):
+def test_a_decided_slot_without_ids_does_not_block_the_swap(conn):
     from wyniki.database.brackets import swap_knockout_players
 
     _, anna = _person(conn, ANNA)
@@ -130,7 +130,7 @@ def test_a_decided_slot_without_ids_still_blocks_the_swap(conn):
 
     assert swap_knockout_players(
         TOURNAMENT, {"slot_id": moving, "side": 1}, {"slot_id": landing, "side": 1},
-    ) == "already_played"
+    ) is None
 
 
 def test_knockout_sets_come_from_the_entrants_match(conn):
@@ -383,7 +383,7 @@ def test_finished_group_pair_returns_the_entrants_match(conn):
         (TOURNAMENT, group, ANNA, EWA, anna, ewa),
     ).lastrowid
 
-    assert finished_group_pair(TOURNAMENT, "Grupowa", group, ANNA, EWA, None, entrant1_id=anna, entrant2_id=ewa) == own
+    assert finished_group_pair(TOURNAMENT, "Grupowa", group, ANNA, EWA, entrant1_id=anna, entrant2_id=ewa) == own
 
 
 def test_an_office_knockout_result_keeps_the_slots_entrants(full_app_with_temp_db):
@@ -464,7 +464,7 @@ def test_a_rename_onto_a_shared_name_keeps_the_plan_rows_entrant(conn):
     assert (group_row["player_name"], group_row["entrant_id"]) == ("Anna Kowalska", anna)
 
 
-def test_upsert_writes_ids_onto_the_legacy_row_it_matched_by_name(conn):
+def test_upsert_does_not_attach_ids_to_a_row_that_has_none(conn):
     from wyniki.database.schedule import upsert_tournament_schedule_entries
 
     _, anna = _person(conn, ANNA)
@@ -488,7 +488,12 @@ def test_upsert_writes_ids_onto_the_legacy_row_it_matched_by_name(conn):
         "day_date": "2026-06-01",
     }])
 
-    row = conn.execute(
+    old = conn.execute(
         "SELECT court_id, entrant1_id, entrant2_id FROM tournament_schedule WHERE id = ?", (plan,),
     ).fetchone()
-    assert (row["court_id"], row["entrant1_id"], row["entrant2_id"]) == ("c9", anna, ewa)
+    fresh = conn.execute(
+        "SELECT court_id, entrant1_id, entrant2_id FROM tournament_schedule WHERE id != ?", (plan,),
+    ).fetchone()
+    assert not old["court_id"]
+    assert (old["entrant1_id"], old["entrant2_id"]) == (None, None)
+    assert (fresh["court_id"], fresh["entrant1_id"], fresh["entrant2_id"]) == ("c9", anna, ewa)

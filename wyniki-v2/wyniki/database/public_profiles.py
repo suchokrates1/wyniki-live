@@ -30,6 +30,9 @@ class ProfileMatch:
         self.match_id = match.id
         self.player_a = match.player1_name
         self.player_b = match.player2_name
+        self.entrant_a = match.entrant1_id
+        self.entrant_b = match.entrant2_id
+        self.winner_entrant = match.winner_entrant_id
         self.winner_name = match.winner_name
         self.phase = match.phase
         self.category = match.category

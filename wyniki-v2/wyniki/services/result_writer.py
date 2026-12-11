@@ -21,6 +21,7 @@ from ..database import (
     link_schedule_to_match,
     maybe_generate_knockout_from_completed_groups,
 )
+from ..database.linked_entrants import stored_match_entrants
 from ..database.phase_columns import code_written_matches
 from ..database.unit_of_work import write_conn
 from ..db_models import Match, utc_now_iso
@@ -127,4 +128,5 @@ def correct_result(
                 bracket_group_id=link_group_id,
                 conn=conn,
             )
+            match.entrant1_id, match.entrant2_id = stored_match_entrants(conn.cursor(), match_id)
         return _effect(effect, tournament_id, match_id, previous_winner, conn)

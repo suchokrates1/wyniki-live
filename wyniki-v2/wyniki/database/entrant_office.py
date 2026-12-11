@@ -1,13 +1,12 @@
 """Reads by entrant id for the office (stage 3.1, area 4).
 
-Two questions the office used to answer by comparing names:
+Two questions:
 - which group a group-stage match belongs to, when the row does not say;
 - whether a pair already has a result in a phase, before the office enters one.
 
-Both now go by entrant ids where the rows have them, with the old name answer kept as a check:
-a difference is logged as ``entrant_read_mismatch`` and the ids win, as in entrant_reads.py.
-The match row is the result. A caller that passes a match id gets that match's entrants;
-a match id that belongs to a different pair falls back to names.
+Both go by entrant ids. A typed pair with no ids is resolved to the group members
+of those exact names, and the match is then read by those ids. A row that still
+has none is not a match.
 """
 from __future__ import annotations
 
@@ -15,7 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .connection import db_conn
-from .entrant_reads import mismatch, same_sides
+from .entrant_reads import missing_ids
 
 
 def name_key(value: str | None) -> str:
@@ -32,21 +31,16 @@ class OfficeGroups:
     sides: dict[int, tuple[Any, Any, Any, Any]] = field(default_factory=dict)
 
     def group_of(self, player1: str | None, player2: str | None, match_id: int | None = None) -> int | None:
-        common = sorted(self.by_name.get(name_key(player1), set()) & self.by_name.get(name_key(player2), set()))
-        by_names = common[0] if common else None
-        first, second, name1, name2 = self.sides.get(int(match_id), (None,) * 4) if match_id else (None,) * 4
+        """The group of this match. Without a match id, the names are what the office typed."""
+        if not match_id:
+            common = sorted(self.by_name.get(name_key(player1), set()) & self.by_name.get(name_key(player2), set()))
+            return common[0] if common else None
+        first, second, _name1, _name2 = self.sides.get(int(match_id), (None,) * 4)
         if not first or not second or first == second:
-            return by_names
-        if not same_sides(player1, player2, name1, name2):
-            return by_names  # an archive row linked to a court's reused match row: its ids are another match's
+            missing_ids("office_group", match_id=match_id)
+            return None
         shared = sorted(self.by_entrant.get(first, set()) & self.by_entrant.get(second, set()))
-        by_ids = shared[0] if shared else None
-        if by_ids == by_names:
-            return by_ids
-        if by_ids is None and (first not in self.by_entrant or second not in self.by_entrant):
-            return by_names  # a side in no group by id: its membership cannot be told by ids
-        mismatch("office_group", match_id=match_id, by_ids=by_ids, by_names=by_names)
-        return by_ids
+        return shared[0] if shared else None
 
 
 def office_groups(tournament_id: int, groups: list[dict[str, Any]]) -> OfficeGroups:
@@ -75,14 +69,14 @@ def office_groups(tournament_id: int, groups: list[dict[str, Any]]) -> OfficeGro
 
 
 def finished_group_pair(
-    tournament_id: int, phase: str, group_id: int, player1: str, player2: str, by_names: int | None,
+    tournament_id: int, phase: str, group_id: int, player1: str, player2: str,
     entrant1_id: int | None = None, entrant2_id: int | None = None,
 ) -> int | None:
     """The finished match of these two group members in this phase, by their entrant ids.
 
-    `by_names` is the id the old exact-name lookup found; it is kept when a member has no id, or
-    when that result itself has a side without an id. Caller ids win over resolving the display
-    name, so two members who share a name stay two members."""
+    Caller ids win over resolving the display name, so two members who share a name stay
+    two members. A typed pair is the exact name of a group member, and only then the id.
+    """
     from .entrant_reads import _as_id
 
     with db_conn() as conn:
@@ -97,10 +91,11 @@ def finished_group_pair(
                 "SELECT player_name, entrant_id FROM bracket_group_players WHERE group_id = ? AND player_name IN (?, ?)",
                 (group_id, player1, player2),
             )
-            entrants = {name: entrant for name, entrant in cursor.fetchall()}
+            entrants = {name: entrant for name, entrant in cursor.fetchall() if entrant}
             first, second = entrants.get(player1), entrants.get(player2)
         if not first or not second or first == second:
-            return by_names
+            missing_ids("office_duplicate", group_id=group_id)
+            return None
         cursor.execute(
             """
             SELECT id FROM matches
@@ -111,12 +106,4 @@ def finished_group_pair(
             (tournament_id, phase, group_id, first, second, second, first),
         )
         row = cursor.fetchone()
-        by_ids = int(row[0]) if row else None
-        if by_ids is None and by_names:
-            cursor.execute("SELECT entrant1_id, entrant2_id FROM matches WHERE id = ?", (by_names,))
-            named = cursor.fetchone()
-            if named and (not named[0] or not named[1]):
-                return by_names  # the result the names found has no ids: they cannot judge it
-    if by_ids != by_names:
-        mismatch("office_duplicate", group_id=group_id, by_ids=by_ids, by_names=by_names)
-    return by_ids
+    return int(row[0]) if row else None

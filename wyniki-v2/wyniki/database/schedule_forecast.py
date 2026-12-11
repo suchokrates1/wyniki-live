@@ -9,7 +9,6 @@ from __future__ import annotations
 from typing import Any
 
 from .connection import db_conn
-from .entrant_reads import mismatch
 
 
 def fixtures_for_day(tournament_id: int, day_date: str) -> list[dict[str, Any]]:
@@ -68,12 +67,9 @@ def measured_matches_for_model() -> list[dict[str, Any]]:
         rows = conn.execute("""
             SELECT m.id, m.tournament_id, m.player1_name, m.player2_name, m.sets_history,
                    m.match_config, m.finish_reason, m.started_at, m.created_at,
-                   m.entrant1_id, m.entrant2_id,
                    s.match_duration_ms,
-                   COALESCE(ts.category_name, ts.group_name, p1.category,
-                            CASE WHEN m.entrant1_id IS NULL THEN n1.category END) AS category,
-                   p1.global_player_id AS gid1, p2.global_player_id AS gid2,
-                   n1.global_player_id AS name_gid1, n2.global_player_id AS name_gid2
+                   COALESCE(ts.category_name, ts.group_name, p1.category) AS category,
+                   p1.global_player_id AS gid1, p2.global_player_id AS gid2
             FROM matches m
             JOIN match_statistics s ON s.match_id = m.id
             LEFT JOIN tournament_schedule ts ON ts.match_id = m.id
@@ -81,40 +77,12 @@ def measured_matches_for_model() -> list[dict[str, Any]]:
             LEFT JOIN players p1 ON p1.id = e1.player_id
             LEFT JOIN entrants e2 ON e2.id = m.entrant2_id
             LEFT JOIN players p2 ON p2.id = e2.player_id
-            LEFT JOIN players n1 ON n1.id = (
-                SELECT id FROM players
-                WHERE tournament_id = m.tournament_id AND name = m.player1_name
-                  AND (SELECT COUNT(DISTINCT global_player_id) FROM players
-                       WHERE tournament_id = m.tournament_id AND name = m.player1_name
-                         AND global_player_id IS NOT NULL) <= 1
-                ORDER BY id LIMIT 1)
-            LEFT JOIN players n2 ON n2.id = (
-                SELECT id FROM players
-                WHERE tournament_id = m.tournament_id AND name = m.player2_name
-                  AND (SELECT COUNT(DISTINCT global_player_id) FROM players
-                       WHERE tournament_id = m.tournament_id AND name = m.player2_name
-                         AND global_player_id IS NOT NULL) <= 1
-                ORDER BY id LIMIT 1)
             WHERE m.status = 'finished'
               AND IFNULL(m.finish_reason, 'normal') = 'normal'
               AND IFNULL(s.match_duration_ms, 0) > 0
               AND m.tournament_id IS NOT NULL
         """).fetchall()
-    out = []
-    for row in rows:
-        sample = dict(row)
-        for side in (1, 2):
-            by_id, by_name = sample.pop(f"gid{side}"), sample.pop(f"name_gid{side}")
-            if sample.get(f"entrant{side}_id"):
-                if by_name and by_id != by_name:
-                    mismatch("forecast_player", match_id=sample["id"], side=side, by_ids=by_id, by_names=by_name)
-                sample[f"gid{side}"] = by_id
-            else:
-                sample[f"gid{side}"] = by_name
-        sample.pop("entrant1_id", None)
-        sample.pop("entrant2_id", None)
-        out.append(sample)
-    return out
+    return [dict(row) for row in rows]
 
 
 def global_player_ids(tournament_id: int, names: list[str]) -> dict[str, int]:

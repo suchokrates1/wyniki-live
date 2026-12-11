@@ -8,18 +8,19 @@ from __future__ import annotations
 
 from ..database.bracket_standings import order_standings
 from ..database.table_order import table_order
-from .profile_place import _category_of, _is_semifinal, _is_side_draw, _phase_in_category, _place_of
+from .profile_place import (
+    _category_of, _entrant_ids, _is_semifinal, _is_side_draw, _phase_in_category, _place_of, _subject_in_slot,
+)
 
 
-def _slot_loser(slot: dict) -> str:
-    winner = slot.get("winner") or ""
-    left = slot.get("player1") or ""
-    right = slot.get("player2") or ""
-    if winner == left:
-        return right
-    if winner == right:
-        return left
-    return ""
+def _slot_loser_id(slot: dict) -> int | None:
+    winner = slot.get("winner_entrant_id")
+    left, right = slot.get("entrant1_id"), slot.get("entrant2_id")
+    if winner and winner == left:
+        return int(right) if right else None
+    if winner and winner == right:
+        return int(left) if left else None
+    return None
 
 
 def _standing_row(row: dict) -> dict:
@@ -41,7 +42,7 @@ def _standing_row(row: dict) -> dict:
     }
 
 
-def _places(bracket: dict, category: str) -> dict[str, int]:
+def _places(bracket: dict, category: str) -> dict[int, int]:
     phases = [
         (phase, slots)
         for phase, slots in (bracket.get("knockout") or {}).items()
@@ -49,33 +50,33 @@ def _places(bracket: dict, category: str) -> dict[str, int]:
     ]
     if any(_place_of(phase, True) == 3 or _place_of(phase, False) == 3 for phase, _slots in phases):
         return {}
-    losers: list[str] = []
+    losers: list[int] = []
     for phase, slots in phases:
         if not _is_semifinal(phase):
             continue
         for slot in slots:
-            loser = _slot_loser(slot)
+            loser = _slot_loser_id(slot)
             if not loser:
                 return {}
             if loser not in losers:
                 losers.append(loser)
     if len(losers) < 2:
         return {}
-    rows_by_name = {}
+    rows_by_id: dict[int, dict] = {}
     results = []
     for group in bracket.get("groups") or []:
         if _category_of(group.get("name") or "") != category:
             continue
         for row in group.get("standings") or []:
-            if row.get("name"):
-                rows_by_name[row["name"]] = _standing_row(row)
+            if row.get("entrant_id") and row.get("name"):
+                rows_by_id[int(row["entrant_id"])] = _standing_row(row)
         for match in group.get("matches") or []:
             results.append({
                 "winner": match.get("winner") or "",
                 "player_a": match.get("player_a") or "",
                 "player_b": match.get("player_b") or "",
             })
-    rows = [rows_by_name.get(name) for name in losers]
+    rows = [rows_by_id.get(entrant) for entrant in losers]
     if any(row is None for row in rows):
         return {}
     rule = table_order((bracket.get("tournament") or {}).get("table_order"))
@@ -83,9 +84,10 @@ def _places(bracket: dict, category: str) -> dict[str, int]:
     flipped = order_standings(list(reversed(rows)), results, rule)
     if ranked[0]["name"] != flipped[0]["name"]:
         return {}
-    places = {ranked[0]["name"]: 3}
+    entrant_of = {row["name"]: entrant for entrant, row in rows_by_id.items()}
+    places = {entrant_of[ranked[0]["name"]]: 3}
     if len(ranked) > 1 and ranked[1]["name"] == flipped[1]["name"]:
-        places[ranked[1]["name"]] = 4
+        places[entrant_of[ranked[1]["name"]]] = 4
     return places
 
 
@@ -95,13 +97,13 @@ def place_from_semifinal_table(bracket: dict, subject) -> int | None:
     for phase, slots in (bracket.get("knockout") or {}).items():
         if _is_side_draw(phase) or not _is_semifinal(phase):
             continue
-        if not any(subject.named_in(slot.get("player1") or "") or subject.named_in(slot.get("player2") or "") for slot in slots):
+        if not any(_subject_in_slot(subject, slot) for slot in slots):
             continue
         category = _category_of(phase)
         if category in seen:
             continue
         seen.add(category)
-        for name, place in _places(bracket, category).items():
-            if subject.is_named(name) or subject.named_in(name):
+        for entrant, place in _places(bracket, category).items():
+            if entrant in _entrant_ids(subject):
                 return place
     return None

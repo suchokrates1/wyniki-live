@@ -26,51 +26,24 @@ ID_MARK = re.compile(r"\bentrant(?:1_id|2_id|_id)\b")
 # which the name-only version of that function does not.
 ALLOW: dict[tuple[str, str], str] = {
     ("wyniki/database/entrant_reads.py", "knockout_slots"):
-        "presence: a slot is a candidate when both display names are filled, and undecided when winner_name is empty. Which slot is chosen by entrant id in _pick.",
-    ("wyniki/database/schedule.py", "find_suggested_schedule_match"):
-        "presence: a plan row can be offered to the umpire only when both display names are filled. It does not identify a person.",
+        "presence: a slot is a candidate when both display names are filled, and undecided when winner_name is empty. Which slot is chosen by entrant id in knockout_slot_for.",
     ("wyniki/database/entrants.py", "delete_junk_matches"):
         "fingerprint: one known junk match, together with its id and the microsecond it was created. The marker makes the delete a no-op on any other database.",
-    ("wyniki/database/brackets.py", "_find_group_matches"):
-        "name-answer: the old group-table lookup. group_matches in entrant_reads compares it, logs group_matches, and the ids win when every member has an entrant id. A match with a side missing an id is still counted. Production matches get those ids from the trigger; archive match_history is not this table.",
-    ("wyniki/services/teams.py", "sql_two_sided_name_match"):
-        "name-answer: the name fragment. Callers put entrant ids in front of it and keep it for a row that has none.",
-    ("wyniki/database/schedule.py", "_schedule_pair_clause"):
-        "name-answer: builds that fragment for the plan. pair_clause_for puts the entrant ids in front of it.",
-    ("wyniki/database/brackets.py", "detect_bracket_context._find_explicit_phase"):
-        "fallback: the phase of a pair. Entrant ids pick the row; the name and surname comparisons stay for a row with none and are logged as bracket_phase.",
     ("wyniki/database/brackets.py", "swap_knockout_players"):
-        "fallback: whether either player already has a decided knockout. winner_name IS NOT NULL means the slot was decided. Who played it is the entrant id; the name IN stays when a side has no id and is logged as knockout_played.",
-    ("wyniki/database/brackets.py", "_detect_knockout_result"):
-        "fallback: the finished match of a knockout slot. Entrant ids pick it; names, including the surname form, stay when the slot or the match has none and are logged as knockout_result.",
-    ("wyniki/database/brackets.py", "_detect_knockout_result._fetch_finished_match"):
-        "fallback: the same read, the query that carries the name comparison.",
-    ("wyniki/database/schedule_forecast.py", "measured_matches_for_model"):
-        "fallback: a timed match's player, for the duration model. The entrant id joins the entry; the name joins only when that id is missing or as the check logged as forecast_player. Two entries with one name do not both attach.",
-    ("wyniki/database/players.py", "_sync_player_name_across_tournament"):
-        "fallback: a renamed entry's display snapshot. Rows are found by player id or entrant id. The old name updates only a row whose id is missing, and a namesake that already has an id is left and logged as rename_group or rename_schedule.",
-    ("wyniki/database/orm_rows.py", "finished_pair_match"):
-        "fallback: the office's 'this pair already has a result'. Entrant ids pick the match; the name comparison stays when the caller has no ids and is logged as office_pair.",
+        "presence: winner_name IS NOT NULL means the slot was decided. Who played it is the entrant id. A slot with no id does not block the swap.",
     ("wyniki/database/entrant_office.py", "finished_group_pair"):
-        "fallback: which group members the office named. Passed entrant ids win. player_name IN remains only when the caller has no ids, which is how a typed pair is resolved, and the match itself is then read by those ids.",
+        "typed: the office named two group members. player_name IN resolves those exact names to entrant ids, and the match is then read by those ids.",
     ("wyniki/database/entrant_triggers.py", "_statements"):
         "writer: when a name is stored, the trigger fills the entrant id from the one entrant of that tournament with that name. It does not choose which match a read returns. An ambiguous name stays empty.",
 }
 
 NEEDS_ID = {
-    ("wyniki/database/brackets.py", "detect_bracket_context._find_explicit_phase"),
     ("wyniki/database/brackets.py", "swap_knockout_players"),
-    ("wyniki/database/brackets.py", "_detect_knockout_result"),
-    ("wyniki/database/brackets.py", "_detect_knockout_result._fetch_finished_match"),
-    ("wyniki/database/schedule_forecast.py", "measured_matches_for_model"),
-    ("wyniki/database/players.py", "_sync_player_name_across_tournament"),
-    ("wyniki/database/orm_rows.py", "finished_pair_match"),
+    ("wyniki/database/entrant_office.py", "finished_group_pair"),
 }
 
 # The name answer lives in another function. That function must be the one that reads by id.
-ID_READER = {
-    ("wyniki/database/brackets.py", "_find_group_matches"): ("wyniki/database/entrant_reads.py", "group_matches"),
-}
+ID_READER: dict[tuple[str, str], tuple[str, str]] = {}
 
 
 def _modules():

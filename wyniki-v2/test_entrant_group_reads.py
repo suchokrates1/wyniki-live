@@ -47,50 +47,35 @@ def _table(group_id):
     return [(row["name"], row["wins"], row["played"]) for row in group["standings"]]
 
 
-def test_a_match_spelt_otherwise_counts_for_the_right_players(conn, monkeypatch):
-    from wyniki.database import entrant_reads
-
-    logged = []
-    monkeypatch.setattr(entrant_reads, "mismatch", lambda area, **fields: logged.append((area, fields)))
+def test_a_match_spelt_otherwise_counts_for_the_right_players(conn):
     group, (jan, ola, adam) = _group(conn, "Jan Nowak", "Ola Nowak", "Adam Lis")
     # the surname match cannot tell the two Nowaks apart; the ids can
     _played(conn, "J. Nowak", "Adam Lis", "J. Nowak", entrant1_id=jan, entrant2_id=adam, winner_entrant_id=jan)
     _played(conn, "Ola Nowak", "Adam Lis", "Adam Lis", (0, 2))
 
     assert _table(group) == [("Jan Nowak", 1, 1), ("Adam Lis", 1, 2), ("Ola Nowak", 0, 1)]
-    assert logged and logged[0][0] == "group_matches"
     del ola
 
 
-def test_the_same_matches_either_way_log_nothing(conn, monkeypatch):
-    from wyniki.database import entrant_reads
-
-    logged = []
-    monkeypatch.setattr(entrant_reads, "mismatch", lambda area, **fields: logged.append(area))
+def test_the_same_matches_either_way(conn):
     group, _ = _group(conn, "Jan Nowak", "Adam Lis")
     _played(conn, "Adam Lis", "Jan Nowak", "Jan Nowak", (0, 2))
 
     assert _table(group) == [("Jan Nowak", 1, 1), ("Adam Lis", 0, 1)]
-    assert logged == []
 
 
-def test_a_member_without_an_id_keeps_the_names(conn):
+def test_a_member_without_an_id_is_not_guessed_from_the_name(conn):
     group, (jan, adam) = _group(conn, "Jan Nowak", "Adam Lis")
     conn.execute("UPDATE bracket_group_players SET entrant_id = NULL WHERE player_name = 'Adam Lis'")
     _played(conn, "Jan Nowak", "Adam Lis", "Adam Lis", (0, 2))
 
-    assert _table(group) == [("Adam Lis", 1, 1), ("Jan Nowak", 0, 1)]
+    assert _table(group) == [("Jan Nowak", 0, 0), ("Adam Lis", 0, 0)]
     del jan, adam
 
 
-def test_a_match_with_a_side_the_ids_cannot_judge_still_counts(conn, monkeypatch):
-    from wyniki.database import entrant_reads
-
-    logged = []
-    monkeypatch.setattr(entrant_reads, "mismatch", lambda area, **fields: logged.append(area))
+def test_a_match_with_a_side_the_ids_cannot_judge_does_not_count(conn):
     group, _ = _group(conn, "Jan Nowak", "Adam Lis")
     mid = _played(conn, "Jan Nowak", "Adam Lis", "Adam Lis", (0, 2))
     conn.execute("UPDATE matches SET entrant2_id = NULL WHERE id = ?", (mid,))
 
-    assert _table(group) == [("Adam Lis", 1, 1), ("Jan Nowak", 0, 1)]
-    assert logged == []
+    assert _table(group) == [("Jan Nowak", 0, 0), ("Adam Lis", 0, 0)]

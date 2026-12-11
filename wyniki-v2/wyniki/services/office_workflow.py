@@ -582,12 +582,8 @@ def _create_office_group_match(tournament_id: int, data: dict[str, Any]) -> tupl
 
     entrant1_id = (schedule_entry or {}).get("entrant1_id")
     entrant2_id = (schedule_entry or {}).get("entrant2_id")
-    named = finished_pair_match(
-        tournament_id, phase, player1_name, player2_name, bracket_group_id=group_id,
-        entrant1_id=entrant1_id, entrant2_id=entrant2_id,
-    )
     existing_match = finished_group_pair(
-        tournament_id, phase, group_id, player1_name, player2_name, int(named.id) if named else None,
+        tournament_id, phase, group_id, player1_name, player2_name,
         entrant1_id=entrant1_id, entrant2_id=entrant2_id,
     )
     if existing_match:

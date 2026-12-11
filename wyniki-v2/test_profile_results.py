@@ -1,7 +1,12 @@
+import zlib
 from types import SimpleNamespace
 
 from wyniki.services.history_results import result_winner
 from wyniki.services.profile_place import finish_of
+
+
+def _eid(name: str) -> int:
+    return zlib.adler32(name.encode("utf-8")) or 1
 
 
 def _row(sets, score_a, score_b):
@@ -30,17 +35,17 @@ def test_without_a_set_history_the_score_arrays_decide():
 
 class _Subject:
     def __init__(self, name):
-        self.name = name
-
-    def named_in(self, text):
-        return self.name in (text or "")
-
-    def is_named(self, text):
-        return self.name == text
+        self.full_name = name
+        self.entrant_ids = {_eid(name)}
 
 
 def _slot(p1, p2, winner):
-    return {"player1": p1, "player2": p2, "winner": winner}
+    entrant1, entrant2 = _eid(p1), _eid(p2)
+    winner_id = entrant1 if winner == p1 else entrant2 if winner == p2 else None
+    return {
+        "player1": p1, "player2": p2, "winner": winner,
+        "entrant1_id": entrant1, "entrant2_id": entrant2, "winner_entrant_id": winner_id,
+    }
 
 
 def test_a_consolation_final_is_not_a_medal():

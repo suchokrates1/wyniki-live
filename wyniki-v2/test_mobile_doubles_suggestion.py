@@ -139,12 +139,28 @@ def test_mobile_player_payload_resolves_reversed_pair_label(umpire_app_with_temp
     assert payload["partner"]["first_name"] == "Ewa"
 
 
-def test_link_schedule_to_match_fallback_ignores_partner_order(umpire_app_with_temp_db):
+def _team_entrant(db, team_id: int) -> int:
+    with db.db_conn() as conn:
+        return int(conn.execute("SELECT id FROM entrants WHERE team_id = ?", (team_id,)).fetchone()[0])
+
+
+def test_link_schedule_to_match_uses_the_pair_ids_whatever_the_partner_order(umpire_app_with_temp_db):
     from wyniki import database
 
     app = umpire_app_with_temp_db
     with app.app_context():
         tournament_id, group, team_a, team_b, entry = _seed_doubles_suggestion(database)
+        with database.db_conn() as conn:
+            conn.execute(
+                "INSERT INTO matches (id, court_id, tournament_id, status, player1_name, player2_name, entrant1_id, entrant2_id) "
+                "VALUES (501, ?, ?, 'in_progress', ?, ?, ?, ?)",
+                (
+                    f"t{tournament_id}-1", tournament_id,
+                    _reverse_pair(team_b["display_name"]), _reverse_pair(team_a["display_name"]),
+                    _team_entrant(database, team_b["id"]), _team_entrant(database, team_a["id"]),
+                ),
+            )
+            conn.commit()
 
         linked = database.link_schedule_to_match(
             tournament_id,
@@ -171,6 +187,8 @@ def test_detect_bracket_context_matches_reversed_pair_labels(umpire_app_with_tem
             _reverse_pair(team_a["display_name"]),
             _reverse_pair(team_b["display_name"]),
             tournament_id,
+            entrant1_id=_team_entrant(database, team_a["id"]),
+            entrant2_id=_team_entrant(database, team_b["id"]),
         )
 
     assert ctx["group_id"] == group["id"]
@@ -189,7 +207,10 @@ def test_an_unparsed_knockout_label_is_kept_when_they_share_a_group(umpire_app_w
                 ("knockout", entry["id"]),
             )
             conn.commit()
-        ctx = database.detect_bracket_context(entry["player1_name"], entry["player2_name"], tournament_id)
+        ctx = database.detect_bracket_context(
+            entry["player1_name"], entry["player2_name"], tournament_id,
+            entrant1_id=entry["entrant1_id"], entrant2_id=entry["entrant2_id"],
+        )
 
     assert ctx["phase"] == "knockout"
     assert ctx["group_id"] is None
@@ -231,6 +252,8 @@ def test_detect_knockout_result_matches_reversed_pair_labels(umpire_app_with_tem
                 "2026-08-15",
                 tournament_id,
                 "Finał",
+                entrant1_id=_team_entrant(database, team_a["id"]),
+                entrant2_id=_team_entrant(database, team_b["id"]),
             )
 
     assert result is not None

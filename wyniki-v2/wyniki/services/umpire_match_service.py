@@ -8,7 +8,6 @@ from ..config import logger
 from ..database import (
     add_row,
     commit_writes,
-    detect_bracket_context,
     first_row_where,
     get_active_tournament_id,
     get_tournament_id_for_court,
@@ -71,9 +70,6 @@ def create_umpire_match(data: dict) -> tuple[dict, int]:
         if reused is not None:
             return reused
 
-    if tournament_id and p1_name and p2_name:
-        bracket_ctx = detect_bracket_context(p1_name, p2_name, tournament_id)
-        bracket_warning = bracket_ctx.get("warning")
     schedule_entry = _schedule_context_for_match(tournament_id, schedule_id)
     if schedule_entry:
         bracket_ctx = {
@@ -112,6 +108,10 @@ def create_umpire_match(data: dict) -> tuple[dict, int]:
     add_row(match)
     commit_writes()
     code_written_matches()
+    found = _maybe_backfill_match_bracket_context(match)
+    if found.get("group_id") or found.get("phase"):
+        bracket_ctx = {"group_id": match.bracket_group_id, "phase": match.phase, "warning": found.get("warning")}
+        commit_writes()
 
     _link_match_schedule_if_possible(match, status="in_progress")
     if match.tournament_id:

@@ -8,7 +8,41 @@ these rows, so a refactor that changes one shows up here.
 """
 from __future__ import annotations
 
+import zlib
+
 import pytest
+
+
+def _eid(name: str) -> int:
+    return zlib.adler32(name.encode("utf-8")) or 1
+
+
+def _stamp(bracket: dict) -> dict:
+    """The profile tells people apart by entrant id. These fixtures only had names."""
+    for slots in (bracket.get("knockout") or {}).values():
+        for slot in slots:
+            if slot.get("player1"):
+                slot["entrant1_id"] = _eid(slot["player1"])
+            if slot.get("player2"):
+                slot["entrant2_id"] = _eid(slot["player2"])
+            winner = slot.get("winner")
+            if winner == slot.get("player1"):
+                slot["winner_entrant_id"] = slot.get("entrant1_id")
+            elif winner == slot.get("player2"):
+                slot["winner_entrant_id"] = slot.get("entrant2_id")
+    for group in bracket.get("groups") or []:
+        for row in [*(group.get("standings") or []), *(group.get("players") or [])]:
+            if isinstance(row, dict) and row.get("name"):
+                row["entrant_id"] = _eid(row["name"])
+    return bracket
+
+
+def _finish(bracket, subject):
+    from wyniki.services.profile_place import finish_of
+
+    if not getattr(subject, "entrant_ids", None):
+        subject.entrant_ids = {_eid(subject.full_name)}
+    return finish_of(_stamp(bracket), subject)
 
 
 def _played(database, tournament_id, ended, a, b, score_a, score_b, **extra):
@@ -215,7 +249,6 @@ def _lipski():
 
 
 def test_a_finished_round_robin_gives_gold_to_first_place():
-    from wyniki.services.profile_place import finish_of
     names = ["Michał Lipski", "Anna A", "Beata B"]
     matches = [
         {"player_a": "Michał Lipski", "player_b": "Anna A", "winner": "Michał Lipski"},
@@ -228,23 +261,22 @@ def test_a_finished_round_robin_gives_gold_to_first_place():
         "standings": [{"name": name} for name in names],
         "matches": matches,
     }], "knockout": {}}
-    assert finish_of(bracket, _lipski()) == ("gold", None, 1)
+    assert _finish(bracket, _lipski()) == ("gold", None, 1)
     bracket["groups"][0]["matches"] = matches[:1]
-    assert finish_of(bracket, _lipski()) == (None, None, None)
+    assert _finish(bracket, _lipski()) == (None, None, None)
 
 
 def test_losing_the_match_for_third_is_fourth_and_a_final_outranks_the_group():
-    from wyniki.services.profile_place import finish_of
     subject = _lipski()
     lost = {"knockout": {
         "B2 Mężczyźni — Półfinał": [{"player1": "Michał Lipski", "player2": "Emil Stopierzyński", "winner": "Emil Stopierzyński"}],
         "B2 Mężczyźni — o 3. miejsce": [{"player1": "Michał Lipski", "player2": "Marian Wywiórski", "winner": "Marian Wywiórski"}],
     }, "groups": []}
-    assert finish_of(lost, subject) == (None, "B2 Mężczyźni — o 3. miejsce", 4)
+    assert _finish(lost, subject) == (None, "B2 Mężczyźni — o 3. miejsce", 4)
     won_fifth = {"knockout": {
         "B2 Mężczyźni o 5. miejsce": [{"player1": "Mateusz Ciborowski", "player2": "Michał Lipski", "winner": "Michał Lipski"}],
     }, "groups": []}
-    assert finish_of(won_fifth, subject) == (None, "B2 Mężczyźni o 5. miejsce", 5)
+    assert _finish(won_fifth, subject) == (None, "B2 Mężczyźni o 5. miejsce", 5)
     # first in the group, but the category still has a final: the final decides
     names = ["Michał Lipski", "Anna A", "Beata B"]
     with_final = {"groups": [{
@@ -260,11 +292,10 @@ def test_losing_the_match_for_third_is_fourth_and_a_final_outranks_the_group():
         "B2 — Finał": [{"player1": "Michał Lipski", "player2": "Anna A", "winner": "Anna A"}],
     }}
     # the groups are marked round robin, but a final was played, so the final decides
-    assert finish_of(with_final, subject) == ("silver", "B2 — Finał", 2)
+    assert _finish(with_final, subject) == ("silver", "B2 — Finał", 2)
 
 
 def test_the_chosen_system_decides_the_gold():
-    from wyniki.services.profile_place import finish_of
     subject = _lipski()
     names = ["Michał Lipski", "Anna A", "Beata B"]
     table = {
@@ -280,36 +311,34 @@ def test_the_chosen_system_decides_the_gold():
     cup = {"groups": [{**table, "name": "B2", "play_format": "groups_knockout"}], "knockout": {
         "B2 — Finał": [{"player1": "Michał Lipski", "player2": "Anna A", "winner": "Anna A"}],
     }}
-    assert finish_of(cup, subject) == ("silver", "B2 — Finał", 2)
+    assert _finish(cup, subject) == ("silver", "B2 — Finał", 2)
     cup["knockout"] = {}
-    assert finish_of(cup, subject) == (None, None, None)
+    assert _finish(cup, subject) == (None, None, None)
     # round robin: the table stands, including when a placement match was also stored
     robin = {"groups": [{**table, "name": "B2", "play_format": "round_robin"}], "knockout": {
         "B2 — o 3. miejsce": [{"player1": "Michał Lipski", "player2": "Anna A", "winner": "Anna A"}],
     }}
-    assert finish_of(robin, subject) == ("gold", None, 1)
+    assert _finish(robin, subject) == ("gold", None, 1)
 
 
 def test_english_place_labels_still_award_the_medal():
-    from wyniki.services.profile_place import finish_of
     subject = _lipski()
     third = {"knockout": {
         "B1 — third": [{"player1": "Michał Lipski", "player2": "Anna A", "winner": "Michał Lipski"}],
     }, "groups": []}
-    assert finish_of(third, subject) == ("bronze", "B1 — third", 3)
+    assert _finish(third, subject) == ("bronze", "B1 — third", 3)
     fifth = {"knockout": {
         "B1 — 5th place": [{"player1": "Anna A", "player2": "Michał Lipski", "winner": "Anna A"}],
     }, "groups": []}
-    assert finish_of(fifth, subject) == (None, "B1 — 5th place", 6)
+    assert _finish(fifth, subject) == (None, "B1 — 5th place", 6)
     # two players who finished third: the winner is 5th, not bronze
     place_group = {"knockout": {
         "B1 — Grupa 3. miejsc": [{"player1": "Michał Lipski", "player2": "Anna A", "winner": "Michał Lipski"}],
     }, "groups": []}
-    assert finish_of(place_group, subject) == (None, "B1 — Grupa 3. miejsc", 5)
+    assert _finish(place_group, subject) == (None, "B1 — Grupa 3. miejsc", 5)
 
 
 def test_a_smaller_later_place_group_continues_after_the_earlier_players():
-    from wyniki.services.profile_place import finish_of
     def pair(a, b, winner):
         return {"player1": a, "player2": b, "winner": winner, "sets": [{"g1": 4, "g2": 1}, {"g1": 4, "g2": 2}]}
     bracket = {"knockout": {
@@ -317,7 +346,7 @@ def test_a_smaller_later_place_group_continues_after_the_earlier_players():
         "B1 — Grupa 2. miejsc": [pair("A2", "B2", "A2"), pair("A2", "C2", "A2"), pair("B2", "C2", "B2")],
         "B1 — Grupa 3. miejsc": [pair("Michał Lipski", "Anna A", "Michał Lipski")],
     }, "groups": []}
-    assert finish_of(bracket, _lipski()) == (None, "B1 — Grupa 3. miejsc", 7)
+    assert _finish(bracket, _lipski()) == (None, "B1 — Grupa 3. miejsc", 7)
 
 
 def _person(full_name, last_name):
@@ -329,7 +358,6 @@ def _person(full_name, last_name):
 
 
 def test_semifinal_losers_take_third_from_the_group_table_when_nobody_plays_for_it():
-    from wyniki.services.profile_place import finish_of
     def row(name, wins, set_diff):
         return {"name": name, "wins": wins, "set_diff": set_diff, "game_diff": 0, "sets_won": 0, "sets_lost": 0, "games_won": 0, "games_lost": 0}
     bracket = {
@@ -348,9 +376,9 @@ def test_semifinal_losers_take_third_from_the_group_table_when_nobody_plays_for_
             "B3 — Finał": [{"player1": "Tomasz Błoński", "player2": "Zbigniew Haftka", "winner": "Tomasz Błoński"}],
         },
     }
-    assert finish_of(bracket, _person("Dajana Zgrzebska", "Zgrzebska")) == ("bronze", None, 3)
-    assert finish_of(bracket, _person("Andrzej Rybitwa", "Rybitwa")) == (None, None, 4)
-    assert finish_of(bracket, _person("Tomasz Błoński", "Błoński")) == ("gold", "B3 — Finał", 1)
+    assert _finish(bracket, _person("Dajana Zgrzebska", "Zgrzebska")) == ("bronze", None, 3)
+    assert _finish(bracket, _person("Andrzej Rybitwa", "Rybitwa")) == (None, None, 4)
+    assert _finish(bracket, _person("Tomasz Błoński", "Błoński")) == ("gold", "B3 — Finał", 1)
     # the same wins: the head-to-head rule follows the group match, the default rule follows sets
     level = {
         "tournament": {"table_order": "wins_sets_games"},
@@ -362,16 +390,16 @@ def test_semifinal_losers_take_third_from_the_group_table_when_nobody_plays_for_
             {"player1": "Beata B", "player2": "Dawid D", "winner": "Dawid D"},
         ]},
     }
-    assert finish_of(level, _person("Beata B", "Beata")) == ("bronze", None, 3)
+    assert _finish(level, _person("Beata B", "Beata")) == ("bronze", None, 3)
     level["tournament"]["table_order"] = "wins_h2h_sets_games"
-    assert finish_of(level, _person("Anna A", "Anna")) == ("bronze", None, 3)
-    assert finish_of(level, _person("Beata B", "Beata")) == (None, None, 4)
+    assert _finish(level, _person("Anna A", "Anna")) == ("bronze", None, 3)
+    assert _finish(level, _person("Beata B", "Beata")) == (None, None, 4)
     # a bronze match that was actually played keeps its result
     bracket["knockout"]["B3 — o 3. miejsce"] = [
         {"player1": "Dajana Zgrzebska", "player2": "Andrzej Rybitwa", "winner": "Andrzej Rybitwa"},
     ]
-    assert finish_of(bracket, _person("Andrzej Rybitwa", "Rybitwa")) == ("bronze", "B3 — o 3. miejsce", 3)
-    assert finish_of(bracket, _person("Dajana Zgrzebska", "Zgrzebska")) == (None, "B3 — o 3. miejsce", 4)
+    assert _finish(bracket, _person("Andrzej Rybitwa", "Rybitwa")) == ("bronze", "B3 — o 3. miejsce", 3)
+    assert _finish(bracket, _person("Dajana Zgrzebska", "Zgrzebska")) == (None, "B3 — o 3. miejsce", 4)
 
 
 def test_place_group_order_follows_the_tournament_table_rule():
@@ -389,16 +417,15 @@ def test_place_group_order_follows_the_tournament_table_rule():
 
 
 def test_the_first_place_group_gives_gold_to_its_winner():
-    from wyniki.services.profile_place import finish_of
     slots = [
         {"player1": "Michał Lipski", "player2": "Anna A", "winner": "Michał Lipski", "sets": [{"g1": 10, "g2": 7}]},
         {"player1": "Michał Lipski", "player2": "Beata B", "winner": "Michał Lipski", "sets": [{"g1": 10, "g2": 5}]},
         {"player1": "Anna A", "player2": "Beata B", "winner": "Anna A", "sets": [{"g1": 10, "g2": 8}]},
     ]
     bracket = {"knockout": {"B1 — Grupa 1. miejsc": slots}, "groups": []}
-    assert finish_of(bracket, _lipski()) == ("gold", "B1 — Grupa 1. miejsc", 1)
+    assert _finish(bracket, _lipski()) == ("gold", "B1 — Grupa 1. miejsc", 1)
     slots.pop()
-    assert finish_of(bracket, _lipski()) == (None, None, None)
+    assert _finish(bracket, _lipski()) == (None, None, None)
 
 
 def test_a_match_played_on_the_tablet_carries_its_id_for_the_link_to_its_statistics(career):
@@ -502,24 +529,22 @@ def test_an_opponent_saved_under_her_surname_does_not_flip_her_side(career, full
 
 def test_place_labels_read_by_the_phase_parser():
     """Stage 3.2: "7. miejsce" without "o", "11th place" and "3-4 place" decide the place too."""
-    from wyniki.services.profile_place import finish_of
     subject = _lipski()
     def one(phase, winner):
         return {"knockout": {phase: [{"player1": "Michał Lipski", "player2": "Anna A", "winner": winner}]}, "groups": []}
-    assert finish_of(one("B1 Men — 7. miejsce", "Michał Lipski"), subject) == (None, "B1 Men — 7. miejsce", 7)
-    assert finish_of(one("B1 MEN — 11th place", "Anna A"), subject) == (None, "B1 MEN — 11th place", 12)
-    assert finish_of(one("B4 - B3 MEN — 3-4 place", "Michał Lipski"), subject) == ("bronze", "B4 - B3 MEN — 3-4 place", 3)
+    assert _finish(one("B1 Men — 7. miejsce", "Michał Lipski"), subject) == (None, "B1 Men — 7. miejsce", 7)
+    assert _finish(one("B1 MEN — 11th place", "Anna A"), subject) == (None, "B1 MEN — 11th place", 12)
+    assert _finish(one("B4 - B3 MEN — 3-4 place", "Michał Lipski"), subject) == ("bronze", "B4 - B3 MEN — 3-4 place", 3)
     # a consolation draw's places are not the player's finish
-    assert finish_of(one("B1 Men — Consolation o 3. miejsce", "Michał Lipski"), subject) == (None, None, None)
+    assert _finish(one("B1 Men — Consolation o 3. miejsce", "Michał Lipski"), subject) == (None, None, None)
 
 
 def test_a_doubles_final_is_not_the_singles_finish():
     """The pair's name holds the player's; before, a doubles gold showed as the singles 1st."""
-    from wyniki.services.profile_place import finish_of
     bracket = {"knockout": {
         "B1 Men Doubles — Finał": [{"player1": "Michał Lipski / Jan B", "player2": "Anna A / Ewa C", "winner": "Michał Lipski / Jan B"}],
         "B1 Men — 7. miejsce": [{"player1": "Anna A", "player2": "Michał Lipski", "winner": "Anna A"}],
     }, "groups": []}
-    assert finish_of(bracket, _lipski()) == (None, "B1 Men — 7. miejsce", 8)
+    assert _finish(bracket, _lipski()) == (None, "B1 Men — 7. miejsce", 8)
     only_doubles = {"knockout": {k: v for k, v in bracket["knockout"].items() if "Doubles" in k}, "groups": []}
-    assert finish_of(only_doubles, _lipski()) == (None, None, None)
+    assert _finish(only_doubles, _lipski()) == (None, None, None)

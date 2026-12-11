@@ -14,16 +14,38 @@ def _marks(values: list[int]) -> str:
     return ",".join("?" * len(values))
 
 
-def own_match_sides(player_ids: list[int]) -> dict[int, str]:
-    """match id -> the name their side carries in that match, for every match of their own entrants."""
+def entrant_ids_on_match(match_id: int) -> tuple[int | None, int | None]:
+    """The entrant ids the insert trigger wrote on this match."""
+    with db_conn() as conn:
+        row = conn.execute(
+            "SELECT entrant1_id, entrant2_id FROM matches WHERE id = ?", (match_id,),
+        ).fetchone()
+    if not row:
+        return None, None
+    return row[0], row[1]
+
+
+def entrant_ids_of(player_ids: list[int]) -> set[int]:
+    """The entrants of these tournament entries. A profile is these people, not their names."""
+    ids = sorted({int(pid) for pid in player_ids if pid})
+    if not ids:
+        return set()
+    with db_conn() as conn:
+        cursor = conn.cursor()
+        cursor.execute(f"SELECT id FROM entrants WHERE player_id IN ({_marks(ids)})", ids)
+        return {int(row[0]) for row in cursor.fetchall()}
+
+
+def own_match_sides(player_ids: list[int]) -> dict[int, int]:
+    """match id -> the entrant of their side, for every match of their own entrants."""
     ids = sorted({int(pid) for pid in player_ids if pid})
     if not ids:
         return {}
     return _match_sides(f"SELECT e.id FROM entrants e WHERE e.player_id IN ({_marks(ids)})", ids)
 
 
-def pair_match_sides(player_ids: list[int]) -> dict[int, str]:
-    """The same for the pairs they played doubles in: match id -> the pair's name in that match."""
+def pair_match_sides(player_ids: list[int]) -> dict[int, int]:
+    """The same for the pairs they played doubles in: match id -> the pair's entrant."""
     ids = sorted({int(pid) for pid in player_ids if pid})
     if not ids:
         return {}
@@ -34,7 +56,7 @@ def pair_match_sides(player_ids: list[int]) -> dict[int, str]:
     )
 
 
-def _match_sides(entrant_query: str, params: list[int]) -> dict[int, str]:
+def _match_sides(entrant_query: str, params: list[int]) -> dict[int, int]:
     with db_conn() as conn:
         cursor = conn.cursor()
         cursor.execute(entrant_query, params)
@@ -43,12 +65,12 @@ def _match_sides(entrant_query: str, params: list[int]) -> dict[int, str]:
             return {}
         cursor.execute(
             f"""
-            SELECT id, CASE WHEN entrant1_id IN ({_marks(entrants)}) THEN player1_name ELSE player2_name END
+            SELECT id, CASE WHEN entrant1_id IN ({_marks(entrants)}) THEN entrant1_id ELSE entrant2_id END
             FROM matches WHERE entrant1_id IN ({_marks(entrants)}) OR entrant2_id IN ({_marks(entrants)})
             """,
             (*entrants, *entrants, *entrants),
         )
-        return {int(row[0]): str(row[1] or "") for row in cursor.fetchall()}
+        return {int(row[0]): int(row[1]) for row in cursor.fetchall() if row[1]}
 
 
 def judged_by_ids(rows: list[tuple[int, int | None, str | None, str | None]]) -> set[int]:
