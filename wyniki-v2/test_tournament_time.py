@@ -72,6 +72,22 @@ def test_the_running_tournament_is_judged_on_its_own_calendar():
                           grace_days=7, now=later)["id"] == 3, "nothing runs: the newest start"
 
 
+def test_the_result_week_ends_on_the_venue_calendar_not_the_process_clock(db, monkeypatch):
+    """22:30 UTC is still the 19th in UTC and already the 20th in Warsaw and Perth.
+
+    June 12 is eight days before the 20th and seven days before the 19th, so only
+    the venue day closes the window.
+    """
+    moment = datetime(2026, 6, 19, 22, 30, tzinfo=UTC)
+    monkeypatch.setattr(tt, "_now", lambda now=None: moment if now is None else now)
+    warsaw = db.insert_tournament("Warsaw Cup", "2026-06-01", "2026-06-12", timezone="Europe/Warsaw")
+    perth = db.insert_tournament("Perth Cup", "2026-06-01", "2026-06-12", timezone="Australia/Perth")
+    assert tt.today_for(warsaw) == "2026-06-20"
+    assert tt.today_for(perth) == "2026-06-20"
+    assert tt.tournament_result_window_closed(warsaw) is True
+    assert tt.tournament_result_window_closed(perth) is True
+
+
 def test_the_public_page_keeps_a_finished_tournament_for_the_grace_days():
     moment = datetime(2026, 9, 30, 10, 0, tzinfo=UTC)
     finished = _row(1, "2026-09-25", "2026-09-26")

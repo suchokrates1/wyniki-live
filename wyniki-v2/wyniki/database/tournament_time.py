@@ -100,6 +100,25 @@ def _day(value: Any) -> date | None:
         return None
 
 
+def tournament_result_window_closed(tournament_id: int, now: datetime | None = None) -> bool:
+    """The end date is more than the public result week before today.
+
+    Today is this tournament's own calendar, the same one the homepage uses for
+    that week (``PUBLIC_RESULT_GRACE_DAYS``). No end date leaves the window open.
+    """
+    from .tournaments import PUBLIC_RESULT_GRACE_DAYS
+
+    with db_conn() as conn:
+        row = conn.execute("SELECT end_date FROM tournaments WHERE id = ?", (int(tournament_id),)).fetchone()
+    if row is None:
+        return False
+    end = _day(row["end_date"])
+    if end is None:
+        return False
+    today = date.fromisoformat(today_for(int(tournament_id), now))
+    return today > end + timedelta(days=PUBLIC_RESULT_GRACE_DAYS)
+
+
 def _running(row: Mapping[str, Any], today: date) -> bool:
     start, end = _day(row.get("start_date")), _day(row.get("end_date"))
     return start is not None and start <= today and (end is None or today <= end)

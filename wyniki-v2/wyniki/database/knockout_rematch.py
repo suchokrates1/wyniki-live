@@ -10,6 +10,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
+from .knockout_slot_lookup import category_labels, find_knockout_slot
 from .phase_columns import category_label, refresh_phase_codes
 
 
@@ -46,12 +47,13 @@ def plan_knockout_refresh(
         if not _group_has_rematch(cursor, tournament_id, _group_ids(unit)):
             keep.extend(slots)
             continue
-        existing = _rows_for_slots(cursor, tournament_id, slots)
-        if not existing or not _assignment_changed(existing, slots):
+        paired = _rows_for_slots(cursor, tournament_id, slots)
+        rows = [row for _slot, row in paired]
+        if not paired or not _assignment_changed(paired):
             keep.extend(slots)
             continue
-        category_id = _category_id(unit, existing)
-        watched = _category_rows(cursor, tournament_id, existing, category_id)
+        category_id = _category_id(unit, rows)
+        watched = _category_rows(cursor, tournament_id, rows, category_id)
         if _knockout_started(cursor, tournament_id, watched, category_id):
             stale.append(_stale_category(cursor, unit, category_id))
             continue
@@ -90,35 +92,22 @@ def _rows_for_slots(
     cursor: sqlite3.Cursor,
     tournament_id: int,
     slots: list[dict[str, Any]],
-) -> list[sqlite3.Row]:
-    found: list[sqlite3.Row] = []
+) -> list[tuple[dict[str, Any], sqlite3.Row]]:
+    """Stored rows for these slots, paired with the slot. Codes match a dashless label."""
+    labels = category_labels(cursor, tournament_id)
+    found: list[tuple[dict[str, Any], sqlite3.Row]] = []
+    taken: set[int] = set()
     for slot in slots:
-        phase = str(slot.get("phase") or "").strip()
-        if not phase:
-            continue
-        cursor.execute(
-            """
-            SELECT id, phase, position, player1_name, player2_name, winner_name, score_summary, category_id
-            FROM bracket_knockout
-            WHERE tournament_id = ? AND phase = ? AND position = ?
-            LIMIT 1
-            """,
-            (tournament_id, phase, int(slot.get("position") or 1)),
-        )
-        row = cursor.fetchone()
+        row = find_knockout_slot(cursor, tournament_id, slot, labels, taken)
         if row is not None:
-            found.append(row)
+            taken.add(int(row["id"]))
+            found.append((slot, row))
     return found
 
 
-def _assignment_changed(existing: list[sqlite3.Row], slots: list[dict[str, Any]]) -> bool:
+def _assignment_changed(existing: list[tuple[dict[str, Any], sqlite3.Row]]) -> bool:
     """The new table would seat someone else. Later rounds with no name yet are not a change."""
-    by_key = {(row["phase"], int(row["position"] or 1)): row for row in existing}
-    for slot in slots:
-        phase = str(slot.get("phase") or "").strip()
-        row = by_key.get((phase, int(slot.get("position") or 1)))
-        if row is None:
-            continue
+    for slot, row in existing:
         for field in ("player1_name", "player2_name"):
             new_name = str(slot.get(field) or "").strip()
             if new_name and new_name != str(row[field] or "").strip():
