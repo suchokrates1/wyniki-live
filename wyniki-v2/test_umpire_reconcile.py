@@ -186,8 +186,13 @@ def test_finish_keeps_ended_at_only_inside_the_window(umpire_app):
     assert _match(stale["id"])["finished_at"] != old_end
 
     plain = _create(client, court, "end-plain", start_ms=start_ms)
-    client.post(f"/api/matches/{plain['id']}/finish", json={"finish_reason": "normal"})
-    assert _near_now(_match(plain["id"])["finished_at"])
+    plain_response = client.post(f"/api/matches/{plain['id']}/finish", json={"finish_reason": "normal"})
+    plain_row = _match(plain["id"])
+    plain_body = plain_response.get_json()
+    assert plain_body["finished_at"]
+    assert plain_body["finished_at"] == plain_row["finished_at"]
+    assert plain_body["duration_seconds"] == plain_row["duration_seconds"]
+    assert _near_now(plain_row["finished_at"])
 
 
 def test_put_that_finishes_the_match_stores_ended_at(umpire_app):
@@ -390,6 +395,40 @@ def test_rejected_and_test_items_do_not_fail_the_rest_of_the_batch(umpire_app, m
     with database.db_conn() as conn:
         uuids = {row["client_match_uuid"] for row in conn.execute("SELECT client_match_uuid FROM matches")}
     assert uuids == {"good-1"}
+
+
+def test_bad_statistics_are_rejected_and_a_save_failure_keeps_the_finished_match(umpire_app, monkeypatch, caplog):
+    _tournament, court, _other, schedule_id = _cup()
+    client = umpire_app.test_client()
+    response = _reconcile(client, [
+        _item(court, "stats-ok", schedule_id),
+        _item(court, "stats-bad", schedule_id, statistics={"player1_stats": ["aces"]}),
+    ])
+    assert response.status_code == 200, response.get_data(as_text=True)
+    results = response.get_json()["results"]
+    assert results[0]["status"] == "created"
+    assert results[1]["status"] == "rejected"
+    assert results[1]["reason"] == "invalid item"
+    assert results[1]["match_id"] is None
+
+    def fail_statistics(_match, _data):
+        raise RuntimeError("stats down")
+
+    monkeypatch.setattr("wyniki.services.umpire_reconcile.save_umpire_statistics", fail_statistics)
+    caplog.set_level(logging.ERROR)
+    failed = _reconcile(client, [
+        _item(court, "stats-down", schedule_id, statistics={"winner": "Ada Kol", "player1_stats": {"aces": 1}}),
+        _item(court, "stats-after", schedule_id),
+    ])
+    failed_rows = failed.get_json()["results"]
+    assert [row["status"] for row in failed_rows] == ["created", "created"]
+    assert failed_rows[0]["match_id"]
+    assert "reconcile_statistics_failed" in caplog.text
+    from wyniki import database
+
+    with database.db_conn() as conn:
+        uuids = {row["client_match_uuid"] for row in conn.execute("SELECT client_match_uuid FROM matches")}
+    assert uuids == {"stats-ok", "stats-down", "stats-after"}
 
 
 def test_a_non_dict_set_is_rejected_before_the_match_is_written(umpire_app):

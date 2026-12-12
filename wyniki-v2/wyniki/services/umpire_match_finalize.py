@@ -18,6 +18,7 @@ from ..database import (
     is_knockout_stage_phase,
     link_schedule_to_match,
     maybe_generate_knockout_from_completed_groups,
+    reload_row,
     unlink_schedule_from_match,
 )
 from ..db_models import Match, Player, utc_now_iso
@@ -239,3 +240,6 @@ def _publish_match_finished(match: Match) -> None:
     logger.info("match_finished", match_id=match_id, kort=kort_id)
     if match.tournament_id:
         emit_office_invalidation(match.tournament_id, ["results", "schedule", "groups", "dashboard"])
+    # The history stamp commits on its own connection. The session still holds the
+    # row from before that write, so the response would omit the stored end.
+    reload_row(match)

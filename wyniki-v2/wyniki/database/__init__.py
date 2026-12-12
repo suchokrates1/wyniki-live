@@ -172,6 +172,7 @@ from .unit_of_work import (
     commit_writes,
     delete_row,
     flush_writes,
+    reload_row,
     rollback_writes,
 )
 

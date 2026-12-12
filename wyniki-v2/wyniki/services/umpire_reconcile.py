@@ -21,6 +21,7 @@ from .umpire_end_time import apply_tablet_finish_clock, device_timestamp
 from .umpire_finish_outcome import FINISH_REASON_TEST, FINISH_REASON_WALKOVER, FINISH_REASONS
 from .umpire_match_finalize import _finalize_match_record, _publish_match_finished
 from .umpire_match_service import create_umpire_match, finish_umpire_match, save_umpire_statistics
+from .umpire_stat_payload import statistics_are_invalid
 
 
 class ReconcileUnauthorized(Exception):
@@ -143,7 +144,6 @@ def _write_final(match: Match, item: dict) -> None:
 
 
 def _fill_missing(match: Match, item: dict) -> None:
-    """Fill a null end, and pull a stored end back when the tablet's end is earlier."""
     if not match.started_at:
         started = device_timestamp(item.get("started_at"))
         if started is not None:
@@ -158,17 +158,16 @@ def _save_statistics(match: Match, item: dict, *, only_missing: bool) -> None:
     raw = item.get("statistics")
     if not isinstance(raw, dict):
         return
-    payload = dict(raw)
-    for side in ("player1_stats", "player2_stats"):
-        if not isinstance(payload.get(side), dict):
-            payload[side] = {}
     if only_missing and first_row_where(MatchStatistics, match_id=match.id):
         return
-    save_umpire_statistics(match, payload)
+    try:
+        save_umpire_statistics(match, raw)
+    except Exception:
+        rollback_writes()
+        logger.exception("reconcile_statistics_failed", match_id=match.id)
 
 
 def _open_for_final(match: Match) -> bool:
-    """Unfinished, or finished with no result. A walkover is a result even at 0:0."""
     if match.status != "finished":
         return True
     if (match.finish_reason or "") == FINISH_REASON_WALKOVER and (match.winner_name or "").strip():
@@ -221,6 +220,8 @@ def _invalid_item(item: dict, match: Match | None) -> str | None:
     score = item.get("score")
     history = score.get("sets_history", []) if isinstance(score, dict) else None
     if not isinstance(score, dict) or not isinstance(history, list) or any(not isinstance(entry, dict) for entry in history):
+        return "invalid item"
+    if statistics_are_invalid(item.get("statistics")):
         return "invalid item"
     try:
         _set_rows(score.get("sets_history"))
