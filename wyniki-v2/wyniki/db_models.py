@@ -312,6 +312,8 @@ class Match(db.Model):
             'created_at': self.created_at,
             'updated_at': self.updated_at,
             'started_at': self.started_at,
+            'finished_at': self.finished_at,
+            'duration_seconds': self.duration_seconds,
         }
         if bracket_warning:
             result['bracket_warning'] = bracket_warning

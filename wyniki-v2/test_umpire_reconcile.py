@@ -155,6 +155,12 @@ def test_finish_keeps_ended_at_only_inside_the_window(umpire_app):
         "finish_reason": "normal", "ended_at": ended, "duration_seconds": 2228,
     })
     assert response.status_code == 200
+    body = response.get_json()
+    assert body["finished_at"] == ended
+    assert body["duration_seconds"] == 2228
+    fetched = client.get(f"/api/matches/{kept['id']}").get_json()
+    assert fetched["finished_at"] == ended
+    assert fetched["duration_seconds"] == 2228
     stored = _match(kept["id"])
     assert stored["finished_at"] == ended
     assert stored["duration_seconds"] == 2228
