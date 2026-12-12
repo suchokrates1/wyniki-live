@@ -37,6 +37,17 @@ def rollback_writes() -> None:
     db.session.rollback()
 
 
+def reload_row(instance) -> None:
+    """Read a row again after another connection committed it.
+
+    The request transaction started before that write, so a refresh on it still
+    sees the old values. End the transaction, then read.
+    """
+    db.session.expire(instance)
+    db.session.commit()
+    db.session.refresh(instance)
+
+
 @contextmanager
 def write_conn() -> Generator[sqlite3.Connection]:
     """The session's connection. Commit on the way out; roll back on any exception."""
