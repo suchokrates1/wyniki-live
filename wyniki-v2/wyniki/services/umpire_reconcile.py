@@ -219,7 +219,8 @@ def _invalid_item(item: dict, match: Match | None) -> str | None:
     if not _clean_client_text(item.get("player1_name"), 200) or not _clean_client_text(item.get("player2_name"), 200):
         return "invalid item"
     score = item.get("score")
-    if not isinstance(score, dict) or not isinstance(score.get("sets_history", []), list):
+    history = score.get("sets_history", []) if isinstance(score, dict) else None
+    if not isinstance(score, dict) or not isinstance(history, list) or any(not isinstance(entry, dict) for entry in history):
         return "invalid item"
     try:
         _set_rows(score.get("sets_history"))

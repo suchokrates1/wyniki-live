@@ -392,6 +392,29 @@ def test_rejected_and_test_items_do_not_fail_the_rest_of_the_batch(umpire_app, m
     assert uuids == {"good-1"}
 
 
+def test_a_non_dict_set_is_rejected_before_the_match_is_written(umpire_app):
+    _tournament, court, _other, schedule_id = _cup()
+    client = umpire_app.test_client()
+    response = _reconcile(client, [
+        _item(court, "good-set", schedule_id),
+        _item(court, "null-set", schedule_id, score={
+            "player1_sets": 2, "player2_sets": 0, "sets_history": [None],
+        }),
+    ])
+    assert response.status_code == 200, response.get_data(as_text=True)
+    results = response.get_json()["results"]
+    assert results[0]["status"] == "created"
+    assert results[0]["client_match_uuid"] == "good-set"
+    assert results[1]["status"] == "rejected"
+    assert results[1]["reason"] == "invalid item"
+    assert results[1]["match_id"] is None
+    from wyniki import database
+
+    with database.db_conn() as conn:
+        uuids = {row["client_match_uuid"] for row in conn.execute("SELECT client_match_uuid FROM matches")}
+    assert uuids == {"good-set"}
+
+
 def test_negative_or_non_integer_counters_are_rejected_and_the_rest_of_the_batch_proceeds(umpire_app):
     _tournament, court, _other, schedule_id = _cup()
     client = umpire_app.test_client()
