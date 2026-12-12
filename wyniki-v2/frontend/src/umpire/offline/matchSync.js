@@ -1,5 +1,5 @@
 import { FinishMatchRequest } from '../match-engine/models.js';
-import { toFinishPayload, toMatchEventPayload, toMatchPayload, toStatisticsPayload } from '../match/matchPayload.js';
+import { applyFinishClock, toFinishPayload, toMatchEventPayload, toMatchPayload, toStatisticsPayload } from '../match/matchPayload.js';
 import { MutationType, classifyHttp } from './syncRules.js';
 
 // Finishing a match is three requests in a fixed order: the final score, the finish,
@@ -110,12 +110,13 @@ function scoreMutationType(state) {
 }
 
 function finishPayloadFor(state, request) {
-  return toFinishPayload(request || new FinishMatchRequest({
+  const base = request || new FinishMatchRequest({
     finishReason: state.finishReason,
     winnerName: state.finishWinnerName,
     injuredPlayerName: state.injuredPlayerName,
     resultNote: state.resultNote,
-  }));
+  });
+  return toFinishPayload(applyFinishClock(state, base));
 }
 
 function enqueue(outbox, state, type, payload, serverMatchId = state.matchId) {

@@ -15,6 +15,7 @@ export const MatchUndoRestorer = {
     state.currentServer = action.previousCurrentServer;
     state.tiebreakOpeningServer = action.previousTiebreakOpeningServer;
     state.isMatchFinished = action.previousIsMatchFinished;
+    if (!state.isMatchFinished) state.matchEndTime = null;
 
     while (state.setsHistory.length > action.previousSetsHistorySize) {
       state.setsHistory.pop();
