@@ -64,6 +64,10 @@ python app.py
 - ✅ Fixed Vite asset routing
 - ✅ Migrated from v1 architecture
 
+## License
+
+[Apache License 2.0](../LICENSE). Copyright 2025–2026 Vest Media — Dawid Suchodolski.
+
 ## 🔒 Security
 
 Sensitive files (credentials, deployment scripts) are excluded from git via `.gitignore`.
