@@ -129,7 +129,10 @@ def statistics_payload_error(data: dict) -> str | None:
         # Only the stored fields: any other key is ignored, whatever it holds.
         for key in _STATISTICS_FIELDS:
             value = stats.get(key)
-            if isinstance(value, (dict, list)) or sqlite_int_overflow(value):
+            if isinstance(value, (dict, list)):
+                return "Invalid payload"
+            # The percentage is a REAL column: a huge whole number is stored as a float.
+            if key != "first_serve_percentage" and sqlite_int_overflow(value):
                 return "Invalid payload"
     duration = data.get("match_duration_ms")
     if "match_duration_ms" in data and duration is not None:
