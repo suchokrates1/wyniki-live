@@ -537,7 +537,7 @@ Nic z etapów 0–6 nie jest „done” bez tej macierzy. Nowe pliki tam, gdzie 
 
 | Warstwa | Jak |
 |---------|-----|
-| Backend | `pytest` — `test_tournament_lifecycle.py`, `test_tournament_categories.py`, `test_knockout_generation.py`, `test_auto_scheduler.py` + nowe `test_tournament_teams.py` / `test_group_play_format.py` |
+| Backend | `pytest` — `test_lifecycle_*.py`, `test_tournament_categories.py`, `test_knockout_generation.py`, `test_auto_scheduler.py` + nowe `test_tournament_teams.py` / `test_group_play_format.py` |
 | Biuro + publiczna | `frontend/scripts/e2e-tournament/` (`npm run e2e:tournament`) — nowe moduły `11_…` |
 | Aplikacja unit | `gradlew test` — `ScheduleSuggestionSelectorTest`, `MatchApiPayloadFactoryTest`, `PlayerSelection*` |
 | Aplikacja E2E | `UmpireTournamentE2ETest` + seed slotu double (`E2EBackendClient.seedSuggestedMatch`) |
