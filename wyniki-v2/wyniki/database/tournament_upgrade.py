@@ -32,10 +32,10 @@ def _needs_upgrade(tournament: dict[str, Any]) -> bool:
 
     A tournament being set up now goes through the step by hand.
     """
-    from . import brackets
+    from .knockout_units import load_knockout_formats
 
     tournament_id = int(tournament["id"])
-    if brackets.load_knockout_formats(tournament_id):
+    if load_knockout_formats(tournament_id):
         return False
     if not int(tournament.get("active") or 0):
         return True
@@ -49,29 +49,30 @@ def _needs_upgrade(tournament: dict[str, Any]) -> bool:
 
 def _existing_and_generated_phases(tournament_id: int, item: dict[str, Any]) -> tuple[set[str], set[str]]:
     """Knockout phases the category has in the database, and the ones its format would create."""
-    from . import brackets
+    from .bracket_store import fetch_bracket_groups, fetch_bracket_knockout
     from .knockout_formats import _phase_in_category, _units_for
+    from .knockout_units import _formatted_unit_slots
 
-    groups = brackets.fetch_bracket_groups(tournament_id)
+    groups = fetch_bracket_groups(tournament_id)
     category_groups = [group for group in groups if str(group.get("tournament_category_id")) == str(item["category_id"]) and group.get("players")]
     counts = {group["name"]: len(group.get("players") or []) for group in groups}
     generated: set[str] = set()
     for unit in _units_for(category_groups, item["play_format"]):
-        slots = brackets._formatted_unit_slots(unit, item["config"], complete=False, counts=counts) or []
+        slots = _formatted_unit_slots(unit, item["config"], complete=False, counts=counts) or []
         generated |= {str(slot["phase"]) for slot in slots}
     labels = {str(unit.get("label") or "") for kind in ("groups_knockout", "knockout") for unit in _units_for(category_groups, kind)}
     prefixes = sorted(labels | {item.get("label") or ""})
-    existing = {str(row["phase"]) for row in brackets.fetch_bracket_knockout(tournament_id) if _phase_in_category(row.get("phase"), prefixes)}
+    existing = {str(row["phase"]) for row in fetch_bracket_knockout(tournament_id) if _phase_in_category(row.get("phase"), prefixes)}
     return existing, generated
 
 
 def upgrade_tournament(tournament_id: int) -> dict[str, Any]:
-    from . import brackets
     from .knockout_formats import default_config, knockout_format_overview
+    from .knockout_units import knockout_formats_settings_key, load_knockout_formats
     from .start_numbers import assign_start_numbers
     from .tournaments import fetch_tournament
 
-    stored = brackets.load_knockout_formats(tournament_id)
+    stored = load_knockout_formats(tournament_id)
     finished = not int((fetch_tournament(tournament_id) or {}).get("active") or 0)
     confirmed: list[str] = []
     imported: list[str] = []
@@ -97,11 +98,13 @@ def upgrade_tournament(tournament_id: int) -> dict[str, Any]:
         stored[key] = {**config, "confirmed": True}
         confirmed.append(item["label"])
     if confirmed or imported:
-        upsert_app_settings({brackets.knockout_formats_settings_key(tournament_id): json.dumps(stored)})
+        upsert_app_settings({knockout_formats_settings_key(tournament_id): json.dumps(stored)})
 
     numbered = 0
     by_category: dict[int, list[int]] = {}
-    for group in brackets.fetch_bracket_groups(tournament_id):
+    from .bracket_store import fetch_bracket_groups
+
+    for group in fetch_bracket_groups(tournament_id):
         category_id = group.get("tournament_category_id")
         if not category_id:
             continue

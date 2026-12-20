@@ -115,12 +115,14 @@ def test_the_four_writes_that_stay_quiet_on_purpose(locked, monkeypatch):
     * claim_send is the lock that stops a reminder going out twice. A missed
       reminder beats a crashed reminder loop.
     """
-    from wyniki.database import brackets, push_subscriptions
+    from wyniki.database import bracket_store, knockout_advance, push_subscriptions, write_conn
 
-    locked(brackets)
-    assert brackets.save_bracket_groups(1, [{"name": "A", "players": []}]) is False
-    assert brackets.save_bracket_knockout(1, []) is False
-    assert brackets.advance_knockout(1, 1) is False
+    locked(bracket_store)
+    assert bracket_store.save_bracket_groups(1, [{"name": "A", "players": []}]) is False
+    assert bracket_store.save_bracket_knockout(1, []) is False
+    # advance_knockout opens its connection through join_conn, which uses write_conn.db_conn.
+    locked(write_conn)
+    assert knockout_advance.advance_knockout(1, 1) is False
 
     locked(push_subscriptions)
     assert push_subscriptions.claim_send(1, "reminder:30") is False
@@ -144,7 +146,7 @@ def test_a_setting_and_a_court_write_raise(locked):
 def test_a_read_that_a_write_is_built_on_raises(locked, monkeypatch):
     """Empty is safe on a page and dangerous before a save: the office would generate
     fixtures over an unread plan, and a new StreamDeck key would replace the old one."""
-    from wyniki.database import brackets, connection, schedule
+    from wyniki.database import connection, knockout_units, schedule
     from wyniki.services import overlay_settings
 
     locked(schedule)
@@ -159,7 +161,7 @@ def test_a_read_that_a_write_is_built_on_raises(locked, monkeypatch):
     with pytest.raises(StorageError):
         schedule.load_removed_fixtures(1)
     with pytest.raises(StorageError):
-        brackets.load_knockout_formats(1)
+        knockout_units.load_knockout_formats(1)
 
     written = []
     monkeypatch.setattr(overlay_settings, "upsert_app_settings", written.append)

@@ -56,7 +56,7 @@ TEXT_LOOKUP_ALLOW = (
         "Matches only rows whose phase columns are empty; coded rows use find_knockout_slot.",
     ),
     (
-        "wyniki/database/brackets.py",
+        "wyniki/database/knockout_advance.py",
         "FROM bracket_knockout WHERE tournament_id = ? AND phase = ? AND position = ?",
         "A winner_to or loser_to feed names the target slot by the phase label stored in the feed.",
     ),

@@ -449,7 +449,7 @@ def find_suggested_schedule_match(
                 """,
                 (tournament_id, court_id),
             )
-            from .brackets import _is_knockout_placeholder_name
+            from .knockout_draw import _is_knockout_placeholder_name
 
             candidates = []
             for row in cursor.fetchall():
@@ -1831,10 +1831,7 @@ from .schedule_notes import SCHEDULE_NOTE_MODES as SCHEDULE_NOTE_MODES, apply_sc
 
 # Imported last: brackets imports this module too.
 from .phase_columns import category_label, label_partition, refresh_phase_codes, row_is_group_stage  # noqa: E402
-from .brackets import (  # noqa: E402
-    GROUP_PHASE,
-    GROUP_REMATCH_PHASE,
-    _knockout_schedule_player_names,
-    fetch_bracket_groups,
-    seed_provisional_knockout_from_groups,
-)
+from .bracket_phase import GROUP_PHASE, GROUP_REMATCH_PHASE  # noqa: E402
+from .knockout_draw import _knockout_schedule_player_names  # noqa: E402
+from .bracket_store import fetch_bracket_groups  # noqa: E402
+from .knockout_seed import seed_provisional_knockout_from_groups  # noqa: E402

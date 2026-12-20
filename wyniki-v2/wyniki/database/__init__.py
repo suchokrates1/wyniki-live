@@ -89,35 +89,45 @@ from .schedule import (
 )
 
 from .bracket_players import fetch_player_directory
-from .brackets import (
+from .bracket_phase import (
     detect_bracket_context,
     GROUP_PHASE,
     GROUP_REMATCH_PHASE,
     normalize_group_stage_phase,
     is_group_stage_phase,
     is_knockout_stage_phase,
+)
+from .bracket_progress import (
     expected_group_matches_count,
     count_finished_group_matches,
     count_group_knockout_progress,
     compute_groups_progress,
-    _is_knockout_placeholder_name,
+)
+from .knockout_draw import _is_knockout_placeholder_name
+from .knockout_seed import (
     _compute_provisional_knockout_slots_from_bracket,
     seed_knockout_rematch_for_groups,
     _compute_knockout_slots_from_bracket,
     seed_provisional_knockout_from_groups,
-    maybe_generate_knockout_from_completed_groups,
-    advance_knockout,
+)
+from .knockout_generate import maybe_generate_knockout_from_completed_groups
+from .knockout_advance import advance_knockout
+from .knockout_correct import (
     correct_knockout_result,
     knockout_correction_blocker,
     swap_knockout_players,
+)
+from .bracket_store import (
     save_bracket_groups,
     fetch_bracket_groups,
     save_bracket_knockout,
     fetch_bracket_knockout,
+)
+from .bracket_read import (
     _detect_knockout_result,
     get_full_bracket,
-    generate_knockout_from_standings,
 )
+from .knockout_generate import generate_knockout_from_standings
 
 from .categories import (
     fetch_tournament_categories,

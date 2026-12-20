@@ -61,7 +61,8 @@ class _Person:
 
 
 def test_two_nowaks_in_one_category_stay_two_players(conn):
-    from wyniki.database.brackets import advance_knockout, get_full_bracket
+    from wyniki.database.bracket_read import get_full_bracket
+    from wyniki.database.knockout_advance import advance_knockout
     from wyniki.database.entrant_office import finished_group_pair
     from wyniki.services.profile_place import finish_of
 

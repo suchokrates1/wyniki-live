@@ -46,7 +46,7 @@ def _final(conn):
 
 
 def test_the_slot_and_the_winner_are_found_by_id_when_the_names_differ(conn):
-    from wyniki.database.brackets import advance_knockout
+    from wyniki.database.knockout_advance import advance_knockout
 
     jan, adam = _entrant(conn, "Jan Nowak"), _entrant(conn, "Adam Lis")
     semi = _semifinal(conn)
@@ -59,7 +59,7 @@ def test_the_slot_and_the_winner_are_found_by_id_when_the_names_differ(conn):
 
 
 def test_without_ids_the_names_do_not_find_the_slot(conn):
-    from wyniki.database.brackets import advance_knockout
+    from wyniki.database.knockout_advance import advance_knockout
 
     _entrant(conn, "Jan Nowak")
     _entrant(conn, "Adam Lis")
@@ -73,7 +73,7 @@ def test_without_ids_the_names_do_not_find_the_slot(conn):
 
 
 def test_ids_pointing_at_no_open_slot_do_not_move_anyone(conn):
-    from wyniki.database.brackets import advance_knockout
+    from wyniki.database.knockout_advance import advance_knockout
 
     jan, adam = _entrant(conn, "Jan Nowak"), _entrant(conn, "Adam Lis")
     other = _entrant(conn, "Ola Mak")
@@ -86,7 +86,7 @@ def test_ids_pointing_at_no_open_slot_do_not_move_anyone(conn):
 
 
 def test_ids_of_another_pair_keep_the_names_from_picking_a_slot(conn):
-    from wyniki.database.brackets import advance_knockout
+    from wyniki.database.knockout_advance import advance_knockout
 
     jan, adam = _entrant(conn, "Jan Nowak"), _entrant(conn, "Adam Lis")
     other = _entrant(conn, "Ola Mak")
@@ -100,7 +100,7 @@ def test_ids_of_another_pair_keep_the_names_from_picking_a_slot(conn):
 
 
 def test_a_winner_on_neither_side_moves_nobody(conn):
-    from wyniki.database.brackets import advance_knockout
+    from wyniki.database.knockout_advance import advance_knockout
 
     jan, adam = _entrant(conn, "Jan Nowak"), _entrant(conn, "Adam Lis")
     other = _entrant(conn, "Ola Mak")
@@ -114,7 +114,7 @@ def test_a_winner_on_neither_side_moves_nobody(conn):
 
 def _decided_semifinal(conn):
     """Adam beat Jan in the semifinal, the tablet spelling both differently; Adam is in the final."""
-    from wyniki.database.brackets import advance_knockout
+    from wyniki.database.knockout_advance import advance_knockout
 
     jan, adam = _entrant(conn, "Jan Nowak"), _entrant(conn, "Adam Lis")
     semi = _semifinal(conn)
@@ -124,7 +124,7 @@ def _decided_semifinal(conn):
 
 
 def test_a_correction_finds_its_slot_by_id_and_swaps_the_finalist(conn):
-    from wyniki.database.brackets import correct_knockout_result, knockout_correction_blocker
+    from wyniki.database.knockout_correct import correct_knockout_result, knockout_correction_blocker
 
     jan, _, semi, mid = _decided_semifinal(conn)
     assert knockout_correction_blocker(50, "J. Nowak", "A. Lis", "B2 — Półfinał", "J. Nowak", mid) is None
@@ -136,7 +136,7 @@ def test_a_correction_finds_its_slot_by_id_and_swaps_the_finalist(conn):
 
 
 def test_a_played_final_blocks_the_correction_whatever_the_spelling(conn):
-    from wyniki.database.brackets import knockout_correction_blocker
+    from wyniki.database.knockout_correct import knockout_correction_blocker
 
     _, _, _, mid = _decided_semifinal(conn)
     conn.execute("UPDATE bracket_knockout SET player2_name = 'Ola Mak', winner_name = 'Adam Lis' WHERE phase = 'B2 — Finał'")
@@ -146,7 +146,7 @@ def test_a_played_final_blocks_the_correction_whatever_the_spelling(conn):
 
 
 def test_a_correction_decided_by_sets_alone_still_swaps_the_finalist(conn):
-    from wyniki.database.brackets import correct_knockout_result
+    from wyniki.database.knockout_correct import correct_knockout_result
 
     jan, _, semi, mid = _decided_semifinal(conn)
     # the office saves the sets and no winner name: the trigger clears the winner's id

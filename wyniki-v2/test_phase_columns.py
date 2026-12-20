@@ -165,7 +165,7 @@ def test_r64_is_not_the_final_and_a_slash_in_the_category_still_names_it(conn):
 
 
 def test_a_consolation_semifinal_fills_its_own_final(conn):
-    from wyniki.database.brackets import _advance_to_next_round, _coded_knockout_slot
+    from wyniki.database.knockout_advance import _advance_to_next_round, _coded_knockout_slot
     from wyniki.database.connection import db_conn
 
     conn.execute("INSERT INTO tournament_categories (tournament_id, label) VALUES (50, 'B1')")
@@ -194,7 +194,7 @@ def test_a_consolation_semifinal_fills_its_own_final(conn):
 
 
 def test_a_group_semifinal_fills_its_own_groups_final(conn):
-    from wyniki.database.brackets import _advance_to_next_round, _coded_knockout_slot
+    from wyniki.database.knockout_advance import _advance_to_next_round, _coded_knockout_slot
     from wyniki.database.connection import db_conn
 
     conn.execute("INSERT INTO tournament_categories (tournament_id, label) VALUES (50, 'B1 Men')")
@@ -225,7 +225,7 @@ def test_a_group_semifinal_fills_its_own_groups_final(conn):
 
 
 def test_public_reads_carry_the_phase_codes(conn):
-    from wyniki.database.brackets import get_full_bracket
+    from wyniki.database.bracket_read import get_full_bracket
     from wyniki.database.court_history import fetch_court_history
     from wyniki.database.phase_columns import fill_phase_columns
     from wyniki.services.phase_codes import phase_fields

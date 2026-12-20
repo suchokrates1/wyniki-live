@@ -93,7 +93,7 @@ def test_a_label_that_does_not_say_gives_none(label):
 ])
 def test_group_play_in_the_office_and_tablet_languages(label, group, first_round):
     """Stage 3.2: is_group_stage_phase and the "== 'Grupowa'" checks read the parser."""
-    from wyniki.database.brackets import is_group_stage_phase
+    from wyniki.database.bracket_phase import is_group_stage_phase
     from wyniki.services.phase_codes import is_group_play
 
     assert is_group_stage_phase(label) is group

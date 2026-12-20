@@ -198,7 +198,7 @@ def _team_entrants(cursor: sqlite3.Cursor, tournament_id: int, roster: _Roster) 
 
 def is_placeholder(value: Any) -> bool:
     """No competitor yet: empty, or a slot label such as "Zwycięzca: Półfinał 1"."""
-    from .brackets import _is_knockout_placeholder_name
+    from .knockout_draw import _is_knockout_placeholder_name
 
     text = str(value or "").strip()
     return not text or bool(_is_knockout_placeholder_name(text))
