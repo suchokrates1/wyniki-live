@@ -1,7 +1,7 @@
 """Knockout format per category: what the office chooses in the "Drabinki" step.
 
 A category's format decides how its knockout draw is built once groups are drawn
-(see ``brackets._formatted_unit_slots``). Categories without a saved format keep the
+(see ``knockout_units._formatted_unit_slots``). Categories without a saved format keep the
 automatic one that matches their number of groups. Changing a format rebuilds that
 category's draw, which is only allowed before any of its knockout matches has a result.
 """
@@ -19,6 +19,13 @@ from ..services.draw_builder import (
     swap_lines,
 )
 from .connection import db_conn, upsert_app_settings
+from .knockout_units import (
+    _formatted_unit_slots,
+    _group_competitor_names,
+    _iter_knockout_units,
+    knockout_formats_settings_key,
+    load_knockout_formats,
+)
 
 def _brackets():
     from . import brackets
@@ -89,7 +96,6 @@ def _phase_in_category(phase: str | None, prefixes: list[str]) -> bool:
 
 def _preview(category: dict[str, Any], units: list[dict[str, Any]], groups: list[dict[str, Any]], config: dict[str, Any]) -> dict[str, Any]:
     """First-round lines and match counts for a config, with places named "A1", "B2"."""
-    brackets = _brackets()
     fmt = config["format"]
     result: dict[str, Any] = {"draws": [], "table": [], "placements": [], "matches": 0, "main_matches": 0, "consolation_matches": 0}
     if fmt == "none" or not units:
@@ -121,7 +127,7 @@ def _preview(category: dict[str, Any], units: list[dict[str, Any]], groups: list
         cross_lines = cross_draw_lines(draw_groups) if complete else []
         result["draws"].append({"key": "main", "lines": [entry(item) for item in swap_lines(cross_lines, swaps.get("main"))]})
     elif fmt == "direct":
-        names = brackets._group_competitor_names(unit["groups"][0])
+        names = _group_competitor_names(unit["groups"][0])
         name_lines = direct_draw_lines(names)
         byes = len(name_lines) - len(names)
         seeds = set(names[:byes]) if byes > 0 else set()
@@ -138,7 +144,7 @@ def _preview(category: dict[str, Any], units: list[dict[str, Any]], groups: list
     counts = {group["name"]: len(group.get("players") or []) for group in groups}
     slots: list[Any] = []
     for item in units:
-        slots.extend(brackets._formatted_unit_slots(item, config, complete=False, counts=counts) or [])
+        slots.extend(_formatted_unit_slots(item, config, complete=False, counts=counts) or [])
     main_rounds = ("Finał", "Półfinał", "Ćwierćfinał")
     placements: dict[str, int] = {}
     for slot in slots:
@@ -194,7 +200,7 @@ def _default_format(category_groups: list[dict[str, Any]], structure: list[str])
 
 def _units_for(category_groups: list[dict[str, Any]], play_format: str) -> list[dict[str, Any]]:
     virtual = [{**group, "play_format": play_format} for group in category_groups]
-    return _brackets()._iter_knockout_units(virtual)
+    return _iter_knockout_units(virtual)
 
 
 def _played_group_matches(tournament_id: int, group_ids: list[int]) -> int:
@@ -215,7 +221,7 @@ def knockout_format_overview(tournament_id: int, drafts: dict[str, dict[str, Any
     brackets = _brackets()
     from .categories import fetch_tournament_categories
 
-    stored = brackets.load_knockout_formats(tournament_id)
+    stored = load_knockout_formats(tournament_id)
     groups = brackets.fetch_bracket_groups(tournament_id)
     knockout_rows = brackets.fetch_bracket_knockout(tournament_id)
     overview = []
@@ -299,7 +305,6 @@ def _set_category_play_format(tournament_id: int, category_id: int, play_format:
 
 def save_knockout_format(tournament_id: int, category_id: int, raw: dict[str, Any]) -> dict[str, Any]:
     """Store a category's format (and the form of play it implies); rebuild its draw when it changes."""
-    brackets = _brackets()
     key = str(int(category_id))
     current = next((item for item in knockout_format_overview(tournament_id) if str(item["category_id"]) == key), None)
     if current is None:
@@ -318,9 +323,9 @@ def save_knockout_format(tournament_id: int, category_id: int, raw: dict[str, An
     touches_group_matches = play_changed and "knockout" in {play_format, *[group.get("play_format") for group in current["groups"]]}
     if touches_group_matches and current["groups_started"]:
         return {"error": "groups_started"}
-    stored = brackets.load_knockout_formats(tournament_id)
+    stored = load_knockout_formats(tournament_id)
     stored[key] = config
-    upsert_app_settings({brackets.knockout_formats_settings_key(tournament_id): json.dumps(stored)})
+    upsert_app_settings({knockout_formats_settings_key(tournament_id): json.dumps(stored)})
     if play_changed:
         _set_category_play_format(tournament_id, category_id, play_format)
     if changed:
