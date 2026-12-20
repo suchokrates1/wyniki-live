@@ -1,0 +1,144 @@
+        <div class="mt-5 rounded-[16px] border border-emerald-200 bg-emerald-50/60 p-4" data-tour="category-setup" x-show="!tournamentCategories.length || categorySetupOpen">
+          <div class="office-kicker" x-text="ot('planning.categoriesSetup')"></div>
+          <p class="mt-1 text-sm text-slate-600" x-text="ot('planning.categoriesSetupHint')"></p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <template x-for="preset in planningCategoryPresetKeys()" :key="'preset_'+preset">
+              <label class="inline-flex flex-col gap-1 rounded-2xl border border-slate-200 bg-white/90 px-3 py-2 text-sm cursor-pointer">
+                <span class="inline-flex items-center gap-2">
+                  <input type="checkbox" class="checkbox checkbox-sm checkbox-primary" x-model="categoryPresetSelected[preset]">
+                  <span x-text="planningCategoryPresetLabel(preset)"></span>
+                </span>
+                <span class="inline-flex items-center gap-1 text-[11px] text-slate-500 pl-7">
+                  <input type="checkbox" class="checkbox checkbox-xs" x-model="categoryPresetDoubles[preset]" :disabled="!categoryPresetSelected[preset]">
+                  <span x-text="ot('planning.doubles')"></span>
+                </span>
+              </label>
+            </template>
+          </div>
+          <div class="mt-3 grid gap-2 sm:grid-cols-3">
+            <input type="text" class="input input-bordered bg-white/90 sm:col-span-2" :placeholder="ot('planning.customCategoryPlaceholder')" x-model="categoryCustomLabel">
+            <input type="text" class="input input-bordered bg-white/90" placeholder="B2 / B3,B4" x-model="categoryCustomHints">
+          </div>
+          <label class="mt-2 inline-flex items-center gap-2 text-sm text-slate-600">
+            <input type="checkbox" class="checkbox checkbox-sm" x-model="categoryCustomDoubles">
+            <span x-text="ot('planning.doubles')"></span>
+          </label>
+          <p class="mt-1 text-xs text-slate-500" x-text="ot('planning.doublesHint')"></p>
+          <div class="mt-3 flex gap-2 flex-wrap">
+            <button type="button" class="btn office-btn-primary" @click="confirmTournamentCategories()" x-text="ot('planning.confirmCategories')"></button>
+            <button type="button" class="btn btn-outline bg-white/80" x-show="tournamentCategories.length" @click="categorySetupOpen = false" x-text="ot('planning.cancelSetup')"></button>
+          </div>
+        </div>
+
+        <div class="mt-5 rounded-[16px] border border-slate-200/80 bg-white/65 p-4" data-tour="categories" x-show="tournamentCategories.length && !categorySetupOpen"
+             x-data="{ catsOpen: null, catsShown() { return this.catsOpen ?? !(planningSchedule || []).length } }">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="office-kicker" x-text="ot('planning.tournamentCategories')"></div>
+            <div class="flex items-center gap-4">
+              <button type="button" class="text-sm font-semibold text-emerald-700" x-show="catsShown()" @click="categorySetupOpen = true" x-text="'+ ' + ot('planning.addCategory')"></button>
+              <button type="button" class="text-sm font-semibold text-emerald-700" aria-controls="office-categories-list" :aria-expanded="catsShown()" @click="catsOpen = !catsShown()" data-categories-toggle x-text="catsShown() ? ot('planning.collapse') : ot('planning.showCategories')"></button>
+            </div>
+          </div>
+          <p class="office-categories__summary" x-show="!catsShown()" x-text="tournamentCategories.filter(c => c.is_active !== 0).map(c => officeDisplayLabel(c.label) + ' ' + autoCategoryMinutes(c) + ' ' + ot('planning.min')).join(' · ')"></p>
+          <div class="mt-2 flex flex-wrap gap-2" id="office-categories-list" x-show="catsShown()">
+            <template x-for="cat in tournamentCategories.filter(c => c.is_active !== 0)" :key="'tcat_'+cat.id">
+              <div class="rounded-xl border border-slate-200 bg-white/90 px-3 py-2 text-sm flex items-center gap-2">
+                <span class="font-semibold" x-text="officeDisplayLabel(cat.label)"></span>
+                <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800" x-show="cat.is_doubles" x-text="ot('planning.doubles')"></span>
+                <label class="ml-1 inline-flex items-center gap-1 text-[11px] text-slate-500" :title="ot('planning.categoryDurationHint')">
+                  <input type="number" min="15" max="180" step="5"
+                         class="input input-bordered input-xs w-14 text-center"
+                         data-category-minutes
+                         :aria-label="ot('planning.categoryDuration')"
+                         :value="autoCategoryMinutes(cat)"
+                         @change="autoSaveCategoryMinutes(cat, $event.target.value)">
+                  <span x-text="ot('planning.min')"></span>
+                </label>
+                <button type="button" class="text-[11px] text-sky-700 underline" x-show="autoSuggestedCategoryMinutes(cat)"
+                        :title="ot('planning.dataSuggestionHint')"
+                        @click="autoSaveCategoryMinutes(cat, autoSuggestedCategoryMinutes(cat))"
+                        x-text="ot('planning.dataSuggestion').replace('{minutes}', autoSuggestedCategoryMinutes(cat))"></button>
+                <button type="button" class="text-emerald-700 text-xs" @click="startCategoryEdit(cat)" x-text="ot('planning.edit')"></button>
+                <button type="button" class="text-rose-600 text-xs" @click="deleteTournamentCategory(cat.id)" x-text="ot('planning.delete')"></button>
+              </div>
+            </template>
+          </div>
+          <div class="mt-3 grid gap-2 sm:grid-cols-3" x-show="categoryEditId">
+            <input type="text" class="input input-bordered bg-white/90 sm:col-span-2" x-model="categoryEditLabel">
+            <button type="button" class="btn btn-sm office-btn-primary" @click="saveTournamentCategoryEdit()" x-text="ot('planning.save')"></button>
+          </div>
+          <div class="mt-3 grid gap-2 sm:grid-cols-4" x-show="categorySetupOpen && tournamentCategories.length">
+            <input type="text" class="input input-bordered bg-white/90 sm:col-span-2" :placeholder="ot('planning.customCategoryPlaceholder')" x-model="categoryCustomLabel">
+            <input type="text" class="input input-bordered bg-white/90" placeholder="B2" x-model="categoryCustomHints">
+            <button type="button" class="btn btn-outline" @click="addCustomTournamentCategory()" x-text="ot('planning.addCategory')"></button>
+          </div>
+          <label class="mt-2 inline-flex items-center gap-2 text-sm text-slate-600" x-show="categorySetupOpen && tournamentCategories.length">
+            <input type="checkbox" class="checkbox checkbox-sm" x-model="categoryCustomDoubles">
+            <span x-text="ot('planning.doubles')"></span>
+          </label>
+        </div>
+
+        <div class="mt-5 rounded-[16px] border border-slate-200/80 bg-white/65 p-4" x-show="tournamentCategories.length && !categorySetupOpen">
+          <button type="button" class="text-sm font-semibold text-emerald-700" data-tour="add-player" @click="planningAddPlayerOpen = !planningAddPlayerOpen" x-text="planningAddPlayerOpen ? '− ' + ot('planning.addPlayerTitle') : '+ ' + ot('planning.addPlayer')"></button>
+          <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-6" x-show="planningAddPlayerOpen">
+            <input type="text" class="input input-bordered bg-white/90" :placeholder="ot('planning.firstName')" x-model="planningNewPlayer.first_name">
+            <input type="text" class="input input-bordered bg-white/90" :placeholder="ot('planning.lastName')" x-model="planningNewPlayer.last_name">
+            <select class="select select-bordered bg-white/90" x-model="planningNewPlayer.category">
+              <option value="B1">B1</option><option value="B2">B2</option><option value="B3">B3</option><option value="B4">B4</option>
+            </select>
+            <select class="select select-bordered bg-white/90" x-model="planningNewPlayer.gender">
+              <option value="" x-text="ot('planning.genderOptional')"></option>
+              <option value="M" x-text="ot('gender.men')"></option>
+              <option value="K" x-text="ot('gender.women')"></option>
+            </select>
+            <input type="text" class="input input-bordered bg-white/90" maxlength="2" :placeholder="ot('planning.countryCode')" x-model="planningNewPlayer.country">
+            <button type="button" class="btn office-btn-primary" @click="addOfficePlayer()" x-text="ot('planning.addPlayer')"></button>
+          </div>
+        </div>
+        <div class="mt-5 rounded-[16px] border border-slate-200/80 bg-white/65 p-4" x-show="planningSelectedCategoryIsDoubles() && tournamentCategories.length && !categorySetupOpen">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <button type="button" class="text-sm font-semibold text-emerald-700" @click="planningAddTeamOpen = !planningAddTeamOpen" x-text="planningAddTeamOpen ? '− ' + ot('planning.addTeamTitle') : '+ ' + ot('planning.addTeam')"></button>
+            <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden text-[11px] font-semibold" role="group">
+              <button type="button"
+                class="px-2.5 py-1"
+                :class="planningCategoryFilterEnabled ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'"
+                @click="planningCategoryFilterEnabled = true"
+                x-text="ot('planning.poolFilter')"></button>
+              <button type="button"
+                class="px-2.5 py-1"
+                :class="!planningCategoryFilterEnabled ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'"
+                @click="planningCategoryFilterEnabled = false"
+                x-text="ot('planning.poolFilterAll')"></button>
+            </div>
+          </div>
+          <p class="mt-1 text-xs text-slate-500" x-text="ot('planning.doublesPartnerHint')"></p>
+          <div class="mt-3 grid gap-3 sm:grid-cols-3" x-show="planningAddTeamOpen">
+            <select class="select select-bordered bg-white/90" x-model="planningNewTeam.player1_id">
+              <option value="" x-text="ot('planning.partner1')"></option>
+              <template x-for="player in planningTeamPartnerOptions(planningNewTeam.player2_id)" :key="'office_team_p1_'+player.id">
+                <option :value="player.id" x-text="planningTeamPartnerLabel(player)"></option>
+              </template>
+            </select>
+            <select class="select select-bordered bg-white/90" x-model="planningNewTeam.player2_id">
+              <option value="" x-text="ot('planning.partner2')"></option>
+              <template x-for="player in planningTeamPartnerOptions(planningNewTeam.player1_id)" :key="'office_team_p2_'+player.id">
+                <option :value="player.id" x-text="planningTeamPartnerLabel(player)"></option>
+              </template>
+            </select>
+            <button type="button" class="btn office-btn-primary" @click="addOfficeTeam()" x-text="ot('planning.addTeam')"></button>
+          </div>
+          <div class="mt-3 space-y-2" x-show="planningTeamsForCategory(planningSelectedCategoryId).length">
+            <template x-for="team in planningTeamsForCategory(planningSelectedCategoryId)" :key="'office_team_'+team.id">
+              <div class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white/90 px-3 py-2 text-sm">
+                <span class="font-semibold text-slate-900 competitor-name" x-text="formatCompetitorName(team.display_name)"></span>
+                <button type="button" class="text-rose-600 text-xs disabled:opacity-40" @click="deleteOfficeTeam(team)" :disabled="!!planningTeamAssignments[team.id]" x-text="ot('planning.deleteTeam')"></button>
+              </div>
+            </template>
+          </div>
+        </div>
+        <div class="mt-6" x-show="!tournamentCategories.length && !categorySetupOpen">
+          <div class="rounded-[20px] border border-slate-200/80 bg-white/70 p-8 text-center text-slate-500" x-text="ot('planning.confirmCategoriesFirst')"></div>
+        </div>
+        <div class="mt-6" x-show="tournamentCategories.length && !planningPlayers.length && !categorySetupOpen">
+          <div class="rounded-[20px] border border-slate-200/80 bg-white/70 p-8 text-center text-slate-500" x-text="ot('planning.addPlayersFirst')"></div>
+        </div>

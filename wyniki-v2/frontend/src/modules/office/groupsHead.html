@@ -1,0 +1,15 @@
+        <div class="office-view__head">
+          <div class="office-view__lead">
+            <div class="office-kicker" x-text="ot('planning.subtitle')"></div>
+            <p x-text="planningSelectedCategoryIsDoubles() ? ot('planning.step1OpenDoubles') : ot('planning.step1Open')"></p>
+          </div>
+          <div class="office-statline">
+            <span><b class="office-mono" x-text="planningHeadlineCompetitorCount()"></b> <span x-text="planningHeadlineCompetitorLabel()"></span></span>
+            <span><b class="office-mono" x-text="planningGroups.length"></b> <span x-text="ot('planning.groups')"></span></span>
+            <span><b class="office-mono" x-text="planningSchedule.length"></b> <span x-text="ot('planning.entries')"></span></span>
+            <span><b class="office-mono" x-text="planningCourts.length"></b> <span x-text="ot('planning.courts')"></span></span>
+          </div>
+          <div class="office-saving" x-show="planningSaving">
+            <span class="loading loading-spinner loading-sm"></span> <span x-text="ot('planning.saving')"></span>
+          </div>
+        </div>
