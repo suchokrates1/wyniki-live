@@ -1,0 +1,212 @@
+"""Office dashboard payload and knockout progress."""
+from __future__ import annotations
+
+from typing import Any
+
+from .phase_codes import is_group_play
+from ..database import (
+    compute_groups_progress,
+    fetch_bracket_groups,
+    fetch_bracket_knockout,
+    fetch_courts_for_tournament,
+    fetch_tournament,
+    fetch_tournament_schedule,
+    get_tournament_court_streams,
+    get_tournament_quick_info,
+    is_group_stage_phase,
+    rows_where,
+    _is_knockout_placeholder_name,
+)
+from ..database.entrant_office import OfficeGroups, office_groups
+from ..db_models import Match
+from ..services.match_result import winner_by_sets
+from .office_result_input import _shown_score
+from .office_values import _bracket_category_from_group, _json_loads, _normalize_int
+
+
+def _group_players_index(tournament_id: int, groups: list[dict[str, Any]]) -> tuple[dict[int, str], OfficeGroups]:
+    """Group names by id, and who is in which group (by entrant id, names as a check)."""
+    return {int(group['id']): group['name'] for group in groups}, office_groups(tournament_id, groups)
+
+
+def _office_match_payload(
+    match: Match,
+    group_lookup: dict[int, str],
+    player_groups: OfficeGroups | None = None,
+) -> dict[str, Any]:
+    sets_history = _json_loads(match.sets_history, [])
+    winner = match.winner_name if match.winner_name in {match.player1_name, match.player2_name} else (
+        winner_by_sets(match.player1_name, match.player2_name, match.player1_sets, match.player2_sets)
+    )
+    group_id = int(match.bracket_group_id) if match.bracket_group_id else None
+    if not group_id and player_groups and is_group_play(match.phase, rematch=False):
+        group_id = player_groups.group_of(match.player1_name, match.player2_name, match.id)
+    group_name = group_lookup.get(group_id) if group_id else None
+    return {
+        "id": match.id,
+        "source": "match",
+        "match_id": match.id,
+        "court_id": match.court_id,
+        "player1_name": match.player1_name,
+        "player2_name": match.player2_name,
+        "winner_name": winner if match.status == 'finished' else None,
+        "status": match.status,
+        "phase": match.phase,
+        "is_group_stage": bool(group_id or is_group_stage_phase(match.phase)),
+        "finish_reason": match.finish_reason or 'normal',
+        "injured_player_name": match.injured_player_name,
+        "result_note": match.result_note,
+        "bracket_group_id": group_id,
+        "group_name": group_name,
+        "category": _bracket_category_from_group(group_name) or match.phase,
+        "player1_sets": match.player1_sets,
+        "player2_sets": match.player2_sets,
+        "sets_history": sets_history,
+        "score_text": _shown_score(match.finish_reason, match.result_note, sets_history),
+        "created_at": match.created_at,
+        "updated_at": match.updated_at,
+    }
+
+
+def _office_knockout_item(
+    slot: dict[str, Any],
+    schedule_entry: dict[str, Any] | None,
+    match_by_id: dict[int, Match],
+) -> dict[str, Any]:
+    match = None
+    match_id = _normalize_int((schedule_entry or {}).get('match_id'), 0)
+    if match_id:
+        match = match_by_id.get(match_id)
+
+    sets_history = _json_loads(match.sets_history, []) if match else []
+    winner_name = (slot.get('winner_name') or '').strip()
+    if match and match.status == 'finished':
+        winner_name = match.winner_name or (
+            winner_by_sets(match.player1_name, match.player2_name, match.player1_sets, match.player2_sets) or ''
+        )
+    player1_name = (slot.get('player1_name') or (schedule_entry or {}).get('player1_name') or '').strip()
+    player2_name = (slot.get('player2_name') or (schedule_entry or {}).get('player2_name') or '').strip()
+    ready = bool(
+        player1_name
+        and player2_name
+        and not _is_knockout_placeholder_name(player1_name)
+        and not _is_knockout_placeholder_name(player2_name)
+    )
+    schedule_status = (schedule_entry or {}).get('status') or 'draft'
+    status = 'completed' if winner_name else schedule_status
+    phase = slot.get('phase') or (schedule_entry or {}).get('phase') or 'Pucharowa'
+    return {
+        "id": int(slot.get('id') or 0),
+        "slot_id": int(slot.get('id') or 0),
+        "source_type": "knockout",
+        "source_ref_id": int(slot.get('id') or 0),
+        "schedule_id": (schedule_entry or {}).get('id'),
+        "match_id": match.id if match else ((schedule_entry or {}).get('match_id') or None),
+        "phase": phase,
+        "category": _bracket_category_from_group(phase),
+        "position": int(slot.get('position') or 1),
+        "winner_to": slot.get('winner_to') or None,
+        "loser_to": slot.get('loser_to') or None,
+        "player1_name": player1_name,
+        "player2_name": player2_name,
+        "winner_name": winner_name or None,
+        "status": status,
+        "schedule_status": schedule_status,
+        "ready": ready,
+        "finish_reason": (match.finish_reason if match else slot.get('finish_reason')) or 'normal',
+        "result_note": (match.result_note if match else slot.get('result_note')),
+        "score_text": _shown_score(match.finish_reason, match.result_note, sets_history) if match else (slot.get('score_summary') or ''),
+        "sets_history": sets_history,
+        "day_date": (schedule_entry or {}).get('day_date') or '',
+        "scheduled_time": (schedule_entry or {}).get('scheduled_time') or '',
+        "court_id": (schedule_entry or {}).get('court_id') or '',
+        "court_label": (schedule_entry or {}).get('court_label') or '',
+        "notes_public": (schedule_entry or {}).get('notes_public') or '',
+        "notes_internal": (schedule_entry or {}).get('notes_internal') or '',
+    }
+
+
+def _build_office_knockout_progress(
+    tournament_id: int,
+    schedule: list[dict[str, Any]],
+    match_by_id: dict[int, Match],
+) -> dict[str, Any]:
+    schedule_by_ref = {
+        int(entry.get('source_ref_id') or 0): entry
+        for entry in schedule
+        if entry.get('source_type') == 'knockout' and entry.get('source_ref_id')
+    }
+    matches = [
+        _office_knockout_item(slot, schedule_by_ref.get(int(slot.get('id') or 0)), match_by_id)
+        for slot in fetch_bracket_knockout(tournament_id)
+    ]
+    matches.sort(
+        key=lambda item: (
+            str(item.get('category') or ''),
+            str(item.get('phase') or ''),
+            int(item.get('position') or 0),
+        )
+    )
+    expected = len(matches)
+    finished = sum(1 for item in matches if item.get('winner_name'))
+    ready = sum(1 for item in matches if item.get('ready') and not item.get('winner_name'))
+    return {
+        "expected_matches": expected,
+        "finished_matches": finished,
+        "remaining_matches": max(expected - finished, 0),
+        "ready_matches": ready,
+        "complete": expected > 0 and finished >= expected,
+        "matches": matches,
+    }
+
+
+def _build_office_dashboard(
+    tournament_id: int,
+    *,
+    groups: list[dict[str, Any]] | None = None,
+    schedule: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    tournament = fetch_tournament(tournament_id)
+    groups = groups if groups is not None else fetch_bracket_groups(tournament_id)
+    group_lookup, player_groups = _group_players_index(tournament_id, groups)
+    progress_by_group = compute_groups_progress(tournament_id, groups)
+    progress_groups = []
+    expected_total = 0
+    finished_total = 0
+
+    match_rows = rows_where(Match, tournament_id=tournament_id)
+    match_by_id = {int(match.id): match for match in match_rows}
+    schedule = schedule if schedule is not None else fetch_tournament_schedule(tournament_id)
+
+    for group in groups:
+        group_id = int(group['id'])
+        expected, finished = progress_by_group.get(group_id, (0, 0))
+        expected_total += expected
+        finished_total += finished
+        progress_groups.append({
+            **group,
+            "category": _bracket_category_from_group(group.get('name')),
+            "expected_matches": expected,
+            "finished_matches": finished,
+            "remaining_matches": max(expected - finished, 0),
+            "complete": expected > 0 and finished >= expected,
+        })
+
+    office_matches = [_office_match_payload(match, group_lookup, player_groups) for match in match_rows]
+    office_matches.sort(key=lambda match: str(match.get('updated_at') or match.get('created_at') or ''), reverse=True)
+    return {
+        "tournament": tournament,
+        "progress": {
+            "expected_matches": expected_total,
+            "finished_matches": finished_total,
+            "remaining_matches": max(expected_total - finished_total, 0),
+            "complete": expected_total > 0 and finished_total >= expected_total,
+            "groups": progress_groups,
+            "knockout": _build_office_knockout_progress(tournament_id, schedule, match_by_id),
+        },
+        "matches": office_matches[:300],
+        "schedule": schedule,
+        "courts": fetch_courts_for_tournament(tournament_id),
+        "quick_info": get_tournament_quick_info(tournament_id),
+        "court_streams": get_tournament_court_streams(tournament_id),
+    }

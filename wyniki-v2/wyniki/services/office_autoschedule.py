@@ -15,7 +15,7 @@ from ..database import (
     unassign_schedule_entry,
 )
 from . import schedule_forecast_views
-from .office_workflow import _build_office_dashboard
+from .office_dashboard import _build_office_dashboard
 
 
 def _player_band(player: dict) -> str:

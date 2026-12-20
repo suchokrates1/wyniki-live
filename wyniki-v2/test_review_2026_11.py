@@ -419,7 +419,7 @@ def test_office_reads_do_not_write_and_dashboard_connection_count_stays_constant
     from werkzeug.security import generate_password_hash
     from wyniki import database
     from wyniki.database import connection as conn_mod
-    from wyniki.services.office_workflow import _build_office_dashboard
+    from wyniki.services.office_dashboard import _build_office_dashboard
 
     with app.app_context():
         tid = database.insert_tournament(

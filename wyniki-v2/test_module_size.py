@@ -28,7 +28,7 @@ RECORDED_LINES = {
     "frontend/src/admin/overlay.js": 1284,
     "frontend/src/modules/office/playersView.js": 1135,
     "frontend/src/modules/office/autoScheduleView.js": 894,
-    "wyniki/services/office_workflow.py": 545,
+    "wyniki/services/office_workflow.py": 349,
     "wyniki/database/connection.py": 847,
     "frontend/src/overlay.js": 525,
     "wyniki/services/director_commands.py": 702,

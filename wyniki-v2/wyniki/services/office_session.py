@@ -7,7 +7,7 @@ from ..database import fetch_tournaments, get_row
 from ..db_models import Tournament
 from . import login_throttle
 from .api_auth import issue_office_token
-from .office_workflow import _build_office_dashboard
+from .office_dashboard import _build_office_dashboard
 
 
 def office_slot_tournaments() -> list[dict]:
