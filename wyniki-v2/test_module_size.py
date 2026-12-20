@@ -21,7 +21,7 @@ NEW_MODULE_LIMIT = 300
 
 # Frozen on 2026-10-02. Not a target.
 RECORDED_LINES = {
-    "wyniki/database/schedule.py": 750,
+    "wyniki/database/schedule.py": 666,
     "frontend/index.html": 1062,
     "frontend/office.html": 1702,
     "wyniki/api/admin_tournaments.py": 410,
