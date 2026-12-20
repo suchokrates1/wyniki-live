@@ -31,6 +31,7 @@ from ..services.umpire_roster import (
     _mobile_schedule_suggestion_payload,
     _resolve_tournament_for_court,
 )
+from .umpire_request import court_lookup_error, query_int, read_json_object
 
 COURT_PIN_MAX_FAILURES = 10
 INTERNAL_ERROR = "Internal error"
@@ -76,7 +77,7 @@ def register(blueprint) -> None:
     def get_court_suggested_match(kort_id: str):
         """Return nearest scheduled match for the selected court and current app time."""
         tournament_id = (
-            request.args.get("tournament_id", type=int)
+            query_int(request.args.get("tournament_id"))
             or get_tournament_id_for_court(kort_id)
             or get_active_tournament_id()
         )
@@ -102,7 +103,9 @@ def register(blueprint) -> None:
 
         if request.method == 'POST':
             try:
-                data = request.get_json(silent=True)
+                data, error = read_json_object(error={"ok": False, "error": "invalid-payload"})
+                if error:
+                    return error
                 if not data:
                     return jsonify({"ok": False, "error": "invalid-payload"}), 400
 
@@ -110,6 +113,8 @@ def register(blueprint) -> None:
                 provided_pin = str(data.get("pin", "")).strip()
                 if not kort_id:
                     return jsonify({"ok": False, "error": "kort_id required"}), 400
+                if court_lookup_error(kort_id):
+                    return jsonify({"ok": False, "error": "invalid-payload"}), 400
 
                 court = get_row(Court, kort_id)
                 if not court:
@@ -123,6 +128,10 @@ def register(blueprint) -> None:
                     if court.pin and provided_pin != court.pin:
                         return jsonify({"ok": False, "error": "invalid-pin", "authorized": False}), 403
 
+                for field in ("surname", "name", "first_name", "last_name", "gender", "category", "country", "country_code"):
+                    value = data.get(field)
+                    if value and not isinstance(value, str):
+                        return jsonify({"ok": False, "error": "invalid-payload"}), 400
                 normalized_player = player_payload(data)
                 if not normalized_player["last_name"] and not normalized_player["name"]:
                     return jsonify({"ok": False, "error": "last_name or surname required"}), 400
@@ -198,7 +207,9 @@ def register(blueprint) -> None:
     @blueprint.route('/courts/<kort_id>/authorize', methods=['POST'])
     def authorize_court(kort_id: str):
         """Verify PIN for court access."""
-        data = request.get_json(silent=True)
+        data, error = read_json_object(error={"ok": False, "authorized": False, "error": "invalid-payload"})
+        if error:
+            return error
         if not data:
             return jsonify({"ok": False, "authorized": False, "error": "invalid-payload"}), 400
 

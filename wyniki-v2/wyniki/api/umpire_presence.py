@@ -1,5 +1,6 @@
 """Heartbeat and director-command delivery for the umpire tablet."""
 from flask import jsonify, request
+from werkzeug.exceptions import BadRequest
 
 from ..config import logger
 from ..db_models import utc_now_iso
@@ -20,7 +21,12 @@ def register(blueprint) -> None:
         Sent every ~2 min regardless of match state, so we always know
         tablet battery level even during breaks between matches.
         """
-        data = request.get_json() or {}
+        try:
+            data = request.get_json() or {}
+        except BadRequest:
+            return jsonify({"error": "Invalid payload"}), 400
+        if not isinstance(data, dict):
+            return jsonify({"error": "Invalid payload"}), 400
         kort_id = normalize_kort_id(data.get('court_id', ''))
         battery_level = data.get('battery_level')
         is_charging = data.get('is_charging')
@@ -121,11 +127,15 @@ def register(blueprint) -> None:
     @blueprint.route('/umpire/commands/<command_id>/ack', methods=['POST'])
     def ack_director_command(command_id: str):
         """Drop a director command after the tablet applied it."""
+        raw = request.get_json(silent=True) or {}
+        body_ok = isinstance(raw, dict)
         session_court_id = court_id_from_bearer() or normalize_kort_id(
-            (request.get_json(silent=True) or {}).get("court_id") or request.args.get("court_id")
+            (raw.get("court_id") if body_ok else None) or request.args.get("court_id")
         )
         access_error = require_court_access(session_court_id)
         if access_error:
             return access_error
+        if not body_ok:
+            return jsonify({"error": "Invalid payload"}), 400
         acked = director_command_broker.ack(command_id, court_id=session_court_id or None)
         return jsonify({"ok": True, "acked": acked}), 200
