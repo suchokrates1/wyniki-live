@@ -28,7 +28,7 @@ from ..database.entrant_profiles import own_match_sides
 from ..database.tournament_titles import title_fields
 from ..services.history_results import result_winner
 from ..services.office_event_broker import emit_office_invalidation
-from ..services.office_workflow import (
+from ..services.office_values import (
     _normalize_bool,
 )
 from ..services.player_profile import build_player_profile

@@ -7,8 +7,8 @@ from ..database import (
     save_knockout_format,
     swap_knockout_players,
 )
+from .office_values import OfficeWorkflowError
 from .office_workflow import (
-    OfficeWorkflowError,
     _build_office_dashboard,
     _create_office_group_match,
     _create_office_knockout_match,

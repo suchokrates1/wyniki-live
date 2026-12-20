@@ -270,7 +270,7 @@ def test_a_doubles_final_advances_when_the_tablet_names_the_partners_the_other_w
 
 
 def test_an_office_result_time_must_be_a_real_timestamp():
-    from wyniki.services.office_workflow import OfficeWorkflowError, _recorded_at
+    from wyniki.services.office_values import OfficeWorkflowError, _recorded_at
 
     assert _recorded_at({}, "2026-11-12T00:00:00+00:00") == "2026-11-12T00:00:00+00:00"
     assert _recorded_at({"ended_at": ""}, "now") == "now"

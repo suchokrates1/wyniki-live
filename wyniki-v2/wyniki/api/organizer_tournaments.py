@@ -16,7 +16,7 @@ from ..database.tournament_titles import title_fields
 from ..services import organizer_auth as auth
 from ..services import tournament_logo, tournament_settings
 from ..services.api_auth import issue_office_token
-from ..services.office_workflow import _normalize_bool
+from ..services.office_values import _normalize_bool
 from . import tournament_setup
 from .organizer_common import guarded_blueprint
 

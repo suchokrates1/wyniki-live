@@ -7,7 +7,7 @@ import requests
 
 from ..config import logger, settings
 from ..services.categories import is_mixed_category, start_group_key
-from ..services.office_workflow import _normalize_int
+from ..services.office_values import _normalize_int
 
 def _normalize_import_gender(value: Any) -> str:
     raw = str(value or '').strip().lower()

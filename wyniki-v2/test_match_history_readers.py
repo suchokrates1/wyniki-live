@@ -153,7 +153,8 @@ def test_an_office_correction_updates_the_match(full_app_with_temp_db):
 def test_a_finished_match_blocks_a_second_result_and_an_open_one_does_not(full_app_with_temp_db):
     """A finished match is the result. An open match is not."""
     from wyniki import database
-    from wyniki.services.office_workflow import OfficeWorkflowError, _create_office_group_match
+    from wyniki.services.office_values import OfficeWorkflowError
+    from wyniki.services.office_workflow import _create_office_group_match
 
     tournament_id = _cup(database, "Duplicate Cup")
     group_id = _group(database, tournament_id, MAJA, HANIA, ZOSIA)

@@ -24,7 +24,8 @@ from ..database import (
 )
 from ..database.errors import StorageError
 from . import schedule_notifications
-from .office_workflow import _build_office_dashboard, _normalize_bool
+from .office_values import _normalize_bool
+from .office_workflow import _build_office_dashboard
 
 logger = structlog.get_logger()
 

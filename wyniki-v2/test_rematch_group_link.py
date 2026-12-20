@@ -125,7 +125,7 @@ def test_a_foreign_match_id_does_not_lend_its_group(app):
         conn.commit()
 
     with app.app_context():
-        from wyniki.services.office_workflow import OfficeWorkflowError
+        from wyniki.services.office_values import OfficeWorkflowError
         with pytest.raises(OfficeWorkflowError) as blocked:
             _update_office_match(tournament_id, foreign_id, {
                 "source": "history",
