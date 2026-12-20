@@ -1,0 +1,91 @@
+    <nav class="office-rail" :class="{'is-resting': officeRailResting}" :aria-label="ot('hero.defaultTitle')" @mouseleave="officeRailResting = false">
+      <div class="office-rail__brand">
+        <template x-if="tournamentMeta?.logo_path">
+          <img :src="tournamentMeta.logo_path" :alt="ot('hero.logoAlt')" class="office-logo">
+        </template>
+        <template x-if="!tournamentMeta?.logo_path">
+          <span class="office-logo office-logo--mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M4.5 6.5c3 2.2 4.7 5.4 4.7 9M19.5 6.5c-3 2.2-4.7 5.4-4.7 9"></path></svg>
+          </span>
+        </template>
+        <span class="office-rail__label office-rail__brandtext">
+          <span class="office-kicker" x-text="ot('hero.defaultTitle')"></span>
+          <span class="office-rail__name" x-text="officeTournamentDisplayName()"></span>
+        </span>
+      </div>
+
+      <div class="office-rail__items">
+        <div class="office-rail__section office-rail__label" x-text="ot('path.sectionSteps')"></div>
+        <template x-for="step in officePathSteps()" :key="'office_step_'+step.view">
+          <button type="button"
+                  class="office-tab office-rail__item office-step"
+                  :class="officeRailStepClass(step)"
+                  :aria-current="officeRailStepCurrent(step)"
+                  :data-step-state="step.state"
+                  @click="openOfficeRailView(step.view, $event)">
+            <span class="office-rail__icon office-step__num" aria-hidden="true" x-text="step.state === 'done' ? '✓' : step.number"></span>
+            <span class="office-rail__label office-step__text">
+              <span class="office-step__title" x-text="step.label"></span>
+              <span class="sr-only" x-text="officePathStateLabel(step)"></span>
+              <span class="office-step__meta" x-show="step.meta" x-text="step.meta"></span>
+            </span>
+          </button>
+        </template>
+        <div class="office-rail__section office-rail__label" x-text="ot('path.sectionTools')"></div>
+        <button type="button" class="office-rail__item" data-tour-start :class="{'is-active': tourActive}" @click="tourActive ? endTour() : startTour(0)">
+          <span class="office-rail__icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.3M12 17h.01"></path></svg>
+          </span>
+          <span class="office-rail__label" x-text="ot('tour.start')"></span>
+        </button>
+        <template x-for="item in officeRailToolItems()" :key="'office_view_'+item.id">
+          <button type="button"
+                  class="office-tab office-rail__item"
+                  :class="officeRailToolClass(item)"
+                  :aria-current="officeRailToolCurrent(item)"
+                  @click="openOfficeRailView(item.id, $event)">
+            <span class="office-rail__icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path :d="item.icon"></path></svg>
+            </span>
+            <span class="office-rail__label" x-text="item.label"></span>
+          </button>
+        </template>
+      </div>
+
+      <div class="office-rail__foot">
+        <div class="office-rail__row">
+          <span class="office-rail__icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"></path></svg>
+          </span>
+          <label class="sr-only" for="officeLangSelectApp" x-text="officeUi().languageSelect"></label>
+          <select id="officeLangSelectApp" class="office-rail__select office-rail__label" x-model="lang" @change="onLangChange()">
+            <option value="pl">Polski</option>
+            <option value="de">Deutsch</option>
+            <option value="en">English</option>
+            <option value="it">Italiano</option>
+            <option value="es">Español</option>
+            <option value="fr">Français</option>
+            <option value="lt">Lietuvių</option>
+          </select>
+        </div>
+        <label class="office-rail__item office-rail__toggle">
+          <span class="office-rail__icon">
+            <input type="checkbox" :checked="notificationsEnabled" @change="toggleNotifications()">
+          </span>
+          <span class="office-rail__label" x-text="ot('hero.notifications')"></span>
+        </label>
+        <button type="button" class="office-rail__item" @click="testNotifications()">
+          <span class="office-rail__icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 16v-5a6 6 0 1 0-12 0v5l-2 2h16l-2-2zM10 20a2 2 0 0 0 4 0"></path></svg>
+          </span>
+          <span class="office-rail__label" x-text="ot('hero.testNotification')"></span>
+        </button>
+        <span class="office-rail__note office-rail__label" x-show="notificationPermission === 'denied'" x-text="ot('hero.browserBlocksNotifications')"></span>
+        <button type="button" class="office-rail__item" @click="logout()">
+          <span class="office-rail__icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"></path></svg>
+          </span>
+          <span class="office-rail__label" x-text="ot('hero.logout')"></span>
+        </button>
+      </div>
+    </nav>

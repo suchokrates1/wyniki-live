@@ -1,0 +1,122 @@
+        <div class="office-toolbar">
+          <div class="office-toolbar__day">
+            <div class="office-daybar__tabs" data-tour="day-tabs" role="tablist" :aria-label="ot('planning.daysNav')" x-show="planningTournamentDays().length">
+                  <template x-for="(day, index) in planningTournamentDays()" :key="'planning_day_tab_'+day">
+                    <button type="button"
+                      class="office-daytab"
+                      role="tab"
+                      :aria-selected="autoDayDate === day"
+                      :class="{'is-active': autoDayDate === day}"
+                      @click="selectPlanningDay(day)">
+                      <span x-text="planningDayLabel(day, index)"></span>
+                      <span class="office-daytab__count" x-show="autoIsPreview()" x-text="planningDayProposalCount(day)"></span>
+                    </button>
+                  </template>
+                </div>
+            <div class="office-daybar__hours" data-tour="day-hours">
+              <svg class="office-daybar__clock" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+              <input type="time" class="input input-bordered input-sm" :aria-label="ot('planning.startTime')" :title="ot('planning.startTime')" x-model="autoStartTime" @change="autoSaveDayHours()">
+              <span aria-hidden="true">–</span>
+              <input type="time" class="input input-bordered input-sm" :aria-label="ot('planning.endTime')" :title="ot('planning.endTime')" x-model="autoEndTime" @change="autoSaveDayHours()">
+            </div>
+          </div>
+
+          <div class="office-toolbar__work">
+            <button type="button" class="office-btn office-btn--primary" data-tour="auto-plan" :class="{'is-busy': autoLoading}" :aria-disabled="autoLoading" @click="autoGenerate('day')">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18M8 14h3M8 17h5"></path></svg>
+              <span x-text="ot('planning.planDay')"></span>
+            </button>
+            <button type="button" class="office-btn office-btn--ghost" data-open-selective-plan :class="{'is-busy': autoLoading}" :aria-disabled="autoLoading" @click="openSelectivePlan($event)" x-text="ot('planning.selectiveOpen')"></button>
+            <div class="office-menu" @click.outside="planningMenuOpen = false" @keydown.escape.stop="closePlanningMenuOnEscape($refs)">
+              <button type="button" class="office-btn office-btn--ghost" x-ref="planningMoreButton" data-tour="planning-more" aria-controls="office-planning-menu" :aria-expanded="planningMenuOpen" @click="planningMenuOpen = !planningMenuOpen">
+                <span x-text="ot('planning.moreActions')"></span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+              </button>
+              <div id="office-planning-menu" class="office-menu__panel" x-show="planningMenuOpen" x-cloak x-transition.opacity.duration.120ms @click="if ($event.target.closest('button')) planningMenuOpen = false">
+                <div class="office-menu__group">
+                  <label class="office-field">
+                    <span class="office-kicker" x-text="ot('planning.scope')"></span>
+                    <select class="select select-bordered select-sm" x-model="autoPhaseScope">
+                      <option value="group" x-text="ot('planning.scopeGroup')"></option>
+                      <option value="knockout" x-text="ot('planning.scopeKnockout')"></option>
+                      <option value="all" x-text="ot('planning.scopeAll')"></option>
+                    </select>
+                  </label>
+                  <button type="button" class="office-menu__item" :class="{'is-busy': autoLoading}" :aria-disabled="autoLoading" @click="autoGenerate('all')" x-text="autoPlanAllLabel()"></button>
+                </div>
+                <div class="office-menu__group">
+                  <button type="button" class="office-menu__item" data-tour="generate" @click="generatePlanningSchedule()" x-text="ot('planning.generateMatches')"></button>
+                  <button type="button" class="office-menu__item" @click="generatePlanningRematch()" x-text="ot('planning.generateRematch')"></button>
+                  <button type="button" class="office-menu__item" :aria-pressed="planningRematchOpen" @click="planningRematchOpen = !planningRematchOpen" x-text="ot('planning.rematchesToggle')"></button>
+                  <button type="button" class="office-menu__item" :aria-pressed="planningManualOpen" @click="planningManualOpen = !planningManualOpen" x-text="planningManualOpen ? ot('planning.hideManual') : ot('planning.showManual')"></button>
+                  <button type="button" class="office-menu__item" data-open-schedule-notes data-tour="notes-open" x-show="!autoIsPreview()" @click="openScheduleNotes({ day: autoDayDate })" x-text="ot('scheduleNotes.openFromSchedule')"></button>
+                </div>
+                <div class="office-menu__group" x-show="planningTournamentDays().length && !autoIsPreview()">
+                  <button type="button" class="office-menu__item office-menu__item--danger" :class="{'is-busy': autoLoading}" :aria-disabled="autoLoading" @click="clearPlanningDay()" x-text="ot('planning.clearDay')"></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="office-toolbar__public">
+            <button type="button" class="office-btn office-btn--ok" data-tour="publish" :class="{'is-busy': planningPublishing}" :aria-disabled="planningPublishing" @click="openPublishModal()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg>
+              <span x-text="ot('planning.publishAll')"></span>
+            </button>
+          </div>
+        </div>
+
+            <div class="office-preview-bar" data-tour="approve" x-show="autoIsPreview()">
+              <span class="office-chip office-chip-knockout font-semibold" x-text="ot('planning.previewMode')"></span>
+              <button type="button" class="btn btn-sm office-btn-primary" :class="{'btn-disabled': autoLoading}" @click="autoApply()" x-text="ot('planning.approveSchedule')"></button>
+              <button type="button" class="btn btn-sm btn-outline bg-white" :class="{'btn-disabled': autoLoading}" @click="autoDiscardProposal()" x-text="ot('planning.discardProposal')"></button>
+              <span class="text-xs text-slate-500" x-text="ot('planning.afterApproveHint')"></span>
+            </div>
+            <div class="rounded-[16px] border border-slate-200/80 bg-white/70 p-3 mb-3" x-show="planningRematchOpen && planningBracketGroups().length">
+              <div class="office-kicker" x-text="ot('planning.rematchGroups')"></div>
+              <p class="mt-1 text-xs text-slate-500" x-text="ot('planning.rematchHint')"></p>
+              <div class="mt-2 flex flex-wrap gap-2">
+                <template x-for="group in planningBracketGroups()" :key="'rematch_group_'+group.id">
+                  <label class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm text-slate-700 cursor-pointer">
+                    <input type="checkbox" class="checkbox checkbox-sm checkbox-primary"
+                           :checked="isPlanningRematchGroupSelected(group.id)"
+                           @change="togglePlanningRematchGroup(group.id, $event.target.checked)">
+                    <span x-text="group.name"></span>
+                  </label>
+                </template>
+              </div>
+            </div>
+
+          <div class="office-panel office-manual" x-show="planningManualOpen" x-cloak>
+            <div class="grid gap-3 lg:grid-cols-6">
+              <input type="date" class="input input-bordered bg-white/90" x-model="planningNewSchedule.day_date">
+              <input type="time" class="input input-bordered bg-white/90" x-model="planningNewSchedule.scheduled_time">
+              <select class="select select-bordered bg-white/90" x-model="planningNewSchedule.court_id">
+                <option value="" x-text="ot('planning.courtQuestion')"></option>
+                <template x-for="court in planningCourts" :key="'office_new_schedule_court_'+court.kort_id">
+                  <option :value="court.kort_id" x-text="planningCourtLabel(court)"></option>
+                </template>
+              </select>
+              <input type="text" class="input input-bordered bg-white/90" :placeholder="ot('planning.categoryPlaceholder')" x-model="planningNewSchedule.category_name">
+              <input type="text" class="input input-bordered bg-white/90" :placeholder="ot('planning.phasePlaceholder')" x-model="planningNewSchedule.phase">
+              <select class="select select-bordered bg-white/90" x-model="planningNewSchedule.status">
+                <template x-for="option in scheduleStatusOptions()" :key="'office_new_status_'+option.value">
+                  <option :value="option.value" x-text="option.label"></option>
+                </template>
+              </select>
+              <select class="select select-bordered bg-white/90 lg:col-span-2" x-model="planningNewSchedule.player1_name">
+                <option value="" x-text="planningScheduleCategoryIsDoubles() ? ot('planning.competitor1') : ot('planning.player1')"></option>
+                <template x-for="name in planningScheduleNameOptions()" :key="'office_new_p1_'+name">
+                  <option :value="name" x-text="name"></option>
+                </template>
+              </select>
+              <select class="select select-bordered bg-white/90 lg:col-span-2" x-model="planningNewSchedule.player2_name">
+                <option value="" x-text="planningScheduleCategoryIsDoubles() ? ot('planning.competitor2') : ot('planning.player2')"></option>
+                <template x-for="name in planningScheduleNameOptions()" :key="'office_new_p2_'+name">
+                  <option :value="name" x-text="name"></option>
+                </template>
+              </select>
+              <input type="text" class="input input-bordered bg-white/90" :placeholder="ot('planning.notesPlaceholder')" x-model="planningNewSchedule.notes_public">
+              <button type="button" class="btn office-btn-primary" @click="addPlanningScheduleEntry()" x-text="ot('planning.add')"></button>
+            </div>
+          </div>

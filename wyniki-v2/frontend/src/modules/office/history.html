@@ -1,0 +1,71 @@
+      <template x-if="activeTab === 'history'">
+      <section class="office-view office-summary-grid" x-transition:enter="office-view-enter" x-transition:enter-start="office-view-enter-from" x-transition:enter-end="office-view-enter-to">
+        <div class="space-y-4">
+          <template x-if="!officeMatches.length">
+            <article class="office-panel rounded-[20px] p-8 text-center text-slate-500">
+              <span x-text="ot('history.empty')"></span>
+            </article>
+          </template>
+          <template x-for="match in officeMatches" :key="`${match.source || 'match'}-${match.id}`">
+            <article class="office-panel office-history-card">
+              <div class="space-y-4">
+                <div class="flex items-center justify-between gap-3 flex-wrap">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="office-chip" :class="officePhaseTone(match)" x-text="officeMatchPhase(match)"></span>
+                    <span class="text-sm text-slate-500" x-text="formatOfficeMatchTime(match)"></span>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-outline bg-white/80" @click="startOfficeEdit(match)" x-text="ot('history.editResult')"></button>
+                </div>
+                <div class="office-history-scoreboard">
+                  <div class="hm-scoreboard" aria-hidden="true">
+                    <div class="hm-player" :class="{ 'hm-player--winner': officeMatchWinner(match) === 'A' }">
+                      <span class="hm-winner-mark" x-show="officeMatchWinner(match) === 'A'" aria-hidden="true"></span>
+                      <span class="hm-winner-mark hm-winner-mark--empty" x-show="officeMatchWinner(match) !== 'A'" aria-hidden="true"></span>
+                      <span class="hm-player-name competitor-name" x-text="formatCompetitorName(match.player1_name || '-')"></span>
+                      <span class="hm-sets">
+                        <template x-for="(set, i) in officeMatchSets(match)" :key="'oa-'+match.id+'-'+i">
+                          <span class="hm-set-cell" :class="{ 'hm-set-cell--won': set.a > set.b, 'hm-set-cell--stb': set.isSuperTB }">
+                            <span x-text="set.isSuperTB ? '['+set.a+']' : set.a"></span><sup class="hm-tb" x-show="set.tb !== null && !set.isSuperTB && set.a < set.b" x-text="set.tb"></sup>
+                          </span>
+                        </template>
+                      </span>
+                    </div>
+                    <div class="hm-player" :class="{ 'hm-player--winner': officeMatchWinner(match) === 'B' }">
+                      <span class="hm-winner-mark" x-show="officeMatchWinner(match) === 'B'" aria-hidden="true"></span>
+                      <span class="hm-winner-mark hm-winner-mark--empty" x-show="officeMatchWinner(match) !== 'B'" aria-hidden="true"></span>
+                      <span class="hm-player-name competitor-name" x-text="formatCompetitorName(match.player2_name || '-')"></span>
+                      <span class="hm-sets">
+                        <template x-for="(set, i) in officeMatchSets(match)" :key="'ob-'+match.id+'-'+i">
+                          <span class="hm-set-cell" :class="{ 'hm-set-cell--won': set.b > set.a, 'hm-set-cell--stb': set.isSuperTB }">
+                            <span x-text="set.isSuperTB ? '['+set.b+']' : set.b"></span><sup class="hm-tb" x-show="set.tb !== null && !set.isSuperTB && set.b < set.a" x-text="set.tb"></sup>
+                          </span>
+                        </template>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </template>
+        </div>
+
+        <aside class="space-y-4">
+          <article class="office-panel rounded-[20px] p-6">
+            <div class="office-kicker" x-text="ot('history.quickGroups')"></div>
+            <div class="mt-4 space-y-3">
+              <template x-for="group in officeGroups" :key="group.id">
+                <div class="rounded-2xl border border-slate-200/80 bg-white/70 p-4">
+                  <div class="flex items-center justify-between gap-3">
+                    <div>
+                      <div class="font-semibold text-slate-800" x-text="officeDisplayLabel(group.name)"></div>
+                      <div class="text-sm text-slate-500" x-text="officeDisplayLabel(group.category) || ot('history.defaultGroup')"></div>
+                    </div>
+                    <span class="office-chip" :class="group.complete ? 'office-chip-group' : 'office-chip-neutral'" x-text="groupCompletionLabel(group)"></span>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </article>
+        </aside>
+      </section>
+      </template>

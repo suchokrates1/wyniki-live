@@ -83,6 +83,12 @@ export function createOfficeScheduleNotesView() {
       }
     },
 
+    scheduleNotesSummaryText() {
+      return this.scheduleNotesPreview?.count
+        ? (this.scheduleNotesPreview.with_notes ? this.ot('scheduleNotes.summaryWithNotes', { count: this.scheduleNotesPreview.count, notes: this.scheduleNotesPreview.with_notes }) : this.ot('scheduleNotes.summary', { count: this.scheduleNotesPreview.count }))
+        : this.ot('scheduleNotes.summaryNone');
+    },
+
     scheduleNotesCanApply() {
       const form = this.scheduleNotesForm;
       if (this.scheduleNotesSaving || !this.scheduleNotesPreview?.count) return false;
