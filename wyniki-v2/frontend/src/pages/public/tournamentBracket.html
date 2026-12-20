@@ -1,0 +1,40 @@
+                    <!-- Sub: Bracket + Podium -->
+                    <section x-show="historySubTab === 'bracket'">
+                        <div x-show="tournamentBracketCategories().length === 0" class="bracket-empty">
+                            <h3 x-text="tr().bracket?.emptyTitle || 'Brak drabinki'"></h3>
+                            <p x-text="tr().bracket?.emptyText || 'Drabinka nie została skonfigurowana'"></p>
+                        </div>
+
+                        <template x-if="tournamentBracketCategories().length > 0">
+                            <div class="bracket-content">
+
+                                <!-- Category sub-tabs -->
+                                <div class="cat-tabs" role="tablist" :aria-label="tr().bracket?.categoryTabsLabel || 'Kategorie turniejowe'">
+                                    <template x-for="cat in tournamentBracketCategories()" :key="'tct-'+cat.name">
+                                        <button class="cat-tab"
+                                                role="tab"
+                                                :id="'tcat-tab-'+cat.name.replace(/\s+/g,'-')"
+                                                :aria-selected="tournamentBracketCategory === cat.name"
+                                                :aria-controls="'tcat-panel-'+cat.name.replace(/\s+/g,'-')"
+                                                :class="{ 'cat-tab--active': tournamentBracketCategory === cat.name }"
+                                                @click="selectTournamentBracketCategory(cat.name)"
+                                                x-text="bracketCategoryLabel(cat.name)">
+                                        </button>
+                                    </template>
+                                </div>
+
+                                <!-- Category panel -->
+                                <template x-for="cat in tournamentBracketCategories()" :key="'tcp-'+cat.name">
+                                    <div x-show="tournamentBracketCategory === cat.name" x-data="{ scope: 'tournament' }"
+                                         role="tabpanel"
+                                         :id="'tcat-panel-'+cat.name.replace(/\s+/g,'-')"
+                                         :aria-labelledby="'tcat-tab-'+cat.name.replace(/\s+/g,'-')">
+
+                                        <!-- @partial bracketPanel -->
+
+                                    </div>
+                                </template>
+
+                            </div>
+                        </template>
+                    </section>

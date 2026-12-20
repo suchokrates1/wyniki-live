@@ -1,0 +1,48 @@
+            <!-- SUB: Live Bracket (active tournament) -->
+            <div x-show="liveSubTab === 'bracket'" role="tabpanel" id="panel-live-bracket" aria-labelledby="tab-live-bracket">
+                <!-- Loading -->
+                <div x-show="bracketLoading" class="loading-state" role="status">
+                    <span class="spinner spinner--large"></span>
+                </div>
+
+                <!-- No bracket configured -->
+                <div x-show="!bracketLoading && bracketCategories().length === 0" class="empty-state">
+                    <div class="empty-state__icon" aria-hidden="true">🏆</div>
+                    <h2 class="empty-state__title" x-text="tr().bracket?.emptyTitle || 'Brak drabinki'"></h2>
+                    <p class="empty-state__text" x-text="tr().bracket?.emptyText || 'Drabinka turniejowa nie została jeszcze skonfigurowana'"></p>
+                </div>
+
+                <!-- Bracket with category tabs -->
+                <template x-if="bracketCategories().length > 0">
+                    <div class="bracket-content">
+
+                        <!-- Category sub-tabs -->
+                        <div class="cat-tabs" role="tablist" :aria-label="tr().bracket?.categoryTabsLabel || 'Kategorie turniejowe'">
+                            <template x-for="cat in bracketCategories()" :key="'ct-'+cat.name">
+                                <button class="cat-tab"
+                                        role="tab"
+                                        :id="'cat-tab-'+cat.name.replace(/\s+/g,'-')"
+                                        :aria-selected="bracketCategory === cat.name"
+                                        :aria-controls="'cat-panel-'+cat.name.replace(/\s+/g,'-')"
+                                        :class="{ 'cat-tab--active': bracketCategory === cat.name }"
+                                        @click="selectLiveBracketCategory(cat.name)"
+                                        x-text="bracketCategoryLabel(cat.name)">
+                                </button>
+                            </template>
+                        </div>
+
+                        <!-- Category panel -->
+                        <template x-for="cat in bracketCategories()" :key="'cp-'+cat.name">
+                            <div x-show="bracketCategory === cat.name" x-data="{ scope: 'live' }"
+                                 role="tabpanel"
+                                 :id="'cat-panel-'+cat.name.replace(/\s+/g,'-')"
+                                 :aria-labelledby="'cat-tab-'+cat.name.replace(/\s+/g,'-')">
+
+                                <!-- @partial bracketPanel -->
+
+                            </div>
+                        </template>
+
+                    </div>
+                </template>
+            </div><!-- end SUB: bracket -->

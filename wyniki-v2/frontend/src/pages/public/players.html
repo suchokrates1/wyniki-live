@@ -1,0 +1,100 @@
+            <!-- ======= TAB: PLAYERS ======= -->
+            <div x-show="activeTab === 'players'" id="panel-main-players" role="tabpanel" aria-labelledby="tab-main-players">
+                <h2 x-show="!selectedPlayerId" class="section-heading" x-text="tr().playerSection?.title || 'Baza zawodników'"></h2>
+
+                <!-- Search + filters (hidden when profile is open) -->
+                <div x-show="!selectedPlayerId" class="player-filters">
+                    <div class="search-field search-field--players">
+                        <input type="search" id="player-search-input" class="player-search"
+                               :aria-label="tr().playerSection?.searchPlaceholder || 'Szukaj zawodnika...'"
+                               placeholder=" "
+                               x-model="playerSearch"
+                               @input="filterPlayers()">
+                        <span class="search-field__hint" aria-hidden="true" x-text="tr().playerSection?.searchPlaceholder || 'Szukaj zawodnika...'"></span>
+                    </div>
+                    <div class="player-filter-btns" role="group" :aria-label="tr().playerSection?.genderFilter || 'Filtr płci'">
+                        <button class="filter-btn" :class="{ 'filter-btn--active': playerGender === '' }" :aria-pressed="playerGender === ''" @click="playerGender = ''; filterPlayers()"
+                                x-text="tr().playerSection?.all || 'Wszyscy'"></button>
+                        <button class="filter-btn" :class="{ 'filter-btn--active': playerGender === 'M' }" :aria-pressed="playerGender === 'M'" @click="playerGender = 'M'; filterPlayers()"
+                                x-text="tr().playerSection?.men || 'Mężczyźni'"></button>
+                        <button class="filter-btn" :class="{ 'filter-btn--active': playerGender === 'F' }" :aria-pressed="playerGender === 'F'" @click="playerGender = 'F'; filterPlayers()"
+                                x-text="tr().playerSection?.women || 'Kobiety'"></button>
+                    </div>
+                </div>
+                <!-- built only on this tab: a hidden filter <select> leaves VoiceOver (WebKit) stuck in a
+                     phantom "menu" for the rest of the page, as on the live results -->
+                <template x-if="activeTab === 'players'">
+                    <div x-show="!selectedPlayerId" class="player-filters player-filters--row2">
+                        <!-- the lists are named by hidden text (aria-labelledby), with no stop of its own -->
+                        <span class="sr-only" id="player-country-label" aria-hidden="true" x-text="tr().playerProfile?.country || 'Kraj'"></span>
+                        <select id="player-country-select" class="player-dropdown" aria-labelledby="player-country-label" x-model="playerCountry" @change="filterPlayers()">
+                            <option value="" x-text="(tr().playerSection?.allCountries || 'Wszystkie kraje') + ' (' + allPlayers.length + ')'"></option>
+                            <template x-for="opt in playerCountryOptions()" :key="forKey('pc', opt.code)">
+                                <option :value="opt.code" x-text="opt.code + ' (' + opt.count + ')'"></option>
+                            </template>
+                        </select>
+                        <span class="sr-only" id="player-category-label" aria-hidden="true" x-text="tr().playerProfile?.category || 'Kategoria'"></span>
+                        <select id="player-category-select" class="player-dropdown" aria-labelledby="player-category-label" x-model="playerCategory" @change="filterPlayers()">
+                            <option value="" x-text="(tr().playerSection?.allCategories || 'Wszystkie kategorie') + ' (' + allPlayers.length + ')'"></option>
+                            <template x-for="opt in playerCategoryOptions()" :key="forKey('pcat', opt.name)">
+                                <option :value="opt.name" x-text="categoryFilterOptionLabel(opt.name) + ' (' + opt.count + ')'"></option>
+                            </template>
+                        </select>
+                    </div>
+                </template>
+
+                <!-- Players list -->
+                <div class="player-list" x-show="!selectedPlayerId">
+                    <template x-for="p in filteredPlayers" :key="forKey('pl', p.global_player_id, p.id)">
+                        <div class="player-card player-card--clickable" @click="openPlayerProfile(p.global_player_id || p.id, !!p.global_player_id)" role="button" tabindex="0" @keydown.enter="openPlayerProfile(p.global_player_id || p.id, !!p.global_player_id)" :aria-label="[playerListName(p), p.category, matchesCountText(p.matches_played)].filter(Boolean).join(' – ')">
+                            <div class="player-card__main">
+                                <img class="player-card__flag" x-show="p.country" :src="codeToFlag(p.country)" :alt="p.country" width="20" height="15">
+                                <span class="player-card__name" x-text="playerListName(p)"></span>
+                                <span class="player-card__cat" x-show="formatPlayerClassification(p.category)" x-text="formatPlayerClassification(p.category)"></span>
+                                <span class="player-card__gender" x-show="p.gender" x-text="p.gender === 'M' ? (tr().playerSection?.genderShortM || 'M') : (tr().playerSection?.genderShortF || 'K')"></span>
+                            </div>
+                            <div class="player-card__stats">
+                                <span class="player-card__stat">
+                                    <span class="player-card__stat-val" x-text="p.matches_played"></span>
+                                    <span class="player-card__stat-label" x-text="matchesCountWord(p.matches_played)"></span>
+                                </span>
+                                <span class="player-card__stat player-card__stat--wins">
+                                    <span class="player-card__stat-val" x-text="p.wins"></span>
+                                    <span class="player-card__stat-label" x-text="tr().playerSection?.winsLabel || 'W'"></span>
+                                </span>
+                                <span class="player-card__stat player-card__stat--losses">
+                                    <span class="player-card__stat-val" x-text="p.losses"></span>
+                                    <span class="player-card__stat-label" x-text="tr().playerSection?.lossesLabel || 'L'"></span>
+                                </span>
+                            </div>
+                        </div>
+                    </template>
+                    <div x-show="filteredPlayers.length === 0 && !playersLoading" class="empty-state">
+                        <p x-text="tr().playerSection?.noResults || 'Brak wyników'"></p>
+                    </div>
+                    <div x-show="playersLoading" class="loading-state"><span class="spinner spinner--large"></span></div>
+                </div>
+
+                <!-- Player Profile View -->
+                <div x-show="selectedPlayerId" class="pp">
+                    <!-- Back button -->
+                    <button class="pp-back" @click="closePlayerProfile()" :aria-label="tr().playerProfile?.back || 'Powrót do listy zawodników'">
+                        <span aria-hidden="true">←</span> <span x-text="tr().playerProfile?.back || 'Powrót do listy'"></span>
+                    </button>
+
+                    <div x-show="playerProfileLoading" class="loading-state"><span class="spinner spinner--large"></span></div>
+
+                    <template x-if="playerProfile && !playerProfileLoading">
+                        <div x-data="{ p: null }" x-effect="p = profileViewModel()">
+                            <template x-if="p">
+                                <!-- @partial playerProfile -->
+                            </template>
+                        </div>
+                    </template>
+
+                    <div x-show="!playerProfile && !playerProfileLoading" class="empty-state">
+                        <p x-text="tr().playerProfile?.notFound || 'Player not found'">Player not found</p>
+                    </div>
+                </div>
+
+            </div><!-- end TAB: PLAYERS -->

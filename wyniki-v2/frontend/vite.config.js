@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import path from 'path';
+import { htmlIncludesPlugin } from './htmlIncludesPlugin.js';
 
 const buildTag = process.env.VITE_BUILD_TAG ? `-${process.env.VITE_BUILD_TAG}` : '';
 
@@ -7,6 +8,7 @@ export default defineConfig({
   root: '.',
   base: '/',
   publicDir: 'public',
+  plugins: [htmlIncludesPlugin({ root: path.resolve(__dirname) })],
   build: {
     outDir: '../wyniki/static',
     emptyOutDir: true,
