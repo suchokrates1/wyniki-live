@@ -13,6 +13,10 @@ _SCORE_COUNTERS = (
     "player1_sets", "player2_sets", "player1_games", "player2_games",
     "player1_points", "player2_points",
 )
+_STATISTICS_FIELDS = (
+    "aces", "double_faults", "winners", "forced_errors", "unforced_errors",
+    "first_serves", "first_serves_in", "first_serve_percentage",
+)
 _CONFIG_INTS = (
     "games_per_set", "sets_to_win", "tiebreak_points", "super_tiebreak_points", "tiebreak_at_games",
 )
@@ -79,9 +83,9 @@ def create_payload_error(data: dict) -> str | None:
     for key in ("court_id", "player1_name", "player2_name"):
         if key not in data or data.get(key) is None or sqlite_bind_fails(data.get(key)):
             return "Invalid payload"
-    if "score" in data and not isinstance(data.get("score"), dict):
+    score = data.get("score", {})
+    if not isinstance(score, dict):
         return "Invalid payload"
-    score = data.get("score") if isinstance(data.get("score"), dict) else {}
     for key in _SCORE_COUNTERS:
         if key in score and (isinstance(score[key], (dict, list)) or sqlite_int_overflow(score[key])):
             return "Invalid payload"
@@ -115,10 +119,12 @@ def statistics_payload_error(data: dict) -> str | None:
     if isinstance(match_id, dict) or sqlite_int_overflow(match_id):
         return "Invalid payload"
     for side in ("player1_stats", "player2_stats"):
-        if side in data and not isinstance(data.get(side), dict):
+        stats = data.get(side, {})
+        if not isinstance(stats, dict):
             return "Invalid payload"
-        stats = data.get(side) if isinstance(data.get(side), dict) else {}
-        for value in stats.values():
+        # Only the stored fields: any other key is ignored, whatever it holds.
+        for key in _STATISTICS_FIELDS:
+            value = stats.get(key)
             if isinstance(value, (dict, list)) or sqlite_int_overflow(value):
                 return "Invalid payload"
     duration = data.get("match_duration_ms")
