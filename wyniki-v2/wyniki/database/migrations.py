@@ -43,7 +43,7 @@ def _baseline(cursor: sqlite3.Cursor) -> None:
 
 
 def _clear_default_schedule_notes(cursor: sqlite3.Cursor) -> Any:
-    from .schedule import clear_default_schedule_notes
+    from .schedule_notes import clear_default_schedule_notes
 
     return clear_default_schedule_notes(cursor)
 

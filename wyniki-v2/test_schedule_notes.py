@@ -28,7 +28,7 @@ def test_generated_matches_have_no_note_and_old_automatic_notes_are_cleared(db):
     with db.db_conn() as conn:
         conn.execute("UPDATE tournament_schedule SET notes_public = ? WHERE id = ?", (db.DEFAULT_GROUP_SCHEDULE_NOTE_PL, rows[0]["id"]))
         conn.execute("UPDATE tournament_schedule SET notes_public = ? WHERE id = ?", (typed, rows[1]["id"]))
-        from wyniki.database.schedule import clear_default_schedule_notes
+        from wyniki.database.schedule_notes import clear_default_schedule_notes
 
         assert clear_default_schedule_notes(conn.cursor()) == 1
         conn.commit()

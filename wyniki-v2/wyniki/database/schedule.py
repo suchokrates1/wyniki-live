@@ -46,34 +46,13 @@ from .schedule_replace import (
     replace_unplayed_group_schedule as replace_unplayed_group_schedule,
 )
 from .schedule_publish import publish_tournament_schedule as publish_tournament_schedule
-
-DEFAULT_GROUP_SCHEDULE_NOTE_PL = "Godzina orientacyjna zostanie podana przez biuro zawodow"
-
-DEFAULT_KNOCKOUT_SCHEDULE_NOTE_PL = "Mecz fazy pucharowej - godzina do potwierdzenia"
-
-DEFAULT_GROUP_SCHEDULE_NOTE_DE = "Orientierungszeit wird vom Turnierbüro bekannt gegeben"
-
-DEFAULT_KNOCKOUT_SCHEDULE_NOTE_DE = "Pokalspiel – Uhrzeit noch zu bestätigen"
-
-# Former automatic notes. New matches get no note: the public page already says a time is
-# still to be confirmed, and a note stays on the match after it is placed.
-DEFAULT_SCHEDULE_NOTES = (
-    DEFAULT_GROUP_SCHEDULE_NOTE_PL,
-    DEFAULT_KNOCKOUT_SCHEDULE_NOTE_PL,
-    DEFAULT_GROUP_SCHEDULE_NOTE_DE,
-    DEFAULT_KNOCKOUT_SCHEDULE_NOTE_DE,
+from .schedule_notes import (
+    DEFAULT_GROUP_SCHEDULE_NOTE_DE as DEFAULT_GROUP_SCHEDULE_NOTE_DE,
+    DEFAULT_GROUP_SCHEDULE_NOTE_PL as DEFAULT_GROUP_SCHEDULE_NOTE_PL,
+    DEFAULT_KNOCKOUT_SCHEDULE_NOTE_DE as DEFAULT_KNOCKOUT_SCHEDULE_NOTE_DE,
+    DEFAULT_KNOCKOUT_SCHEDULE_NOTE_PL as DEFAULT_KNOCKOUT_SCHEDULE_NOTE_PL,
+    DEFAULT_SCHEDULE_NOTES as DEFAULT_SCHEDULE_NOTES,
+    apply_schedule_notes as apply_schedule_notes,
+    clear_default_schedule_notes as clear_default_schedule_notes,
 )
-
-
-def clear_default_schedule_notes(cursor) -> int:
-    """Remove the former automatic notes from matches not played yet (typed notes stay)."""
-    placeholders = ",".join("?" for _ in DEFAULT_SCHEDULE_NOTES)
-    cursor.execute(
-        f"UPDATE tournament_schedule SET notes_public = '' WHERE match_id IS NULL AND notes_public IN ({placeholders})",
-        DEFAULT_SCHEDULE_NOTES,
-    )
-    return cursor.rowcount
-
-
-from .schedule_notes import apply_schedule_notes as apply_schedule_notes
 
