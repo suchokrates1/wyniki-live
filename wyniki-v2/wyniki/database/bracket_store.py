@@ -2,6 +2,8 @@
 from ..config import logger
 from ..services.teams import DEFAULT_PLAY_FORMAT, normalize_play_format
 from .connection import db_conn
+from .schedule_knockout import ensure_knockout_schedule_entries
+from .schedule_removed import clear_removed_fixtures
 
 
 def _iter_group_competitors(group: dict) -> list[dict[str, int | None]]:
@@ -241,8 +243,6 @@ def fetch_bracket_knockout(tournament_id: int) -> list[dict]:
 
 # Imported last: categories imports fetch_bracket_groups from this module.
 from .categories import migrate_tournament_categories_from_legacy  # noqa: E402
-from .schedule_knockout import ensure_knockout_schedule_entries
-from .schedule_removed import clear_removed_fixtures
 # Imported last: schedule_group reads groups through fetch_bracket_groups.
 from .schedule_group import ensure_group_schedule_entries  # noqa: E402
 # maybe_generate reads groups through this module, so the import stays last.

@@ -445,9 +445,9 @@ def test_office_reads_do_not_write_and_dashboard_connection_count_stays_constant
 
     # Patch db_conn in modules invoked by _build_office_dashboard
     from wyniki.database import bracket_progress as progress_mod, bracket_store as store_mod, courts as courts_mod, court_streams as streams_mod
-    from wyniki.database import schedule as sched_mod, schedule_read as read_mod, tournaments as tourn_mod
+    from wyniki.database import schedule_read as read_mod, tournaments as tourn_mod
 
-    for mod in (progress_mod, store_mod, courts_mod, streams_mod, sched_mod, read_mod, tourn_mod):
+    for mod in (progress_mod, store_mod, courts_mod, streams_mod, read_mod, tourn_mod):
         if hasattr(mod, "db_conn"):
             monkeypatch.setattr(mod, "db_conn", counting_conn)
 
