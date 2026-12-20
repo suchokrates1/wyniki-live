@@ -2,26 +2,15 @@
 from __future__ import annotations
 
 import json
-import re
 
 from flask import Blueprint, g, jsonify, request
 
 from ..database import (
-    apply_autoschedule_placements,
     confirm_all_knockout_formats,
-    fetch_courts_for_tournament,
-    fetch_players,
-    generate_autoschedule_proposal,
-    get_autoscheduler_config,
     knockout_format_overview,
-    move_schedule_entry_with_cascade,
-    reflow_placed_schedule,
-    save_autoscheduler_config,
     save_knockout_format,
     swap_knockout_players,
-    unassign_schedule_entry,
 )
-from ..services import schedule_forecast_views
 from ..services.api_auth import require_office_access
 from ..services.office_errors import office_error_code
 from ..services.office_event_broker import emit_office_invalidation
@@ -31,10 +20,10 @@ from ..services.office_workflow import (
     _build_office_dashboard,
     _create_office_group_match,
     _create_office_knockout_match,
-    _normalize_int,
     _update_office_match,
 )
 from ..utils import json_no_cache as _json_no_cache
+from . import office_autoschedule as office_autoschedule_routes
 from . import office_planning as office_planning_routes
 from . import office_schedule as office_schedule_routes
 from . import office_session as office_session_routes
@@ -200,110 +189,24 @@ blueprint.add_url_rule(
 )
 
 
-@blueprint.route('/<int:slot>/autoschedule/config', methods=['GET'])
-def office_autoschedule_config(slot: int):
-    """Return auto-scheduler config plus available courts and detected category bands."""
-    tournament_id = g.office_tournament_id
-    config = get_autoscheduler_config(tournament_id)
-    courts = fetch_courts_for_tournament(tournament_id)
-    bands = sorted({
-        band
-        for player in fetch_players(tournament_id)
-        for band in [_player_band(player)]
-        if band
-    })
-    suggested = schedule_forecast_views.suggested_slot_minutes_safe()
-    return _json_no_cache({"config": config, "courts": courts, "bands": bands, "suggested_slot_minutes": suggested})
-
-
-def _player_band(player: dict) -> str:
-    match = re.search(r"B\s*([1-4])", str(player.get('category') or '').upper())
-    return f"B{match.group(1)}" if match else ""
-
-
-@blueprint.route('/<int:slot>/autoschedule/config', methods=['PUT'])
-def office_autoschedule_config_save(slot: int):
-    """Persist auto-scheduler config (court mapping, slot minutes, start time, rest)."""
-    tournament_id = g.office_tournament_id
-    data = request.get_json(silent=True) or {}
-    config = save_autoscheduler_config(tournament_id, data)
-    schedule = reflow_placed_schedule(tournament_id)
-    return _json_no_cache({"config": config, "schedule": schedule})
-
-
-@blueprint.route('/<int:slot>/autoschedule/generate', methods=['POST'])
-def office_autoschedule_generate(slot: int):
-    """Build a non-persisted auto-placement proposal to review on the board."""
-    data = request.get_json(silent=True) or {}
-    b1_court_ids = data.get('b1_court_ids') if isinstance(data.get('b1_court_ids'), list) else None
-    proposal = generate_autoschedule_proposal(
-        g.office_tournament_id,
-        start_time=(data.get('start_time') or None),
-        b1_court_id=(data.get('b1_court_id') or None),
-        b1_court_ids=b1_court_ids,
-        day_date=(data.get('day_date') or None),
-        phases=data.get('phases') if isinstance(data.get('phases'), list) else None,
-        end_time=(data.get('end_time') or None),
-        mode=(data.get('mode') or 'day'),
-        categories=data.get('categories') if isinstance(data.get('categories'), list) else None,
-        category_court_ids=data.get('category_court_ids') if isinstance(data.get('category_court_ids'), dict) else None,
-    )
-    return _json_no_cache(proposal)
-
-
-@blueprint.route('/<int:slot>/autoschedule/apply', methods=['POST'])
-def office_autoschedule_apply(slot: int):
-    """Persist a reviewed set of placements to the schedule."""
-    tournament_id = g.office_tournament_id
-    data = request.get_json(silent=True) or {}
-    placements = data.get('placements')
-    if not isinstance(placements, list) or not placements:
-        return jsonify({"error": "No placements provided"}), 400
-    schedule = apply_autoschedule_placements(tournament_id, placements)
-    return _json_no_cache({
-        "schedule": schedule,
-        "dashboard": _build_office_dashboard(tournament_id, schedule=schedule),
-    })
-
-
-@blueprint.route('/<int:slot>/autoschedule/move', methods=['POST'])
-def office_autoschedule_move(slot: int):
-    """Move one match to a court/time. Other matches keep their times."""
-    tournament_id = g.office_tournament_id
-    data = request.get_json(silent=True) or {}
-    schedule_id = _normalize_int(data.get('schedule_id'), 0)
-    if not schedule_id:
-        return jsonify({"error": "schedule_id is required"}), 400
-    schedule = move_schedule_entry_with_cascade(
-        tournament_id,
-        schedule_id,
-        court_id=str(data.get('court_id') or ''),
-        scheduled_time=(data.get('scheduled_time') or None),
-        day_date=(data.get('day_date') or None),
-    )
-    return _json_no_cache({
-        "schedule": schedule,
-        "dashboard": _build_office_dashboard(tournament_id, schedule=schedule),
-    })
-
-
-@blueprint.route('/<int:slot>/autoschedule/unassign', methods=['POST'])
-def office_autoschedule_unassign(slot: int):
-    """Return a match to the unassigned pool (clear court and time)."""
-    tournament_id = g.office_tournament_id
-    data = request.get_json(silent=True) or {}
-    schedule_id = _normalize_int(data.get('schedule_id'), 0)
-    if not schedule_id:
-        return jsonify({"error": "schedule_id is required"}), 400
-    schedule = unassign_schedule_entry(
-        tournament_id,
-        schedule_id,
-        day_date=(data.get('day_date') or None),
-    )
-    return _json_no_cache({
-        "schedule": schedule,
-        "dashboard": _build_office_dashboard(tournament_id, schedule=schedule),
-    })
+blueprint.add_url_rule(
+    '/<int:slot>/autoschedule/config', view_func=office_autoschedule_routes.office_autoschedule_config, methods=['GET'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/autoschedule/config', view_func=office_autoschedule_routes.office_autoschedule_config_save, methods=['PUT'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/autoschedule/generate', view_func=office_autoschedule_routes.office_autoschedule_generate, methods=['POST'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/autoschedule/apply', view_func=office_autoschedule_routes.office_autoschedule_apply, methods=['POST'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/autoschedule/move', view_func=office_autoschedule_routes.office_autoschedule_move, methods=['POST'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/autoschedule/unassign', view_func=office_autoschedule_routes.office_autoschedule_unassign, methods=['POST'],
+)
 
 
 blueprint.add_url_rule(
