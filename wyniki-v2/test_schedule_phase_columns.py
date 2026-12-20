@@ -41,7 +41,7 @@ def test_two_spellings_of_the_same_final_are_one_row(conn):
         )
     conn.commit()
     from wyniki.database.connection import db_conn
-    from wyniki.database.schedule import _prune_duplicate_schedule_entries
+    from wyniki.database.schedule_prune import _prune_duplicate_schedule_entries
 
     with db_conn() as writing:
         deleted = _prune_duplicate_schedule_entries(writing.cursor(), 50)
@@ -59,7 +59,7 @@ def test_two_groups_finals_stay_two_matches(conn):
         )
     conn.commit()
     from wyniki.database.connection import db_conn
-    from wyniki.database.schedule import _prune_duplicate_schedule_entries
+    from wyniki.database.schedule_prune import _prune_duplicate_schedule_entries
 
     with db_conn() as writing:
         deleted = _prune_duplicate_schedule_entries(writing.cursor(), 50)
@@ -77,7 +77,7 @@ def test_two_spellings_of_one_groups_final_are_one_row(conn):
         )
     conn.commit()
     from wyniki.database.connection import db_conn
-    from wyniki.database.schedule import _prune_duplicate_schedule_entries
+    from wyniki.database.schedule_prune import _prune_duplicate_schedule_entries
 
     with db_conn() as writing:
         deleted = _prune_duplicate_schedule_entries(writing.cursor(), 50)
@@ -95,7 +95,7 @@ def test_a_consolation_final_is_not_the_main_final(conn):
         )
     conn.commit()
     from wyniki.database.connection import db_conn
-    from wyniki.database.schedule import _prune_duplicate_schedule_entries
+    from wyniki.database.schedule_prune import _prune_duplicate_schedule_entries
 
     with db_conn() as writing:
         deleted = _prune_duplicate_schedule_entries(writing.cursor(), 50)
@@ -123,7 +123,7 @@ def test_a_coded_draft_repeats_an_unlabeled_completed_row(conn):
     )
     conn.commit()
     from wyniki.database.connection import db_conn
-    from wyniki.database.schedule import _prune_duplicate_schedule_entries
+    from wyniki.database.schedule_prune import _prune_duplicate_schedule_entries
 
     with db_conn() as writing:
         deleted = _prune_duplicate_schedule_entries(writing.cursor(), 50)
@@ -148,7 +148,7 @@ def test_the_same_word_in_two_categories_is_two_matches(conn):
         )
     conn.commit()
     from wyniki.database.connection import db_conn
-    from wyniki.database.schedule import _prune_duplicate_schedule_entries
+    from wyniki.database.schedule_prune import _prune_duplicate_schedule_entries
 
     with db_conn() as writing:
         deleted = _prune_duplicate_schedule_entries(writing.cursor(), 50)

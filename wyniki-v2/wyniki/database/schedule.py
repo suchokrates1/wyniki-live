@@ -1,7 +1,7 @@
 """Database access layer submodule."""
 import json
 import sqlite3
-from datetime import datetime, UTC
+from datetime import datetime
 from typing import Any
 
 from ..config import logger
@@ -12,7 +12,7 @@ from ..services.teams import (
 )
 from .connection import _utc_now, db_conn, fetch_app_settings, upsert_app_settings
 from .write_conn import join_conn
-from .entrant_reads import _as_id, pair_clause_for, schedule_pair
+from .entrant_reads import pair_clause_for, schedule_pair
 from .linked_entrants import copy_linked_entrant_ids
 from .errors import StorageError
 from .courts import fetch_courts_for_tournament
@@ -21,6 +21,28 @@ from .schedule_read import (
     build_public_schedule_payload as build_public_schedule_payload,
     fetch_tournament_schedule,
     find_suggested_schedule_match as find_suggested_schedule_match,
+)
+from .schedule_days import (
+    _knockout_schedule_day_for_tournament,
+    _schedule_day_for_tournament,
+)
+from .schedule_prune import (
+    _prune_duplicate_schedule_entries,
+    _schedule_entry_is_assigned,
+    _schedule_entry_is_unplaced as _schedule_entry_is_unplaced,
+)
+from .schedule_removed import (
+    _group_fixture_key,
+    _knockout_fixture_key,
+    _remember_removed_fixtures,
+    clear_removed_fixtures as clear_removed_fixtures,
+    load_removed_fixtures,
+)
+from .schedule_write import (
+    delete_tournament_schedule_entry as delete_tournament_schedule_entry,
+    set_schedule_entry_court as set_schedule_entry_court,
+    update_tournament_schedule_entry as update_tournament_schedule_entry,
+    upsert_tournament_schedule_entries as upsert_tournament_schedule_entries,
 )
 
 DEFAULT_GROUP_SCHEDULE_NOTE_PL = "Godzina orientacyjna zostanie podana przez biuro zawodow"
@@ -126,20 +148,6 @@ def ensure_group_rematch_schedule_entries(
         logger.error("ensure_group_rematch_schedule_error", error=str(e), tournament_id=tournament_id)
         raise StorageError("ensure_group_rematch_schedule_entries") from e
 
-def _schedule_day_for_tournament(cursor: sqlite3.Cursor, tournament_id: int) -> str:
-    cursor.execute("SELECT start_date FROM tournaments WHERE id = ?", (tournament_id,))
-    row = cursor.fetchone()
-    return str(row["start_date"] if row and row["start_date"] else datetime.now(UTC).date().isoformat())
-
-def _knockout_schedule_day_for_tournament(cursor: sqlite3.Cursor, tournament_id: int) -> str:
-    """Prefer tournament end_date for knockout schedule entries when it differs from start_date."""
-    cursor.execute("SELECT start_date, end_date FROM tournaments WHERE id = ?", (tournament_id,))
-    row = cursor.fetchone()
-    start = str(row["start_date"] or "") if row else ""
-    end = str(row["end_date"] or "") if row else ""
-    if end and end != start:
-        return end
-    return start or datetime.now(UTC).date().isoformat()
 
 def _autoschedule_phases_include_knockout(phases: list[str] | None) -> bool:
     if not phases:
@@ -147,319 +155,8 @@ def _autoschedule_phases_include_knockout(phases: list[str] | None) -> bool:
     wanted = {str(token).strip().lower() for token in phases}
     return bool({"knockout", "pucharowa", "knockouts", "all", "wszystko"} & wanted)
 
-def _schedule_entry_is_assigned(court_id: Any, scheduled_time: Any) -> bool:
-    return bool(str(court_id or "").strip() and str(scheduled_time or "").strip())
-
-def _schedule_entry_is_unplaced(
-    *,
-    court_id: Any,
-    scheduled_time: Any,
-    match_id: Any = None,
-    status: Any = None,
-) -> bool:
-    """True when a schedule row still belongs in the unassigned pool."""
-    if match_id not in (None, "", 0):
-        return False
-    if str(status or "").strip().lower() == "completed":
-        return False
-    return not _schedule_entry_is_assigned(court_id, scheduled_time)
-
-def _schedule_entry_priority(row: sqlite3.Row | dict[str, Any]) -> tuple[int, int, int, int]:
-    """Higher tuple values mean the row should be kept over duplicates."""
-    has_match = row["match_id"] not in (None, "", 0) if isinstance(row, dict) else row["match_id"] is not None
-    assigned = _schedule_entry_is_assigned(row["court_id"], row["scheduled_time"])
-    has_group = row["bracket_group_id"] not in (None, "", 0) if isinstance(row, dict) else row["bracket_group_id"] is not None
-    row_id = int(row["id"] or 0)
-    return (
-        1 if has_match else 0,
-        1 if assigned else 0,
-        1 if has_group else 0,
-        -row_id,
-    )
-
-def _entrant_pair(row: dict[str, Any]) -> frozenset[int] | None:
-    first, second = row.get("entrant1_id"), row.get("entrant2_id")
-    if not first or not second or int(first) == int(second):
-        return None
-    return frozenset((int(first), int(second)))
 
 
-def _rows_are_one_fixture(left: dict[str, Any], right: dict[str, Any]) -> bool:
-    """The same pair's two rows are one fixture.
-
-    Same category, draw, round and group ("Finał" and "Final" of Grupa A). Or the same
-    label when one of them has no category yet, so a coded draft does not sit beside the
-    completed row it repeats. Grupa A and Grupa B stay apart, and so do two categories
-    and a main final beside a consolation final.
-    """
-    same_round = (
-        left["category_id"] is not None
-        and left["category_id"] == right["category_id"]
-        and left["stage"] == right["stage"]
-        and left["draw"] == right["draw"]
-        and left["round"] == right["round"]
-        and label_partition(left).casefold() == label_partition(right).casefold()
-    )
-    same_label = str(left["phase"] or "").strip().casefold() == str(right["phase"] or "").strip().casefold()
-    if not same_label:
-        same = False
-    else:
-        same = left["category_id"] is None or right["category_id"] is None or left["category_id"] == right["category_id"]
-    # Two namesakes are two fixtures even when the label says they are one.
-    return _one_fixture(left, right, same_round or same)
-
-
-def _one_fixture(left: dict[str, Any], right: dict[str, Any], by_label: bool) -> bool:
-    """The same fixture only when the entrant ids agree.
-
-    A row with no ids is not folded into a row that has them: the shared display
-    name is not enough. Two rows that both lack ids still share a label.
-    """
-    left_ids, right_ids = _entrant_pair(left), _entrant_pair(right)
-    if left_ids and right_ids:
-        return left_ids == right_ids and by_label
-    if left_ids or right_ids:
-        return False
-    return by_label
-
-
-def _prune_duplicate_schedule_entries(cursor: sqlite3.Cursor, tournament_id: int) -> int:
-    """Drop an unassigned row that repeats a fixture already on the plan."""
-    refresh_phase_codes(cursor, ("tournament_schedule",))
-    cursor.execute(
-        """
-        SELECT id, phase, stage, draw, round, category_id, player1_name, player2_name,
-               entrant1_id, entrant2_id, court_id, scheduled_time, match_id, bracket_group_id, status
-        FROM tournament_schedule
-        WHERE tournament_id = ?
-        ORDER BY id
-        """,
-        (tournament_id,),
-    )
-    by_pair: dict[tuple[str, str], list[dict[str, Any]]] = {}
-    for row in (dict(item) for item in cursor.fetchall()):
-        players = sorted(
-            [
-                competitor_identity_key(row["player1_name"]),
-                competitor_identity_key(row["player2_name"]),
-            ]
-        )
-        if not players[0] or not players[1]:
-            continue
-        by_pair.setdefault((players[0], players[1]), []).append(row)
-
-    deleted = 0
-    for entries in by_pair.values():
-        parent = list(range(len(entries)))
-
-        def find(index: int) -> int:
-            while parent[index] != index:
-                parent[index] = parent[parent[index]]
-                index = parent[index]
-            return index
-
-        for index, entry in enumerate(entries):
-            for earlier in range(index):
-                if _rows_are_one_fixture(entry, entries[earlier]):
-                    parent[find(index)] = find(earlier)
-        clusters: dict[int, list[dict[str, Any]]] = {}
-        for index, entry in enumerate(entries):
-            clusters.setdefault(find(index), []).append(entry)
-        for cluster in clusters.values():
-            if len(cluster) <= 1:
-                continue
-            keeper = max(cluster, key=_schedule_entry_priority)
-            for entry in cluster:
-                if int(entry["id"]) == int(keeper["id"]):
-                    continue
-                if not _schedule_entry_is_unplaced(
-                    court_id=entry["court_id"],
-                    scheduled_time=entry["scheduled_time"],
-                    match_id=entry["match_id"],
-                    status=entry["status"],
-                ):
-                    continue
-                cursor.execute(
-                    "DELETE FROM tournament_schedule WHERE id = ? AND tournament_id = ?",
-                    (entry["id"], tournament_id),
-                )
-                deleted += int(cursor.rowcount or 0)
-    return deleted
-
-
-def _coerce_schedule_entry(tournament_id: int, data: dict[str, Any], default_order: int = 0) -> dict[str, Any]:
-    return {
-        "tournament_id": tournament_id,
-        "day_date": str(data.get("day_date") or data.get("date") or "").strip(),
-        "scheduled_time": str(data.get("scheduled_time") or data.get("time") or "").strip(),
-        "court_id": str(data.get("court_id") or "").strip(),
-        "court_label": str(data.get("court_label") or "").strip(),
-        "category_name": str(data.get("category_name") or data.get("category") or "").strip(),
-        "bracket_group_id": data.get("bracket_group_id"),
-        "group_name": str(data.get("group_name") or "").strip(),
-        "phase": str(data.get("phase") or GROUP_PHASE).strip(),
-        "player1_name": str(data.get("player1_name") or data.get("player_a") or "").strip(),
-        "player2_name": str(data.get("player2_name") or data.get("player_b") or "").strip(),
-        "status": str(data.get("status") or "draft").strip(),
-        "source_type": str(data.get("source_type") or "manual").strip(),
-        "source_ref_id": data.get("source_ref_id"),
-        "match_id": data.get("match_id"),
-        "sort_order": int(data.get("sort_order") or default_order),
-        "notes_public": str(data.get("notes_public") or "").strip(),
-        "notes_internal": str(data.get("notes_internal") or "").strip(),
-    }
-
-def upsert_tournament_schedule_entries(tournament_id: int, entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Create or update schedule entries and return the refreshed schedule."""
-    if not entries:
-        return fetch_tournament_schedule(tournament_id)
-    with db_conn() as conn:
-        cursor = conn.cursor()
-        default_day = _schedule_day_for_tournament(cursor, tournament_id)
-        now = _utc_now()
-        for index, raw_entry in enumerate(entries):
-            entry = _coerce_schedule_entry(tournament_id, raw_entry, default_order=index)
-            if not entry["day_date"]:
-                entry["day_date"] = default_day
-            if not entry["player1_name"] or not entry["player2_name"]:
-                raise ValueError("Two player names are required for schedule entry")
-            schedule_id = raw_entry.get("id")
-            values = (
-                entry["day_date"], entry["scheduled_time"], entry["court_id"], entry["court_label"],
-                entry["category_name"], entry["bracket_group_id"], entry["group_name"], entry["phase"],
-                entry["player1_name"], entry["player2_name"], entry["status"], entry["source_type"],
-                entry["source_ref_id"], entry["match_id"], entry["sort_order"], entry["notes_public"],
-                entry["notes_internal"], now,
-            )
-            if schedule_id:
-                cursor.execute(
-                    """
-                    UPDATE tournament_schedule
-                    SET day_date = ?, scheduled_time = ?, court_id = ?, court_label = ?, category_name = ?,
-                        bracket_group_id = ?, group_name = ?, phase = ?, player1_name = ?, player2_name = ?,
-                        status = ?, source_type = ?, source_ref_id = ?, match_id = ?, sort_order = ?,
-                        notes_public = ?, notes_internal = ?, updated_at = ?
-                    WHERE id = ? AND tournament_id = ?
-                    """,
-                    (*values, schedule_id, tournament_id),
-                )
-            else:
-                pair_clause, pair_params = pair_clause_for(raw_entry.get("entrant1_id"), raw_entry.get("entrant2_id"))
-                cursor.execute(
-                    f"""
-                    SELECT id FROM tournament_schedule
-                    WHERE tournament_id = ? AND phase = ? AND {pair_clause}
-                    ORDER BY id
-                    LIMIT 1
-                    """,
-                    (tournament_id, entry["phase"], *pair_params),
-                )
-                existing = cursor.fetchone()
-                if existing:
-                    schedule_id = int(existing["id"])
-                    side1, side2 = _as_id(raw_entry.get("entrant1_id")), _as_id(raw_entry.get("entrant2_id"))
-                    entrant_sql = ", entrant1_id = ?, entrant2_id = ?" if side1 and side2 else ""
-                    entrant_params = (side1, side2) if side1 and side2 else ()
-                    cursor.execute(
-                        f"""
-                        UPDATE tournament_schedule
-                        SET day_date = ?, scheduled_time = ?, court_id = ?, court_label = ?, category_name = ?,
-                            bracket_group_id = COALESCE(?, bracket_group_id), group_name = CASE
-                                WHEN COALESCE(?, '') != '' THEN ? ELSE group_name END,
-                            phase = ?, player1_name = ?, player2_name = ?{entrant_sql},
-                            status = ?, source_type = ?, source_ref_id = ?, match_id = COALESCE(?, match_id),
-                            sort_order = ?, notes_public = ?, notes_internal = ?, updated_at = ?
-                        WHERE id = ? AND tournament_id = ?
-                        """,
-                        (
-                            entry["day_date"], entry["scheduled_time"], entry["court_id"], entry["court_label"],
-                            entry["category_name"], entry["bracket_group_id"], entry["group_name"], entry["group_name"],
-                            entry["phase"], entry["player1_name"], entry["player2_name"], *entrant_params,
-                            entry["status"], entry["source_type"], entry["source_ref_id"], entry["match_id"],
-                            entry["sort_order"], entry["notes_public"], entry["notes_internal"], now,
-                            schedule_id, tournament_id,
-                        ),
-                    )
-                else:
-                    cursor.execute(
-                        """
-                        INSERT INTO tournament_schedule (
-                            tournament_id, day_date, scheduled_time, court_id, court_label, category_name,
-                            bracket_group_id, group_name, phase, player1_name, player2_name, status, source_type,
-                            source_ref_id, match_id, sort_order, notes_public, notes_internal, entrant1_id, entrant2_id,
-                            created_at, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                        (tournament_id, *values[:-1], raw_entry.get("entrant1_id"), raw_entry.get("entrant2_id"), now, now),
-                    )
-        conn.commit()
-        cursor = conn.cursor()
-        _prune_duplicate_schedule_entries(cursor, tournament_id)
-        conn.commit()
-    return fetch_tournament_schedule(tournament_id)
-
-def set_schedule_entry_court(schedule_id: int, court_id: str, court_label: str) -> None:
-    """Point one schedule entry at another court (director move)."""
-    with db_conn() as conn:
-        conn.execute(
-            """
-            UPDATE tournament_schedule
-            SET court_id = ?, court_label = ?, updated_at = ?
-            WHERE id = ?
-            """,
-            (court_id, court_label, _utc_now(), int(schedule_id)),
-        )
-        conn.commit()
-
-
-def update_tournament_schedule_entry(tournament_id: int, schedule_id: int, data: dict[str, Any]) -> dict[str, Any] | None:
-    """Patch one schedule entry."""
-    allowed_fields = {
-        "day_date", "scheduled_time", "court_id", "court_label", "category_name", "bracket_group_id",
-        "group_name", "phase", "player1_name", "player2_name", "status", "source_type", "source_ref_id",
-        "match_id", "sort_order", "notes_public", "notes_internal",
-    }
-    updates = {key: value for key, value in data.items() if key in allowed_fields}
-    if not updates:
-        return next((entry for entry in fetch_tournament_schedule(tournament_id) if int(entry["id"]) == int(schedule_id)), None)
-    if "sort_order" in updates:
-        updates["sort_order"] = int(updates.get("sort_order") or 0)
-    updates["updated_at"] = _utc_now()
-    try:
-        with db_conn() as conn:
-            cursor = conn.cursor()
-            assignments = ", ".join(f"{key} = ?" for key in updates)
-            cursor.execute(
-                f"UPDATE tournament_schedule SET {assignments} WHERE id = ? AND tournament_id = ?",
-                [*updates.values(), schedule_id, tournament_id],
-            )
-            conn.commit()
-            if cursor.rowcount == 0:
-                return None
-        return next((entry for entry in fetch_tournament_schedule(tournament_id) if int(entry["id"]) == int(schedule_id)), None)
-    except Exception as e:
-        logger.error("update_tournament_schedule_error", error=str(e), tournament_id=tournament_id, schedule_id=schedule_id)
-        raise StorageError("update_tournament_schedule_entry") from e
-
-def delete_tournament_schedule_entry(tournament_id: int, schedule_id: int) -> bool:
-    """Delete one schedule entry (a deleted group/knockout fixture stays gone until regenerated)."""
-    try:
-        with db_conn() as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                "SELECT source_type, source_ref_id, phase, player1_name, player2_name FROM tournament_schedule WHERE id = ? AND tournament_id = ?",
-                (schedule_id, tournament_id),
-            )
-            rows = [dict(row) for row in cursor.fetchall()]
-            cursor.execute("DELETE FROM tournament_schedule WHERE id = ? AND tournament_id = ?", (schedule_id, tournament_id))
-            conn.commit()
-            deleted = cursor.rowcount > 0
-        if deleted:
-            _remember_removed_fixtures(tournament_id, rows)
-        return deleted
-    except Exception as e:
-        logger.error("delete_tournament_schedule_error", error=str(e), tournament_id=tournament_id, schedule_id=schedule_id)
-        raise StorageError("delete_tournament_schedule_entry") from e
 
 def publish_tournament_schedule(tournament_id: int, day_date: str | None = None) -> int:
     """Promote all draft schedule entries to 'planned' (published). Returns updated count."""
@@ -479,48 +176,6 @@ def publish_tournament_schedule(tournament_id: int, day_date: str | None = None)
         raise StorageError("publish_tournament_schedule") from e
 
 
-def _removed_fixtures_key(tournament_id: int) -> str:
-    return f"schedule_removed_fixtures_{int(tournament_id)}"
-
-
-def _group_fixture_key(phase: Any, player1_name: Any, player2_name: Any) -> str:
-    pair = sorted([competitor_identity_key(player1_name), competitor_identity_key(player2_name)])
-    return f"{str(phase or '').strip().casefold()}|{pair[0]}|{pair[1]}"
-
-
-def _knockout_fixture_key(source_ref_id: Any) -> str:
-    return f"ko|{source_ref_id}"
-
-
-def load_removed_fixtures(tournament_id: int) -> set:
-    """Group/knockout fixtures the office deleted; ensure_* must not rebuild them."""
-    key = _removed_fixtures_key(tournament_id)
-    # strict: read as empty, the deleted fixtures would be rebuilt, or the list overwritten
-    raw = fetch_app_settings([key], strict=True).get(key)
-    try:
-        values = json.loads(raw) if raw else []
-    except (ValueError, TypeError):
-        values = []
-    return {str(value) for value in values if value}
-
-
-def _remember_removed_fixtures(tournament_id: int, rows: list[dict[str, Any]]) -> None:
-    keys = set()
-    for row in rows:
-        source = str(row.get("source_type") or "").lower()
-        if source == "group":
-            keys.add(_group_fixture_key(row.get("phase"), row.get("player1_name"), row.get("player2_name")))
-        elif source == "knockout" and row.get("source_ref_id"):
-            keys.add(_knockout_fixture_key(row.get("source_ref_id")))
-    if not keys:
-        return
-    merged = load_removed_fixtures(tournament_id) | keys
-    upsert_app_settings({_removed_fixtures_key(tournament_id): json.dumps(sorted(merged))})
-
-
-def clear_removed_fixtures(tournament_id: int) -> None:
-    """Forget deleted fixtures so "Generuj mecze" (or a new draw) rebuilds everything."""
-    upsert_app_settings({_removed_fixtures_key(tournament_id): json.dumps([])})
 
 def _insert_group_round_robin_schedule_entries(
     cursor: sqlite3.Cursor,
@@ -1588,7 +1243,7 @@ def delete_unassigned_schedule_entries(
 from .schedule_notes import apply_schedule_notes as apply_schedule_notes
 
 # Imported last: brackets imports this module too.
-from .phase_columns import category_label, label_partition, refresh_phase_codes, row_is_group_stage  # noqa: E402
+from .phase_columns import category_label, refresh_phase_codes, row_is_group_stage  # noqa: E402
 from .bracket_phase import GROUP_PHASE, GROUP_REMATCH_PHASE  # noqa: E402
 from .knockout_draw import _knockout_schedule_player_names  # noqa: E402
 from .bracket_store import fetch_bracket_groups  # noqa: E402
