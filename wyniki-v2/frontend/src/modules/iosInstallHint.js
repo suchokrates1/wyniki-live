@@ -27,6 +27,18 @@ export function isStandalone(navigatorLike, matchMedia) {
   }
 }
 
+/** iPhone or iPad Safari in a tab: push exists only after Add to Home Screen. */
+export function needsIosHomeScreenForPush({
+  userAgent,
+  maxTouchPoints,
+  platform,
+  navigatorLike,
+  matchMedia,
+} = {}) {
+  return isIosSafari(userAgent, maxTouchPoints, platform)
+    && !isStandalone(navigatorLike, matchMedia);
+}
+
 export function wasDismissed(storage) {
   try {
     return storage?.getItem(STORAGE_KEY) === '1';

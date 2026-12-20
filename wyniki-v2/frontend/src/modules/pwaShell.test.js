@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { installOffer, isIosSafari, shouldShowIosInstallHint } from './iosInstallHint.js';
+import { installOffer, isIosSafari, needsIosHomeScreenForPush, shouldShowIosInstallHint } from './iosInstallHint.js';
 import { applyUpdate, createUpdateSession, reloadOnControllerChange, SKIP_WAITING, watchForUpdate } from './swUpdate.js';
 
 const IPHONE_SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
@@ -43,6 +43,24 @@ test('the hint stays away once installed or waved away', () => {
 
 const MAC_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15';
 const FIREFOX = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:124.0) Gecko/20100101 Firefox/124.0';
+const IPHONE_FIREFOX = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/123.0 Mobile/15E148 Safari/605.1.15';
+const DESKTOP_CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36';
+
+test('a Safari tab on iPhone or iPad is told to add the site before notifications', () => {
+  const iphone = { userAgent: IPHONE_SAFARI };
+  assert.equal(needsIosHomeScreenForPush(iphone), true);
+  assert.equal(needsIosHomeScreenForPush({ userAgent: IPADOS_SAFARI, maxTouchPoints: 5 }), true);
+  // Opened from the Home Screen icon, Safari can subscribe like any other browser.
+  assert.equal(needsIosHomeScreenForPush({ ...iphone, navigatorLike: { standalone: true } }), false);
+  assert.equal(needsIosHomeScreenForPush({ ...iphone, matchMedia: () => ({ matches: true }) }), false);
+  // Chrome and Firefox on iOS cannot add the site, so they get no hint.
+  assert.equal(needsIosHomeScreenForPush({ userAgent: IPHONE_CHROME }), false);
+  assert.equal(needsIosHomeScreenForPush({ userAgent: IPHONE_FIREFOX }), false);
+  assert.equal(needsIosHomeScreenForPush({ userAgent: ANDROID_CHROME }), false);
+  assert.equal(needsIosHomeScreenForPush({ userAgent: DESKTOP_CHROME }), false);
+  assert.equal(needsIosHomeScreenForPush({ userAgent: MAC_SAFARI, maxTouchPoints: 0 }), false);
+  assert.equal(needsIosHomeScreenForPush({ userAgent: FIREFOX }), false);
+});
 
 test('the install hint is offered wherever a PWA can actually be installed', () => {
   const storage = memoryStorage();
