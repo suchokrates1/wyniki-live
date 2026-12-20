@@ -98,11 +98,13 @@ from .bracket_phase import (
     is_knockout_stage_phase,
 )
 from .knockout_draw import _is_knockout_placeholder_name
-from .brackets import (
+from .bracket_progress import (
     expected_group_matches_count,
     count_finished_group_matches,
     count_group_knockout_progress,
     compute_groups_progress,
+)
+from .brackets import (
     _compute_provisional_knockout_slots_from_bracket,
     seed_knockout_rematch_for_groups,
     _compute_knockout_slots_from_bracket,
