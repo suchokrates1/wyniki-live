@@ -48,11 +48,11 @@ registerAnalyticsConsent(Alpine);
 
 function mountOfficePartial(id, html) {
   const slot = document.getElementById(id);
-  if (slot) slot.outerHTML = html.replace(/\n$/, '');
+  if (slot) slot.outerHTML = html.trim();
 }
 
 function fillOfficeSlot(html, id, partial) {
-  return html.replace(`<div id="${id}"></div>`, partial.replace(/\n$/, ''));
+  return html.replace(`<div id="${id}"></div>`, partial.trim());
 }
 
 mountOfficePartial('office-login', officeLoginHtml);
