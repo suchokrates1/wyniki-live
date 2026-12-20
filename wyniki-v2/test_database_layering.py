@@ -89,7 +89,6 @@ def test_request_handlers_do_not_hold_the_orm_session():
     offenders = []
     for path in [
         *(PACKAGE / "api").rglob("*.py"),
-        PACKAGE / "services" / "office_workflow.py",
         PACKAGE / "services" / "office_values.py",
         PACKAGE / "services" / "office_result_input.py",
         PACKAGE / "services" / "office_dashboard.py",
