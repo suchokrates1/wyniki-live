@@ -18,6 +18,7 @@ from ..services.draw_builder import (
     group_draw_lines,
     swap_lines,
 )
+from .bracket_store import fetch_bracket_groups, fetch_bracket_knockout, save_bracket_groups
 from .connection import db_conn, upsert_app_settings
 from .knockout_units import (
     _formatted_unit_slots,
@@ -85,7 +86,7 @@ def _group_letter(name: str) -> str:
 
 
 def _category_slots_with_results(tournament_id: int, prefixes: list[str]) -> list[dict[str, Any]]:
-    rows = _brackets().fetch_bracket_knockout(tournament_id)
+    rows = fetch_bracket_knockout(tournament_id)
     return [row for row in rows if _phase_in_category(row.get("phase"), prefixes)]
 
 
@@ -218,12 +219,11 @@ def _played_group_matches(tournament_id: int, group_ids: list[int]) -> int:
 
 def knockout_format_overview(tournament_id: int, drafts: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """Every active category with its allowed formats, chosen config and a draw preview."""
-    brackets = _brackets()
     from .categories import fetch_tournament_categories
 
     stored = load_knockout_formats(tournament_id)
-    groups = brackets.fetch_bracket_groups(tournament_id)
-    knockout_rows = brackets.fetch_bracket_knockout(tournament_id)
+    groups = fetch_bracket_groups(tournament_id)
+    knockout_rows = fetch_bracket_knockout(tournament_id)
     overview = []
     for category in fetch_tournament_categories(tournament_id, active_only=True):
         key = str(category["id"])
@@ -272,10 +272,9 @@ def _effective(config: dict[str, Any]) -> str:
 
 def _set_category_play_format(tournament_id: int, category_id: int, play_format: str) -> None:
     """Give the category's groups the form of play of the chosen format and fix their matches."""
-    brackets = _brackets()
     from .schedule import ensure_group_schedule_entries
 
-    groups = brackets.fetch_bracket_groups(tournament_id)
+    groups = fetch_bracket_groups(tournament_id)
     payload = []
     switched = []
     for group in groups:
@@ -290,7 +289,7 @@ def _set_category_play_format(tournament_id: int, category_id: int, play_format:
             "players": [row["player_id"] for row in rows if row.get("player_id") and not row.get("team_id")],
             "teams": [row["team_id"] for row in rows if row.get("team_id")],
         })
-    brackets.save_bracket_groups(tournament_id, payload)
+    save_bracket_groups(tournament_id, payload)
     if play_format == "knockout" and switched:
         placeholders = ",".join("?" for _ in switched)
         with db_conn() as conn:
@@ -352,7 +351,7 @@ def _rebuild_category_draw(tournament_id: int, category_id: int) -> None:
     from .categories import fetch_tournament_category
 
     category = fetch_tournament_category(category_id) or {}
-    category_groups = [group for group in brackets.fetch_bracket_groups(tournament_id) if str(group.get("tournament_category_id")) == str(int(category_id))]
+    category_groups = [group for group in fetch_bracket_groups(tournament_id) if str(group.get("tournament_category_id")) == str(int(category_id))]
     labels = {str(unit.get("label") or "") for kind in ("groups_knockout", "knockout") for unit in _units_for(category_groups, kind)}
     prefixes = sorted(labels | {category.get("label") or ""})
     slots = _category_slots_with_results(tournament_id, prefixes)

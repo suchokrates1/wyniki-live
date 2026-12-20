@@ -104,6 +104,12 @@ from .bracket_progress import (
     count_group_knockout_progress,
     compute_groups_progress,
 )
+from .bracket_store import (
+    save_bracket_groups,
+    fetch_bracket_groups,
+    save_bracket_knockout,
+    fetch_bracket_knockout,
+)
 from .brackets import (
     _compute_provisional_knockout_slots_from_bracket,
     seed_knockout_rematch_for_groups,
@@ -114,10 +120,6 @@ from .brackets import (
     correct_knockout_result,
     knockout_correction_blocker,
     swap_knockout_players,
-    save_bracket_groups,
-    fetch_bracket_groups,
-    save_bracket_knockout,
-    fetch_bracket_knockout,
     _detect_knockout_result,
     get_full_bracket,
     generate_knockout_from_standings,

@@ -5,7 +5,7 @@ from typing import Any
 
 from ..config import logger
 
-from .brackets import fetch_bracket_groups
+from .bracket_store import fetch_bracket_groups
 from .errors import StorageError
 from .connection import _utc_now, db_conn, fetch_app_settings, upsert_app_settings
 

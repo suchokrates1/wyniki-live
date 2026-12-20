@@ -40,7 +40,7 @@ def _match(conn, p1, p2, status="finished", group=None, **ids):
 
 
 def _index():
-    from wyniki.database.brackets import fetch_bracket_groups
+    from wyniki.database.bracket_store import fetch_bracket_groups
     from wyniki.database.entrant_office import office_groups
 
     return office_groups(50, fetch_bracket_groups(50))

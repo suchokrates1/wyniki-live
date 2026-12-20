@@ -1833,7 +1833,5 @@ from .schedule_notes import SCHEDULE_NOTE_MODES as SCHEDULE_NOTE_MODES, apply_sc
 from .phase_columns import category_label, label_partition, refresh_phase_codes, row_is_group_stage  # noqa: E402
 from .bracket_phase import GROUP_PHASE, GROUP_REMATCH_PHASE  # noqa: E402
 from .knockout_draw import _knockout_schedule_player_names  # noqa: E402
-from .brackets import (  # noqa: E402
-    fetch_bracket_groups,
-    seed_provisional_knockout_from_groups,
-)
+from .bracket_store import fetch_bracket_groups  # noqa: E402
+from .brackets import seed_provisional_knockout_from_groups  # noqa: E402

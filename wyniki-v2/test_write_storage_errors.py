@@ -115,11 +115,12 @@ def test_the_four_writes_that_stay_quiet_on_purpose(locked, monkeypatch):
     * claim_send is the lock that stops a reminder going out twice. A missed
       reminder beats a crashed reminder loop.
     """
-    from wyniki.database import brackets, push_subscriptions
+    from wyniki.database import bracket_store, brackets, push_subscriptions
 
+    locked(bracket_store)
+    assert bracket_store.save_bracket_groups(1, [{"name": "A", "players": []}]) is False
+    assert bracket_store.save_bracket_knockout(1, []) is False
     locked(brackets)
-    assert brackets.save_bracket_groups(1, [{"name": "A", "players": []}]) is False
-    assert brackets.save_bracket_knockout(1, []) is False
     assert brackets.advance_knockout(1, 1) is False
 
     locked(push_subscriptions)
