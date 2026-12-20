@@ -7,8 +7,8 @@ export default {
     './office.html',
     './admin.html',
     './src/**/*.js',
-    // The parts office.html was split into. The other partials are not scanned yet: adding them
-    // brings in rules the admin and office pages do not have today, which changes how they look.
-    './src/modules/office/{login,headerNav,headerBar,planning,planningToolbar,planningBoard,groups,groupsHead,groupsSetup,groupsDraw,streams,quickInfo,history,progress,knockout,matchEditor}.html',
+    // Admin and office partials only. Organizer and public HTML stay out of this stylesheet.
+    './src/admin/**/*.html',
+    './src/modules/office/*.html',
   ],
 };
