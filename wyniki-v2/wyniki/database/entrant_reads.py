@@ -188,10 +188,11 @@ def group_matches(
     for row in cursor.fetchall():
         match = dict(row)
         sent = {match["player1_name"]: match["entrant1_id"], match["player2_name"]: match["entrant2_id"]}
-        winner = match.pop("winner_entrant_id") or sent.get(match["winner_name"])
-        match["player1_name"], match["player2_name"] = names[match.pop("entrant1_id")], names[match.pop("entrant2_id")]
+        winner = match["winner_entrant_id"] or sent.get(match["winner_name"])
+        match["player1_name"], match["player2_name"] = names[match["entrant1_id"]], names[match["entrant2_id"]]
         if winner in names:
             match["winner_name"] = names[winner]
+            match["winner_entrant_id"] = winner
         found.append(match)
     found.sort(key=lambda row: (row.get("created_at") or "", int(row["id"])))
     return found
