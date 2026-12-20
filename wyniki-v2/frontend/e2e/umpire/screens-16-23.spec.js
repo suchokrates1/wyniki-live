@@ -101,7 +101,9 @@ test('20–21 announcement continue and Test finish hides Undo', async ({ page }
   await expect(page.getByText('Why are you ending this match?')).toBeVisible();
   await page.getByRole('button', { name: 'Test entry' }).click();
   await expect(page.getByRole('heading', { name: 'Match Finished!' })).toBeVisible();
-  await expect(page.getByText('Winner: Kowalski')).toBeVisible();
+  await expect(page.getByTestId('finish-reason')).toHaveText('Test match ended. The result will not be saved.');
+  await expect(page.getByText('Winner: Kowalski')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Finish Match' })).toHaveCount(0);
   await expect(page.getByText('Aces')).toHaveCount(0);
   await expect(page.getByText('Unforced Errors')).toHaveCount(0);
   await expect(page.getByText('Winners')).toBeVisible();

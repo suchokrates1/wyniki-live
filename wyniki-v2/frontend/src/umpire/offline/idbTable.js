@@ -1,19 +1,34 @@
+import { HistorySyncState } from './history.js';
+
+export const UMPIRE_DB_VERSION = 2;
+
+/** Old history rows have no syncState. Keep them, and never offer them to reconcile. */
+export function stampConfirmedHistory(row) {
+  if (!row || row.syncState) return row;
+  return { ...row, syncState: HistorySyncState.CONFIRMED };
+}
+
 export function openUmpireDb({
   indexedDB = globalThis.indexedDB,
   name = 'umpire-pwa',
-  version = 1,
+  version = UMPIRE_DB_VERSION,
 } = {}) {
   if (!indexedDB) return Promise.reject(new Error('indexedDB unavailable'));
 
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(name, version);
-    request.onupgradeneeded = () => {
+    request.onupgradeneeded = (event) => {
       const db = request.result;
+      const tx = request.transaction;
       if (!db.objectStoreNames.contains('outbox')) {
         db.createObjectStore('outbox', { keyPath: 'id', autoIncrement: true });
       }
       if (!db.objectStoreNames.contains('history')) {
         db.createObjectStore('history', { keyPath: 'id', autoIncrement: true });
+      }
+      const oldVersion = event?.oldVersion || 0;
+      if (oldVersion >= 1 && oldVersion < 2) {
+        migrateHistoryStore(tx.objectStore('history'));
       }
     };
     request.onsuccess = () => {
@@ -25,6 +40,17 @@ export function openUmpireDb({
     };
     request.onerror = () => reject(request.error);
   });
+}
+
+function migrateHistoryStore(store) {
+  const request = store.openCursor();
+  request.onsuccess = () => {
+    const cursor = request.result;
+    if (!cursor) return;
+    const next = stampConfirmedHistory(cursor.value);
+    if (next !== cursor.value) cursor.update(next);
+    cursor.continue();
+  };
 }
 
 function createIdbTable(db, storeName) {

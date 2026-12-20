@@ -3,10 +3,13 @@ import { FinishMatchRequest, MatchFinishReason } from '../match-engine/models.js
 import {
   finalSetBySetLine,
   finalSetsLine,
+  finishedReasonText,
+  finishNoteLine,
+  finishScreenWinner,
   finishStatRows,
   finishStatValue,
+  showsFinishWinner,
 } from '../match/finishView.js';
-import { finishWinnerName } from '../match/matchPayload.js';
 import { emptyMotionUi } from '../match/matchMotion.js';
 import { formFromLastConfig } from './playersAndConfigSlice.js';
 
@@ -79,7 +82,42 @@ export function createUmpireMatchFinishSlice({ session, wakeLock }) {
 
     winnerName() {
       this.matchRev;
-      return this.match?.state ? finishWinnerName(this.match.state) : '';
+      return this.match?.state ? finishScreenWinner(this.match.state) : '';
+    },
+
+    showsFinishWinnerLine() {
+      this.matchRev;
+      return showsFinishWinner(this.match?.state);
+    },
+
+    finishReasonLine() {
+      this.matchRev;
+      return finishedReasonText(this.match?.state, (key, vars) => this.t(key, vars));
+    },
+
+    finishNoteLine() {
+      this.matchRev;
+      return finishNoteLine(this.match?.state);
+    },
+
+    onFinishScreenShown() {
+      this.matchRev;
+      const finished = this.match?.view === 'MATCH_FINISHED';
+      if (!finished) {
+        this._finishAnnouncedFor = null;
+        return;
+      }
+      const id = this.match?.state?.clientMatchUuid || 'finished';
+      const text = [this.t('matchFinished'), this.finishReasonLine(), this.finishNoteLine()]
+        .filter(Boolean)
+        .join(' ');
+      if (this._finishAnnouncedFor === id && this.finishAnnouncement === text) return;
+      this._finishAnnouncedFor = id;
+      this.finishAnnouncement = '';
+      queueMicrotask(() => {
+        this.finishAnnouncement = text;
+        this.$refs?.finishTitle?.focus({ preventScroll: true });
+      });
     },
 
     finalSets() {
@@ -139,6 +177,8 @@ export function createUmpireMatchFinishSlice({ session, wakeLock }) {
       this.motion = emptyMotionUi();
       this._motionPrev = null;
       this._lastAnnouncement = null;
+      this._finishAnnouncedFor = null;
+      this.finishAnnouncement = '';
       this.selectedIds = [];
       this.team1Name = null;
       this.team2Name = null;

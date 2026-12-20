@@ -36,6 +36,10 @@ test('English titles match Android, not the old PWA wording', () => {
   assert.equal(umpireText('en', 'singles'), 'Singles');
   assert.equal(umpireText('en', 'historyEmpty'), 'No matches saved yet');
   assert.equal(umpireText('en', 'finishMatch'), 'Finish Match');
+  assert.equal(umpireText('pl', 'matchFinishedNormal', { winner: 'Kowalski' }), 'Mecz zakończony. Wygrywa Kowalski.');
+  assert.equal(umpireText('pl', 'matchFinishedTest'), 'Koniec meczu testowego. Wynik nie zostanie zapisany.');
+  assert.equal(umpireText('pl', 'syncStatePending'), 'Niewysłany');
+  assert.equal(umpireText('en', 'syncStateConflict'), 'Conflict');
 });
 
 test('all umpire locales keep Android language titles', () => {
@@ -70,7 +74,8 @@ test('every locale keeps Android labels 1:1 for shared keys', () => {
   const keys = [
     'appName', 'languageTitle', 'tournamentTitle', 'courtTitle', 'pinTitle', 'playersTitle',
     'configTitle', 'serveTitle', 'courtName', 'occupied', 'available', 'singles',
-    'doubles', 'historyEmpty', 'finishMatch', 'bracketWarningTitle',
+    'doubles', 'historyEmpty', 'finishMatch', 'matchFinishedNormal', 'matchFinishedTest',
+    'syncStatePending', 'syncStateConflict', 'pendingSyncNotice', 'bracketWarningTitle',
     'bracketWarningDifferentGroups', 'bracketWarningFriendly', 'selectedCount',
     'gameTypeSingles', 'chooseManually', 'applySuggestion',
     'configFormatHeader', 'configOptionsHeader', 'configStatsHeader', 'tbOnlyPointsLabel',

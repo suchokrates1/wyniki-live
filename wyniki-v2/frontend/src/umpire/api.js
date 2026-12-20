@@ -103,6 +103,13 @@ export function createUmpireApi({
       });
     },
 
+    reconcileMatches(payload) {
+      return request('/api/umpire/matches/reconcile', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
+
     sendStatistics(payload) {
       return request('/api/match-statistics', {
         method: 'POST',

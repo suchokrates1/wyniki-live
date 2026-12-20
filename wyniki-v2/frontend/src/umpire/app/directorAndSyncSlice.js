@@ -7,6 +7,7 @@ import { directorPollDelayMs } from '../offline/directorPollDelay.js';
 import { syncMatchLive } from '../offline/matchSync.js';
 import { createMatchSyncQueue } from '../offline/matchSyncQueue.js';
 import { createOutboxDispatcher } from '../offline/outbox.js';
+import { createMatchReconciler } from '../offline/reconcile.js';
 import { openUmpireStores } from '../offline/store.js';
 
 export function createUmpireDirectorAndSyncSlice({ api, session }) {
@@ -21,8 +22,26 @@ export function createUmpireDirectorAndSyncSlice({ api, session }) {
         canSend: () => !this.tutorialMode && Boolean(session.getCourtSession()?.token),
       });
       this._heartbeat.start();
+      this._reconciler = createMatchReconciler({
+        history: this._history,
+        api,
+        online: () => navigator.onLine,
+        canSend: () => !this.tutorialMode,
+      });
       if (!this.tutorialMode) this.startDirectorPoll();
-      if (navigator.onLine && !this.tutorialMode) this.flushOutbox();
+      if (!this.tutorialMode) {
+        this.flushOutbox();
+        this.reconcilePending();
+      }
+    },
+
+    reconcilePending() {
+      if (this.tutorialMode || !this._reconciler) return Promise.resolve({ sent: 0, updated: 0, stopped: false });
+      return this._reconciler.reconcilePending().then(async (result) => {
+        await this.refreshPendingSyncCount?.();
+        if (this.screen === 'history') await this.loadHistory?.();
+        return result;
+      }).catch(() => ({ sent: 0, updated: 0, stopped: true }));
     },
 
     heartbeatPayload() {
@@ -136,6 +155,7 @@ export function createUmpireDirectorAndSyncSlice({ api, session }) {
         this._diagnostics.record('SYNCED');
         this.match?.setSyncStatus(SyncStatus.SYNCED);
       }
+      if (!result.stoppedOnAuth && !result.stoppedOnNetwork) await this.reconcilePending();
     },
 
     recordSyncDiagnostics(result) {
@@ -151,26 +171,30 @@ export function createUmpireDirectorAndSyncSlice({ api, session }) {
     },
 
     async runQueuedSync(reason, state, extra) {
-      if (reason === 'finalize') {
-        try {
-          await this.persistHistory(state);
-        } catch (error) {
-          console.error('Umpire history save failed:', error);
+      let result = { failed: true, offline: !navigator.onLine };
+      try {
+        if (!this._outbox) return result;
+        result = await syncMatchLive({
+          api,
+          outbox: this._outbox,
+          reason,
+          state,
+          extra,
+          online: () => navigator.onLine,
+        });
+        this.recordSyncDiagnostics(result);
+        return result;
+      } finally {
+        if (reason === 'finalize' && !this.tutorialMode) {
+          if (result?.matchId != null) state.matchId = result.matchId;
+          try {
+            await this.persistHistory(state);
+          } catch (error) {
+            console.error('Umpire history save failed:', error);
+          }
+          await this.reconcilePending();
         }
       }
-      if (!this._outbox) {
-        return { failed: true, offline: !navigator.onLine };
-      }
-      const result = await syncMatchLive({
-        api,
-        outbox: this._outbox,
-        reason,
-        state,
-        extra,
-        online: () => navigator.onLine,
-      });
-      this.recordSyncDiagnostics(result);
-      return result;
     },
   };
 }

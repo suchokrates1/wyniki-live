@@ -38,6 +38,7 @@ export function serializeMatchState(state) {
     tiebreakOpeningServer: state.tiebreakOpeningServer,
     matchStartTime: state.matchStartTime,
     matchDuration: state.matchDuration,
+    matchEndTime: state.matchEndTime ?? null,
     player1Stats: { ...state.player1Stats },
     player2Stats: { ...state.player2Stats },
     statsMode: state.statsMode,

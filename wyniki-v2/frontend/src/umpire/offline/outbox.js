@@ -68,6 +68,7 @@ export function createOutbox({ table, now = () => Date.now() } = {}) {
     let dropped = 0;
     let failed = 0;
     let stoppedOnAuth = false;
+    let stoppedOnNetwork = false;
 
     for (let index = 0; index < queue.length; index += 1) {
       const row = queue[index];
@@ -118,11 +119,12 @@ export function createOutbox({ table, now = () => Date.now() } = {}) {
           lastError: error?.message || 'network',
         });
         failed += queue.length - index;
+        stoppedOnNetwork = true;
         break;
       }
     }
 
-    return { flushed, dropped, failed, stoppedOnAuth };
+    return { flushed, dropped, failed, stoppedOnAuth, stoppedOnNetwork };
   }
 
   async function dropCreateDependents(clientMatchUuid, queue, index) {

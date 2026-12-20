@@ -44,8 +44,10 @@ export function createUmpireCourtPinSlice({ api, session, pinPad }) {
     async loadCourts() {
       if (this.tutorialMode) {
         this.courts = tutorialCatalog((key) => this.t(key)).courts;
+        this.pendingSyncCount = 0;
         return;
       }
+      await this.refreshPendingSyncCount?.();
       const tournament = session.getTournamentForToday();
       if (!tournament) {
         this.go('tournament');

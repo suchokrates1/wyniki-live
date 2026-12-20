@@ -118,6 +118,15 @@ const MAP = {
   announceDecidingPoint: 'deciding_point',
   announceDecidingPointMsg: 'deciding_point_msg',
   matchFinished: 'match_finished_title',
+  matchFinishedNormal: 'match_finished_normal',
+  matchFinishedNormalNoWinner: 'match_finished_normal_no_winner',
+  matchFinishedRetirement: 'match_finished_retirement',
+  matchFinishedWalkover: 'match_finished_walkover',
+  matchFinishedTest: 'match_finished_test',
+  syncStatePending: 'sync_state_pending',
+  syncStateConflict: 'sync_state_conflict',
+  syncStateRejected: 'sync_state_rejected',
+  pendingSyncNotice: 'pending_sync_notice',
   winnerLabel: 'winner_label',
   nextSame: 'next_match_same_setup',
   nextNew: 'next_match_new_setup',
@@ -234,6 +243,15 @@ function formatValue(key, raw) {
   }
   if (key === 'pinMessage') {
     return value.replace('%1$s', '{court}');
+  }
+  if (key === 'matchFinishedNormal' || key === 'matchFinishedWalkover') {
+    return value.replaceAll('%1$s', '{winner}');
+  }
+  if (key === 'matchFinishedRetirement') {
+    return value.replaceAll('%1$s', '{injured}').replaceAll('%2$s', '{winner}');
+  }
+  if (key === 'pendingSyncNotice') {
+    return value.replaceAll('%1$d', '{count}');
   }
   if (key === 'tiebreakMode' || key === 'superTiebreakMode' || key === 'tiebreak' || key === 'superTiebreak') {
     return value.replace('%1$d', '{points}');

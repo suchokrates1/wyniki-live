@@ -193,7 +193,16 @@
     "tutorialRetirementTitle": "Retirement after injury",
     "tutorialRetirementBody": "Choose Retirement, then the player who cannot continue. The other player is the winner. This tutorial does not send anything to the server.",
     "tutorialCompleteTitle": "That’s the flow",
-    "tutorialCompleteBody": "You can replay this tutorial anytime from Settings. For a real match, pick today’s tournament and your court."
+    "tutorialCompleteBody": "You can replay this tutorial anytime from Settings. For a real match, pick today’s tournament and your court.",
+    "matchFinishedNormal": "Match beendet. {winner} gewinnt.",
+    "matchFinishedNormalNoWinner": "Match beendet.",
+    "matchFinishedRetirement": "Aufgabe: {injured}. {winner} gewinnt.",
+    "matchFinishedWalkover": "Walkover. {winner} gewinnt.",
+    "matchFinishedTest": "Testspiel beendet. Das Ergebnis wird nicht gespeichert.",
+    "syncStatePending": "Nicht gesendet",
+    "syncStateConflict": "Konflikt",
+    "syncStateRejected": "Abgelehnt",
+    "pendingSyncNotice": "Nicht gesendete Spiele: {count}"
   },
   "en": {
     "appName": "Blind Tennis Referee",
@@ -389,7 +398,16 @@
     "tutorialRetirementTitle": "Retirement after injury",
     "tutorialRetirementBody": "Choose Retirement, then the player who cannot continue. The other player is the winner. This tutorial does not send anything to the server.",
     "tutorialCompleteTitle": "That’s the flow",
-    "tutorialCompleteBody": "You can replay this tutorial anytime from Settings. For a real match, pick today’s tournament and your court."
+    "tutorialCompleteBody": "You can replay this tutorial anytime from Settings. For a real match, pick today’s tournament and your court.",
+    "matchFinishedNormal": "Match finished. {winner} wins.",
+    "matchFinishedNormalNoWinner": "Match finished.",
+    "matchFinishedRetirement": "Retirement: {injured}. {winner} wins.",
+    "matchFinishedWalkover": "Walkover. {winner} wins.",
+    "matchFinishedTest": "Test match ended. The result will not be saved.",
+    "syncStatePending": "Unsent",
+    "syncStateConflict": "Conflict",
+    "syncStateRejected": "Rejected",
+    "pendingSyncNotice": "Unsent matches: {count}"
   },
   "es": {
     "appName": "Blind Tennis Referee",
@@ -585,7 +603,16 @@
     "tutorialRetirementTitle": "Retirement after injury",
     "tutorialRetirementBody": "Choose Retirement, then the player who cannot continue. The other player is the winner. This tutorial does not send anything to the server.",
     "tutorialCompleteTitle": "That’s the flow",
-    "tutorialCompleteBody": "You can replay this tutorial anytime from Settings. For a real match, pick today’s tournament and your court."
+    "tutorialCompleteBody": "You can replay this tutorial anytime from Settings. For a real match, pick today’s tournament and your court.",
+    "matchFinishedNormal": "Partido finalizado. Gana {winner}.",
+    "matchFinishedNormalNoWinner": "Partido finalizado.",
+    "matchFinishedRetirement": "Retirada: {injured}. Gana {winner}.",
+    "matchFinishedWalkover": "Walkover. Gana {winner}.",
+    "matchFinishedTest": "Fin del partido de prueba. El resultado no se guardará.",
+    "syncStatePending": "No enviado",
+    "syncStateConflict": "Conflicto",
+    "syncStateRejected": "Rechazado",
+    "pendingSyncNotice": "Partidos no enviados: {count}"
   },
   "fr": {
     "appName": "Blind Tennis Referee",
@@ -781,7 +808,16 @@
     "tutorialRetirementTitle": "Retirement after injury",
     "tutorialRetirementBody": "Choose Retirement, then the player who cannot continue. The other player is the winner. This tutorial does not send anything to the server.",
     "tutorialCompleteTitle": "That’s the flow",
-    "tutorialCompleteBody": "You can replay this tutorial anytime from Settings. For a real match, pick today’s tournament and your court."
+    "tutorialCompleteBody": "You can replay this tutorial anytime from Settings. For a real match, pick today’s tournament and your court.",
+    "matchFinishedNormal": "Match terminé. {winner} gagne.",
+    "matchFinishedNormalNoWinner": "Match terminé.",
+    "matchFinishedRetirement": "Abandon : {injured}. {winner} gagne.",
+    "matchFinishedWalkover": "Forfait. {winner} gagne.",
+    "matchFinishedTest": "Fin du match test. Le résultat ne sera pas enregistré.",
+    "syncStatePending": "Non envoyé",
+    "syncStateConflict": "Conflit",
+    "syncStateRejected": "Rejeté",
+    "pendingSyncNotice": "Matchs non envoyés : {count}"
   },
   "it": {
     "appName": "Blind Tennis Referee",
@@ -977,7 +1013,16 @@
     "tutorialRetirementTitle": "Retirement after injury",
     "tutorialRetirementBody": "Choose Retirement, then the player who cannot continue. The other player is the winner. This tutorial does not send anything to the server.",
     "tutorialCompleteTitle": "That’s the flow",
-    "tutorialCompleteBody": "You can replay this tutorial anytime from Settings. For a real match, pick today’s tournament and your court."
+    "tutorialCompleteBody": "You can replay this tutorial anytime from Settings. For a real match, pick today’s tournament and your court.",
+    "matchFinishedNormal": "Partita terminata. Vince {winner}.",
+    "matchFinishedNormalNoWinner": "Partita terminata.",
+    "matchFinishedRetirement": "Ritiro: {injured}. Vince {winner}.",
+    "matchFinishedWalkover": "Walkover. Vince {winner}.",
+    "matchFinishedTest": "Fine della partita di prova. Il risultato non verrà salvato.",
+    "syncStatePending": "Non inviato",
+    "syncStateConflict": "Conflitto",
+    "syncStateRejected": "Rifiutato",
+    "pendingSyncNotice": "Partite non inviate: {count}"
   },
   "lt": {
     "appName": "Blind Tennis Referee",
@@ -1173,7 +1218,16 @@
     "tutorialRetirementTitle": "Retirement after injury",
     "tutorialRetirementBody": "Choose Retirement, then the player who cannot continue. The other player is the winner. This tutorial does not send anything to the server.",
     "tutorialCompleteTitle": "That’s the flow",
-    "tutorialCompleteBody": "You can replay this tutorial anytime from Settings. For a real match, pick today’s tournament and your court."
+    "tutorialCompleteBody": "You can replay this tutorial anytime from Settings. For a real match, pick today’s tournament and your court.",
+    "matchFinishedNormal": "Mačas baigtas. Laimi {winner}.",
+    "matchFinishedNormalNoWinner": "Mačas baigtas.",
+    "matchFinishedRetirement": "Pasitraukimas: {injured}. Laimi {winner}.",
+    "matchFinishedWalkover": "Walkover. Laimi {winner}.",
+    "matchFinishedTest": "Bandomasis mačas baigtas. Rezultatas nebus išsaugotas.",
+    "syncStatePending": "Neišsiųsta",
+    "syncStateConflict": "Konfliktas",
+    "syncStateRejected": "Atmesta",
+    "pendingSyncNotice": "Neišsiųsti mačai: {count}"
   },
   "pl": {
     "appName": "Blind Tennis Referee",
@@ -1369,6 +1423,15 @@
     "tutorialRetirementTitle": "Krecz po kontuzji",
     "tutorialRetirementBody": "Wybierz krecz, potem zawodnika, który nie może kontynuować. Drugi wygrywa. Tutorial nic nie wysyła na serwer.",
     "tutorialCompleteTitle": "To cały przepływ",
-    "tutorialCompleteBody": "Tutorial możesz odpalić ponownie w Ustawieniach. Na żywo wybierz dzisiejszy turniej i swój kort."
+    "tutorialCompleteBody": "Tutorial możesz odpalić ponownie w Ustawieniach. Na żywo wybierz dzisiejszy turniej i swój kort.",
+    "matchFinishedNormal": "Mecz zakończony. Wygrywa {winner}.",
+    "matchFinishedNormalNoWinner": "Mecz zakończony.",
+    "matchFinishedRetirement": "Krecz: {injured}. Wygrywa {winner}.",
+    "matchFinishedWalkover": "Walkower. Wygrywa {winner}.",
+    "matchFinishedTest": "Koniec meczu testowego. Wynik nie zostanie zapisany.",
+    "syncStatePending": "Niewysłany",
+    "syncStateConflict": "Konflikt",
+    "syncStateRejected": "Odrzucony",
+    "pendingSyncNotice": "Niewysłane mecze: {count}"
   }
 }

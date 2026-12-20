@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FinishMatchRequest, MatchFinishReason } from '../match-engine/models.js';
 import { matchState } from '../match-engine/testSupport.js';
-import { toApiFinishReason, toDirectorSnapshot, toFinishPayload, toMatchEventPayload, toMatchPayload, toStatisticsPayload } from './matchPayload.js';
+import { applyFinishClock, durationSecondsOf, isoOffset, toApiFinishReason, toDirectorSnapshot, toFinishPayload, toMatchEventPayload, toMatchPayload, toStatisticsPayload } from './matchPayload.js';
+import { MatchFinishOutcomeApplier } from '../match-engine/matchFinishOutcomeApplier.js';
 
 test('match payload uses Android snake_case and lowercase finish reasons', () => {
   const state = matchState();
@@ -40,6 +41,52 @@ test('director snapshot is the live tablet fields, including in-game points', ()
   assert.equal(snapshot.is_player1_serving, true);
   assert.equal(snapshot.match_start_time_ms, 1_000);
   assert.equal(snapshot.games_per_set, 4);
+});
+
+test('a live match payload does not send an end time', () => {
+  const payload = toMatchPayload(matchState());
+  assert.equal('ended_at' in payload, false);
+  assert.equal('duration_seconds' in payload, false);
+});
+
+test('every finish path sends ended_at and duration_seconds from the match clock', () => {
+  const end = Date.UTC(2026, 11, 6, 15, 4, 0);
+  for (const reason of [
+    MatchFinishReason.NORMAL,
+    MatchFinishReason.RETIREMENT,
+    MatchFinishReason.WALKOVER,
+    MatchFinishReason.TEST,
+  ]) {
+    const state = matchState({ clientMatchUuid: `uuid-${reason}` });
+    state.matchStartTime = end - 2_228_000;
+    state.player1Sets = reason === MatchFinishReason.WALKOVER ? 0 : 2;
+    MatchFinishOutcomeApplier.apply(
+      state,
+      new FinishMatchRequest({
+        finishReason: reason,
+        winnerName: reason === MatchFinishReason.NORMAL || reason === MatchFinishReason.TEST
+          ? null
+          : state.getTeam1FullName(),
+        injuredPlayerName: reason === MatchFinishReason.RETIREMENT ? state.getTeam2FullName() : null,
+      }),
+      end,
+    );
+    const request = new FinishMatchRequest({
+      finishReason: state.finishReason,
+      winnerName: state.finishWinnerName,
+      injuredPlayerName: state.injuredPlayerName,
+      resultNote: state.resultNote,
+    });
+    const finish = toFinishPayload(applyFinishClock(state, request));
+    const match = toMatchPayload(state);
+    assert.equal(finish.ended_at, isoOffset(end), reason);
+    assert.equal(Date.parse(finish.ended_at), end, reason);
+    assert.match(finish.ended_at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/, reason);
+    assert.equal(finish.duration_seconds, 2228, reason);
+    assert.equal(match.ended_at, finish.ended_at, reason);
+    assert.equal(match.duration_seconds, 2228, reason);
+    assert.equal(durationSecondsOf(state.matchDuration), 2228, reason);
+  }
 });
 
 test('match payload omits start time before the umpire clock starts', () => {
