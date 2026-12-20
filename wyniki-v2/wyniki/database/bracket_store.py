@@ -246,5 +246,5 @@ from .schedule import (  # noqa: E402
     ensure_group_schedule_entries,
     ensure_knockout_schedule_entries,
 )
-# maybe_generate still lives in brackets, and brackets imports this module.
-from .brackets import maybe_generate_knockout_from_completed_groups  # noqa: E402
+# maybe_generate reads groups through this module, so the import stays last.
+from .knockout_generate import maybe_generate_knockout_from_completed_groups  # noqa: E402

@@ -35,7 +35,7 @@ def _story_dates_leave_the_result_window_open(monkeypatch, request):
     if request.node.get_closest_marker("tournament_clock"):
         return
     monkeypatch.setattr(
-        "wyniki.database.brackets.tournament_result_window_closed",
+        "wyniki.database.knockout_generate.tournament_result_window_closed",
         lambda tournament_id, now=None: False,
     )
 

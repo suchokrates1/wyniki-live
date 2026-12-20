@@ -110,7 +110,7 @@ from .bracket_store import (
     save_bracket_knockout,
     fetch_bracket_knockout,
 )
-from .brackets import (
+from .knockout_generate import (
     maybe_generate_knockout_from_completed_groups,
     generate_knockout_from_standings,
 )

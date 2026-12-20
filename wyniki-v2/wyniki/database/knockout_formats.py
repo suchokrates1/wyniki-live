@@ -28,11 +28,6 @@ from .knockout_units import (
     load_knockout_formats,
 )
 
-def _brackets():
-    from . import brackets
-    return brackets
-
-
 def default_places(fmt: str) -> str:
     return "third" if fmt in ("table", "direct") else "all"
 
@@ -347,8 +342,9 @@ def confirm_all_knockout_formats(tournament_id: int) -> dict[str, Any]:
 
 def _rebuild_category_draw(tournament_id: int, category_id: int) -> None:
     """Drop the category's knockout slots and unplayed knockout schedule rows, then rebuild."""
-    brackets = _brackets()
     from .categories import fetch_tournament_category
+    from .knockout_generate import maybe_generate_knockout_from_completed_groups
+    from .knockout_seed import seed_provisional_knockout_from_groups
 
     category = fetch_tournament_category(category_id) or {}
     category_groups = [group for group in fetch_bracket_groups(tournament_id) if str(group.get("tournament_category_id")) == str(int(category_id))]
@@ -367,7 +363,5 @@ def _rebuild_category_draw(tournament_id: int, category_id: int) -> None:
             )
             cursor.execute(f"DELETE FROM bracket_knockout WHERE tournament_id = ? AND id IN ({placeholders})", (tournament_id, *ids))
             conn.commit()
-    from .knockout_seed import seed_provisional_knockout_from_groups
-
     seed_provisional_knockout_from_groups(tournament_id)
-    brackets.maybe_generate_knockout_from_completed_groups(tournament_id)
+    maybe_generate_knockout_from_completed_groups(tournament_id)
