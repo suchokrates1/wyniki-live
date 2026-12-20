@@ -412,8 +412,9 @@ def test_place_group_order_follows_the_tournament_table_rule():
         {"player1": "B", "player2": "D", "winner": "B", "sets": [{"g1": 4, "g2": 0}, {"g1": 4, "g2": 0}]},
         {"player1": "D", "player2": "C", "winner": "D", "sets": [{"g1": 4, "g2": 3}, {"g1": 4, "g2": 3}]},
     ]
-    assert ordered_place_group(slots)[:2] == ["B", "A"]
-    assert ordered_place_group(slots, "wins_h2h_sets_games")[:2] == ["A", "B"]
+    stamped = _stamp({"knockout": {"group": slots}})["knockout"]["group"]
+    assert ordered_place_group(stamped)[:2] == ["B", "A"]
+    assert ordered_place_group(stamped, "wins_h2h_sets_games")[:2] == ["A", "B"]
 
 
 def test_the_first_place_group_gives_gold_to_its_winner():

@@ -1,5 +1,7 @@
-"""Which group member a match side is, by entrant id or by the exact name."""
+"""Which group member a match side is, by entrant id."""
 from __future__ import annotations
+
+from .entrant_reads import missing_ids
 
 
 def _entrant_id(value) -> int | None:
@@ -38,15 +40,9 @@ def standing_ident(row: dict):
 
 
 def member_for_side(members: list[tuple[str, int | None]], match, side: int):
-    """The group member this match side is. Ids decide when both the side and the member have one."""
+    """The group member this match side is. Only the entrant id joins a side to a member."""
     side_id = _entrant_id(field(match, f"entrant{side}_id"))
-    side_name = field(match, f"player{side}_name")
-    if side_id:
-        found = next((member for member in members if member[1] == side_id), None)
-        if found:
-            return found
-    hits = [
-        member for member in members
-        if side_name == member[0] and not (side_id and member[1])
-    ]
-    return hits[0] if len(hits) == 1 else None
+    if not side_id:
+        missing_ids("standings_side")
+        return None
+    return next((member for member in members if member[1] == side_id), None)

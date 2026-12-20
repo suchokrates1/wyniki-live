@@ -29,6 +29,21 @@ def _match(match_id, p1, p2, games, winner=None, **ids):
     return row
 
 
+def _with_ids(names, matches):
+    ids = {name: index for index, name in enumerate(names, 1)}
+    members = [(name, ids[name]) for name in names]
+    stamped = []
+    for match in matches:
+        row = dict(match)
+        row.setdefault("entrant1_id", ids[row["player1_name"]])
+        row.setdefault("entrant2_id", ids[row["player2_name"]])
+        winner = row.get("winner_name")
+        if winner in ids:
+            row.setdefault("winner_entrant_id", ids[winner])
+        stamped.append(row)
+    return members, stamped
+
+
 def _wins(table):
     return [(row["name"], row.get("entrant_id"), row["wins"], row["played"]) for row in table]
 
@@ -76,12 +91,38 @@ def test_the_winner_follows_winner_entrant_id_when_two_members_share_a_name():
     assert results[0]["winner"] == "Alex Kim"
 
 
-def test_members_without_ids_still_count_by_exact_name():
-    matches = [_match(1, "Mira Sol", "Olek Dar", [(4, 1), (4, 0)], "Mira Sol")]
-    table, _ = _compute_standings(["Mira Sol", "Olek Dar"], matches)
-    assert [row["name"] for row in table] == ["Mira Sol", "Olek Dar"]
-    assert table[0]["wins"] == 1
-    assert table[1]["losses"] == 1
+def test_a_side_without_an_id_joins_nothing():
+    members = [("Mira Sol", 1), ("Olek Dar", 2)]
+    matches = [_match(1, "Mira Sol", "Olek Dar", [(4, 1), (4, 0)], "Mira Sol",
+                      entrant1_id=1)]
+    table, results = _compute_standings(members, matches)
+    assert [(row["name"], row["played"], row["wins"]) for row in table] == [
+        ("Mira Sol", 0, 0),
+        ("Olek Dar", 0, 0),
+    ]
+    assert results == []
+
+
+def test_a_member_without_an_id_joins_nothing():
+    matches = [_match(1, "Mira Sol", "Olek Dar", [(4, 1), (4, 0)], "Mira Sol",
+                      entrant1_id=1, entrant2_id=2, winner_entrant_id=1)]
+    table, results = _compute_standings(["Mira Sol", "Olek Dar"], matches)
+    assert [(row["name"], row["played"], row["wins"]) for row in table] == [
+        ("Mira Sol", 0, 0),
+        ("Olek Dar", 0, 0),
+    ]
+    assert results == []
+
+
+def test_a_stored_winner_name_that_disagrees_with_the_sets_is_ignored():
+    members = [("Mira Sol", 1), ("Olek Dar", 2)]
+    matches = [_match(1, "Mira Sol", "Olek Dar", [(4, 1), (4, 0)], "Olek Dar",
+                      entrant1_id=1, entrant2_id=2)]
+    table, results = _compute_standings(members, matches)
+    by_id = {row["entrant_id"]: row for row in table}
+    assert by_id[1]["wins"] == 1
+    assert by_id[2]["losses"] == 1
+    assert results[0]["winner"] == "Mira Sol"
 
 
 # A and B both win twice; A beat B, but B has the better set difference.
@@ -118,13 +159,15 @@ THREE_LEVEL_ORDER = {
 
 @pytest.mark.parametrize("rule", RULES)
 def test_a_two_way_tie_keeps_the_rule_order(rule):
-    table, _ = _compute_standings(["A", "B", "C", "D"], TWO_LEVEL, rule)
+    members, matches = _with_ids(["A", "B", "C", "D"], TWO_LEVEL)
+    table, _ = _compute_standings(members, matches, rule)
     assert [row["name"] for row in table] == TWO_LEVEL_ORDER[rule]
 
 
 @pytest.mark.parametrize("rule", RULES)
 def test_a_three_way_tie_keeps_the_rule_order(rule):
-    table, _ = _compute_standings(["A", "B", "C", "D"], THREE_LEVEL, rule)
+    members, matches = _with_ids(["A", "B", "C", "D"], THREE_LEVEL)
+    table, _ = _compute_standings(members, matches, rule)
     assert [row["name"] for row in table] == THREE_LEVEL_ORDER[rule]
 
 
