@@ -1348,6 +1348,7 @@ body.has-consent-banner {
   top: calc(100% + 8px);
   right: 0;
   z-index: 80;
+  box-sizing: border-box;
   width: min(320px, calc(100vw - 24px));
   padding: 14px;
   border-radius: 12px;
@@ -1355,9 +1356,11 @@ body.has-consent-banner {
   border: 1px solid var(--line);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
   text-align: left;
+  color: var(--text);
 }
 .push-panel__title { margin: 0 0 10px; font-size: 16px; }
 .push-panel__blocked { margin: 0; font-size: 14px; color: var(--err); }
+.push-panel__ios { margin: 0; font-size: 14px; line-height: 1.45; }
 .push-panel__row { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; cursor: pointer; }
 .push-panel__hint { margin: 10px 0 6px; font-size: 13px; opacity: .8; }
 .push-panel__chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; }
