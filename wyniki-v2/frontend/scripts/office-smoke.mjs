@@ -81,20 +81,22 @@ try {
     await page.getByLabel('Hasło modułu biura').fill(password);
     await page.getByRole('button', { name: 'Wejdź do biura' }).click();
     await page.waitForFunction(() => document.body.innerText.includes('Ostatnie mecze'), undefined, { timeout: 12000 });
-    await page.getByRole('button', { name: 'Drabinka' }).click();
-    await page.waitForFunction(() => document.querySelector('.office-tab.is-active')?.textContent?.includes('Drabinka'), undefined, { timeout: 8000 });
-    await page.waitForFunction(
-      () => document.body.innerText.toLocaleLowerCase('pl-PL').includes('wygenerowane'),
-      undefined,
-      { timeout: 8000 }
-    );
-
-    snapshot = await inspectPage(page);
-    const normalizedText = snapshot.text.toLocaleLowerCase('pl-PL');
-    if (snapshot.activeTab !== 'Drabinka') failures.push(`expected active office tab "Drabinka", got "${snapshot.activeTab}"`);
-    if (!normalizedText.includes('wygenerowane')) failures.push('knockout tab missing generated counter');
-    if (!normalizedText.includes('gotowe do gry')) failures.push('knockout tab missing ready counter');
-    if (snapshot.hasBrokenText) failures.push('authenticated office page contains undefined or [object Object]');
+    // Every view the menu offers opens. Tabs are matched by position: their names follow the language and the stage.
+    const tabs = page.locator('.office-tab:visible');
+    const tabCount = await tabs.count();
+    if (tabCount < 5) failures.push(`expected the office menu to offer at least 5 views, got ${tabCount}`);
+    for (let index = 0; index < tabCount; index += 1) {
+      await tabs.nth(index).click();
+      await page.waitForFunction(
+        (position) => [...document.querySelectorAll('.office-tab')]
+          .filter((tab) => tab.offsetParent)[position]?.classList.contains('is-active'),
+        index,
+        { timeout: 8000 }
+      );
+      snapshot = await inspectPage(page);
+      if (snapshot.hasBrokenText) failures.push(`office view "${snapshot.activeTab}" contains undefined or [object Object]`);
+    }
+    console.log(`opened ${tabCount} office views`);
   } else if (tournament.has_office_password) {
     console.log('skip authenticated office checks: no password provided');
   }
