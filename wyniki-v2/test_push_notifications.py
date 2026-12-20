@@ -359,7 +359,7 @@ def test_the_office_publishing_a_plan_really_fires_the_notification(full_app_wit
     the office endpoint is wired to it and hands over the drafts it published.
     """
     from wyniki import database
-    from wyniki.api import office
+    from wyniki.services import office_schedule
 
     _cup_with_drafts(database, "Push Cup", "pushpass")
     client = full_app_with_temp_db.test_client()
@@ -372,7 +372,7 @@ def test_the_office_publishing_a_plan_really_fires_the_notification(full_app_wit
     assert any(e["status"] == "draft" for e in generated.get_json()["schedule"])
 
     seen = {}
-    monkeypatch.setattr(office.schedule_notifications, "notify_plan_published",
+    monkeypatch.setattr(office_schedule.schedule_notifications, "notify_plan_published",
                         lambda entries: seen.update(entries=entries) or 0)
 
     response = client.post("/api/office/1/schedule/publish", headers=headers, json={})
@@ -386,7 +386,7 @@ def test_the_office_publishing_a_plan_really_fires_the_notification(full_app_wit
 
 def test_a_failing_notifier_never_breaks_the_office_publishing(full_app_with_temp_db, monkeypatch):
     from wyniki import database
-    from wyniki.api import office
+    from wyniki.services import office_schedule
 
     _cup_with_drafts(database, "Resilient Cup", "resilient")
     client = full_app_with_temp_db.test_client()
@@ -397,7 +397,7 @@ def test_a_failing_notifier_never_breaks_the_office_publishing(full_app_with_tem
     def explode(entries):
         raise RuntimeError("push service on fire")
 
-    monkeypatch.setattr(office.schedule_notifications, "notify_plan_published", explode)
+    monkeypatch.setattr(office_schedule.schedule_notifications, "notify_plan_published", explode)
 
     # The office must still get its published schedule back.
     response = client.post("/api/office/1/schedule/publish", headers=headers, json={})

@@ -36,13 +36,14 @@ def test_a_schedule_write_failure_is_a_server_error(monkeypatch):
     from flask import Flask
 
     from wyniki.api import office
+    from wyniki.services import office_schedule
 
     def locked(*_args, **_kwargs):
         raise StorageError("database is locked")
 
     monkeypatch.setattr(office, "_require_office_access", lambda *_a, **_k: ({"id": 1}, None))
-    monkeypatch.setattr(office, "fetch_tournament_schedule", lambda *_a, **_k: [])
-    monkeypatch.setattr(office, "update_tournament_schedule_entry", locked)
+    monkeypatch.setattr(office_schedule, "fetch_tournament_schedule", lambda *_a, **_k: [])
+    monkeypatch.setattr(office_schedule, "update_tournament_schedule_entry", locked)
     app = Flask(__name__)
     app.config["TESTING"] = True
     app.register_blueprint(office.blueprint)
@@ -52,7 +53,7 @@ def test_a_schedule_write_failure_is_a_server_error(monkeypatch):
     assert failed.status_code == 500
     assert failed.get_json()["error"] == "Schedule save failed"
 
-    monkeypatch.setattr(office, "update_tournament_schedule_entry", lambda *_a, **_k: None)
+    monkeypatch.setattr(office_schedule, "update_tournament_schedule_entry", lambda *_a, **_k: None)
     missing = client.put("/api/office/1/schedule/9", json={"notes_public": "x"})
     assert missing.status_code == 404
     assert missing.get_json()["error"] == "Schedule entry not found"

@@ -4,43 +4,24 @@ from __future__ import annotations
 import json
 import re
 
-import structlog
 from flask import Blueprint, g, jsonify, request
 
 from ..database import (
-    StreamUrlError,
     apply_autoschedule_placements,
-    apply_schedule_notes,
-    clear_removed_fixtures,
-    clear_schedule_day,
     confirm_all_knockout_formats,
-    delete_tournament_schedule_entry,
-    delete_unassigned_schedule_entries,
-    ensure_group_schedule_entries,
     fetch_courts_for_tournament,
     fetch_players,
-    fetch_tournament_schedule,
     generate_autoschedule_proposal,
     get_autoscheduler_config,
-    get_tournament_court_streams,
-    get_tournament_quick_info,
     knockout_format_overview,
     move_schedule_entry_with_cascade,
-    publish_tournament_schedule,
     reflow_placed_schedule,
     save_autoscheduler_config,
     save_knockout_format,
-    save_tournament_court_streams,
-    save_tournament_quick_info,
-    seed_knockout_rematch_for_groups,
-    seed_provisional_knockout_from_groups,
     swap_knockout_players,
     unassign_schedule_entry,
-    update_tournament_schedule_entry,
-    upsert_tournament_schedule_entries,
 )
-from ..database.errors import StorageError
-from ..services import schedule_forecast_views, schedule_notifications
+from ..services import schedule_forecast_views
 from ..services.api_auth import require_office_access
 from ..services.office_errors import office_error_code
 from ..services.office_event_broker import emit_office_invalidation
@@ -50,15 +31,13 @@ from ..services.office_workflow import (
     _build_office_dashboard,
     _create_office_group_match,
     _create_office_knockout_match,
-    _normalize_bool,
     _normalize_int,
     _update_office_match,
 )
 from ..utils import json_no_cache as _json_no_cache
 from . import office_planning as office_planning_routes
+from . import office_schedule as office_schedule_routes
 from . import office_session as office_session_routes
-
-logger = structlog.get_logger()
 
 blueprint = Blueprint('office', __name__, url_prefix='/api/office')
 
@@ -77,14 +56,6 @@ _NON_MUTATING_ENDPOINTS = {
     "office_session_cookie",
     "office_autoschedule_generate",
 }
-
-
-def _notify_quietly(send, kind: str) -> None:
-    """Run a push send without letting it touch the office's own response."""
-    try:
-        send()
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("schedule_notification_failed", kind=kind, error=str(exc))
 
 
 def _office_slot_tournaments() -> list[dict]:
@@ -189,206 +160,44 @@ blueprint.add_url_rule(
 )
 
 
-@blueprint.route('/<int:slot>/schedule', methods=['GET'])
-def office_schedule(slot: int):
-    """Return schedule entries for one authenticated office slot (pure read)."""
-    return _json_no_cache({"schedule": fetch_tournament_schedule(g.office_tournament_id)})
-
-
-@blueprint.route('/<int:slot>/schedule', methods=['POST', 'PUT'])
-def office_schedule_save(slot: int):
-    """Create or update manual schedule entries from the office workflow."""
-    tournament_id = g.office_tournament_id
-    data = request.get_json(silent=True) or {}
-    raw = data.get('entries')
-    raw_entries = raw if isinstance(raw, list) else [data]
-    try:
-        schedule = upsert_tournament_schedule_entries(tournament_id, raw_entries)
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
-    return _json_no_cache({
-        "schedule": schedule,
-        "dashboard": _build_office_dashboard(tournament_id, schedule=schedule),
-    })
-
-
-@blueprint.route('/<int:slot>/schedule/generate', methods=['POST'])
-def office_schedule_generate(slot: int):
-    """Create missing schedule entries from groups and knockout slots."""
-    tournament_id = g.office_tournament_id
-    data = request.get_json(silent=True) or {}
-    clear_removed_fixtures(tournament_id)
-    ensure_group_schedule_entries(tournament_id)
-    seed_provisional_knockout_from_groups(
-        tournament_id,
-        schedule_day=(data.get('day_date') or None),
-    )
-    dashboard = _build_office_dashboard(tournament_id)
-    return _json_no_cache({"schedule": dashboard["schedule"], "dashboard": dashboard})
-
-
-@blueprint.route('/<int:slot>/schedule/generate-rematch', methods=['POST'])
-def office_schedule_generate_rematch(slot: int):
-    """Add a second group-stage round robin for selected bracket groups."""
-    tournament_id = g.office_tournament_id
-    data = request.get_json(silent=True) or {}
-    group_ids = data.get('group_ids') or []
-    if not isinstance(group_ids, list) or not group_ids:
-        return jsonify({"error": "group_ids required"}), 400
-    result = seed_knockout_rematch_for_groups(
-        tournament_id,
-        [int(group_id) for group_id in group_ids if group_id],
-        schedule_day=(data.get('day_date') or None),
-    )
-    if result.get("error"):
-        return jsonify(result), 400
-    dashboard = _build_office_dashboard(tournament_id)
-    return _json_no_cache({
-        "result": result,
-        "schedule": dashboard["schedule"],
-        "dashboard": dashboard,
-    })
-
+blueprint.add_url_rule('/<int:slot>/schedule', view_func=office_schedule_routes.office_schedule, methods=['GET'])
+blueprint.add_url_rule('/<int:slot>/schedule', view_func=office_schedule_routes.office_schedule_save, methods=['POST', 'PUT'])
+blueprint.add_url_rule(
+    '/<int:slot>/schedule/generate', view_func=office_schedule_routes.office_schedule_generate, methods=['POST'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/schedule/generate-rematch',
+    view_func=office_schedule_routes.office_schedule_generate_rematch,
+    methods=['POST'],
+)
 
 blueprint.add_url_rule('/<int:slot>/players', view_func=office_planning_routes.office_create_player, methods=['POST'])
 
-
-def _schedule_notes_request(tournament_id: int, *, apply: bool):
-    data = request.get_json(silent=True) or {}
-    raw_filters = data.get('filters')
-    filters = raw_filters if isinstance(raw_filters, dict) else {}
-    result = apply_schedule_notes(
-        tournament_id,
-        filters,
-        text=str(data.get('text') or ''),
-        mode=str(data.get('mode') or 'replace'),
-        apply=apply,
-    )
-    if result.get('error'):
-        return jsonify({"error": result['error']}), 400
-    return result
-
-
-@blueprint.route('/<int:slot>/schedule/notes/preview', methods=['POST'])
-def office_schedule_notes_preview(slot: int):
-    """Which matches a bulk note would touch, and how."""
-    result = _schedule_notes_request(g.office_tournament_id, apply=False)
-    return result if isinstance(result, tuple) else _json_no_cache(result)
-
-
-@blueprint.route('/<int:slot>/schedule/notes', methods=['POST'])
-def office_schedule_notes_apply(slot: int):
-    """Write (replace, append or clear) the public note of every matching match."""
-    tournament_id = g.office_tournament_id
-    result = _schedule_notes_request(tournament_id, apply=True)
-    if isinstance(result, tuple):
-        return result
-    dashboard = _build_office_dashboard(tournament_id)
-    return _json_no_cache({
-        **result,
-        "schedule": dashboard["schedule"],
-        "dashboard": dashboard,
-    })
-
-
-@blueprint.route('/<int:slot>/schedule/<int:schedule_id>', methods=['PUT', 'PATCH'])
-def office_schedule_update(slot: int, schedule_id: int):
-    """Update date, time, court, status or notes for one schedule entry."""
-    tournament_id = g.office_tournament_id
-    before = next(
-        (e for e in fetch_tournament_schedule(tournament_id) if int(e.get('id') or 0) == schedule_id),
-        None,
-    )
-    try:
-        entry = update_tournament_schedule_entry(tournament_id, schedule_id, request.get_json(silent=True) or {})
-    except StorageError:
-        return jsonify({"error": "Schedule save failed"}), 500
-    if not entry:
-        return jsonify({"error": "Schedule entry not found"}), 404
-    if before:
-        _notify_quietly(lambda: schedule_notifications.notify_fixture_changed(before, entry), "fixture_changed")
-    dashboard = _build_office_dashboard(tournament_id)
-    return _json_no_cache({
-        "schedule_entry": entry,
-        "schedule": dashboard["schedule"],
-        "dashboard": dashboard,
-    })
-
-
-@blueprint.route('/<int:slot>/schedule/<int:schedule_id>', methods=['DELETE'])
-def office_schedule_delete(slot: int, schedule_id: int):
-    """Delete one schedule entry from the office workflow."""
-    tournament_id = g.office_tournament_id
-    try:
-        deleted = delete_tournament_schedule_entry(tournament_id, schedule_id)
-    except StorageError:
-        return jsonify({"error": "Schedule save failed"}), 500
-    if not deleted:
-        return jsonify({"error": "Schedule entry not found"}), 404
-    dashboard = _build_office_dashboard(tournament_id)
-    return _json_no_cache({
-        "schedule": dashboard["schedule"],
-        "dashboard": dashboard,
-    })
-
-
-@blueprint.route('/<int:slot>/schedule/publish', methods=['POST'])
-def office_schedule_publish(slot: int):
-    """Promote all draft schedule entries to published (planned)."""
-    tournament_id = g.office_tournament_id
-    data = request.get_json(silent=True) or {}
-    day_date = (data.get('day_date') or '').strip() or None
-
-    drafts = [
-        entry for entry in fetch_tournament_schedule(tournament_id)
-        if str(entry.get('status') or '') == 'draft'
-        and (not day_date or str(entry.get('day_date') or '') == day_date)
-    ]
-    published = publish_tournament_schedule(tournament_id, day_date)
-    if published:
-        _notify_quietly(lambda: schedule_notifications.notify_plan_published(drafts), "plan_published")
-
-    dashboard = _build_office_dashboard(tournament_id)
-    return _json_no_cache({
-        "published": published,
-        "schedule": dashboard["schedule"],
-        "dashboard": dashboard,
-    })
-
-
-@blueprint.route('/<int:slot>/quick-info', methods=['GET'])
-def office_quick_info_get(slot: int):
-    """Return the quick info banner draft for the authenticated office."""
-    return _json_no_cache({"quick_info": get_tournament_quick_info(g.office_tournament_id)})
-
-
-@blueprint.route('/<int:slot>/quick-info', methods=['PUT'])
-def office_quick_info_save(slot: int):
-    """Publish or hide the quick info banner on the public live site."""
-    data = request.get_json(silent=True) or {}
-    quick_info = save_tournament_quick_info(
-        g.office_tournament_id,
-        str(data.get('message') or ''),
-        active=_normalize_bool(data.get('active', True)),
-    )
-    return _json_no_cache({"quick_info": quick_info})
-
-
-@blueprint.route('/<int:slot>/court-streams', methods=['GET'])
-def office_court_streams_get(slot: int):
-    """Return the day × court stream URL grid for the authenticated office."""
-    return _json_no_cache({"court_streams": get_tournament_court_streams(g.office_tournament_id)})
-
-
-@blueprint.route('/<int:slot>/court-streams', methods=['PUT'])
-def office_court_streams_save(slot: int):
-    """Save YouTube / stream URLs per tournament day and court."""
-    data = request.get_json(silent=True) or {}
-    try:
-        court_streams = save_tournament_court_streams(g.office_tournament_id, data)
-    except StreamUrlError as exc:
-        return _json_no_cache({"error": "invalid_url", "cells": exc.cells}, 400)
-    return _json_no_cache({"court_streams": court_streams})
+blueprint.add_url_rule(
+    '/<int:slot>/schedule/notes/preview', view_func=office_schedule_routes.office_schedule_notes_preview, methods=['POST'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/schedule/notes', view_func=office_schedule_routes.office_schedule_notes_apply, methods=['POST'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/schedule/<int:schedule_id>',
+    view_func=office_schedule_routes.office_schedule_update,
+    methods=['PUT', 'PATCH'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/schedule/<int:schedule_id>', view_func=office_schedule_routes.office_schedule_delete, methods=['DELETE'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/schedule/publish', view_func=office_schedule_routes.office_schedule_publish, methods=['POST'],
+)
+blueprint.add_url_rule('/<int:slot>/quick-info', view_func=office_schedule_routes.office_quick_info_get, methods=['GET'])
+blueprint.add_url_rule('/<int:slot>/quick-info', view_func=office_schedule_routes.office_quick_info_save, methods=['PUT'])
+blueprint.add_url_rule(
+    '/<int:slot>/court-streams', view_func=office_schedule_routes.office_court_streams_get, methods=['GET'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/court-streams', view_func=office_schedule_routes.office_court_streams_save, methods=['PUT'],
+)
 
 
 @blueprint.route('/<int:slot>/autoschedule/config', methods=['GET'])
@@ -497,35 +306,14 @@ def office_autoschedule_unassign(slot: int):
     })
 
 
-@blueprint.route('/<int:slot>/schedule/unassigned', methods=['DELETE'])
-def office_schedule_delete_unassigned(slot: int):
-    """Delete all unassigned schedule entries (no court or time), optionally for one day."""
-    tournament_id = g.office_tournament_id
-    day_date = (request.args.get('day_date') or '').strip() or None
-    deleted = delete_unassigned_schedule_entries(tournament_id, day_date=day_date)
-    dashboard = _build_office_dashboard(tournament_id)
-    return _json_no_cache({
-        "deleted": deleted,
-        "schedule": dashboard["schedule"],
-        "dashboard": dashboard,
-    })
-
-
-@blueprint.route('/<int:slot>/schedule/clear-day', methods=['POST'])
-def office_schedule_clear_day(slot: int):
-    """Move one day's matches back to the unassigned pool; played and live ones stay."""
-    tournament_id = g.office_tournament_id
-    data = request.get_json(silent=True) or {}
-    day_date = str(data.get('day_date') or '').strip()
-    if not day_date:
-        return jsonify({"error": "day_date is required"}), 400
-    result = clear_schedule_day(tournament_id, day_date)
-    dashboard = _build_office_dashboard(tournament_id)
-    return _json_no_cache({
-        **result,
-        "schedule": dashboard["schedule"],
-        "dashboard": dashboard,
-    })
+blueprint.add_url_rule(
+    '/<int:slot>/schedule/unassigned',
+    view_func=office_schedule_routes.office_schedule_delete_unassigned,
+    methods=['DELETE'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/schedule/clear-day', view_func=office_schedule_routes.office_schedule_clear_day, methods=['POST'],
+)
 
 
 @blueprint.route('/<int:slot>/group-matches', methods=['POST'])
