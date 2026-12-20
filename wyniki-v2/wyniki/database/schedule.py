@@ -1,9 +1,4 @@
 """Database access layer submodule."""
-from typing import Any
-
-from ..config import logger
-from .connection import _utc_now, db_conn
-from .errors import StorageError
 from .schedule_read import (
     _schedule_match_result as _schedule_match_result,
     build_public_schedule_payload as build_public_schedule_payload,
@@ -50,6 +45,7 @@ from .schedule_replace import (
     group_schedule_replace_hint as group_schedule_replace_hint,
     replace_unplayed_group_schedule as replace_unplayed_group_schedule,
 )
+from .schedule_publish import publish_tournament_schedule as publish_tournament_schedule
 
 DEFAULT_GROUP_SCHEDULE_NOTE_PL = "Godzina orientacyjna zostanie podana przez biuro zawodow"
 
@@ -79,38 +75,5 @@ def clear_default_schedule_notes(cursor) -> int:
     return cursor.rowcount
 
 
-
-
-
-
-
-
-def publish_tournament_schedule(tournament_id: int, day_date: str | None = None) -> int:
-    """Promote all draft schedule entries to 'planned' (published). Returns updated count."""
-    try:
-        with db_conn() as conn:
-            cursor = conn.cursor()
-            params: list[Any] = [_utc_now(), tournament_id]
-            query = "UPDATE tournament_schedule SET status = 'planned', updated_at = ? WHERE tournament_id = ? AND status = 'draft'"
-            if day_date:
-                query += " AND day_date = ?"
-                params.append(day_date)
-            cursor.execute(query, params)
-            conn.commit()
-            return int(cursor.rowcount or 0)
-    except Exception as e:
-        logger.error("publish_tournament_schedule_error", error=str(e), tournament_id=tournament_id)
-        raise StorageError("publish_tournament_schedule") from e
-
-
-
-
-
-
-
-
-
-
-
-
 from .schedule_notes import apply_schedule_notes as apply_schedule_notes
+
