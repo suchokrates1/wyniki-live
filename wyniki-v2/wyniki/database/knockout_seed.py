@@ -16,6 +16,7 @@ from .knockout_units import (
     _slots_for_knockout_unit,
     load_knockout_formats,
 )
+from .schedule_group import ensure_group_rematch_schedule_entries
 
 
 def _compute_provisional_knockout_slots_from_bracket(
@@ -139,7 +140,3 @@ def seed_provisional_knockout_from_groups(
         schedule_day=schedule_day,
         replace_unfinished_players=True,
     )
-
-
-# Imported last: schedule imports seed_provisional_knockout_from_groups from this module.
-from .schedule import ensure_group_rematch_schedule_entries  # noqa: E402

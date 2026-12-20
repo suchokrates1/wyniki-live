@@ -10,7 +10,7 @@ from .entrant_reads import decided_knockout_slot, match_sides, missing_ids, slot
 from .knockout_advance import _assign_knockout_slot_player, _finished_match_row, _knockout_slot_targets
 from .knockout_draw import _is_knockout_placeholder_name
 from .phase_columns import refresh_phase_codes
-from .schedule import ensure_knockout_schedule_entries
+from .schedule_knockout import ensure_knockout_schedule_entries
 from .write_conn import join_conn
 
 

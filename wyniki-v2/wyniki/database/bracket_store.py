@@ -239,12 +239,11 @@ def fetch_bracket_knockout(tournament_id: int) -> list[dict]:
         return []
 
 
-# Imported last: categories and schedule import fetch_bracket_groups from this module.
+# Imported last: categories imports fetch_bracket_groups from this module.
 from .categories import migrate_tournament_categories_from_legacy  # noqa: E402
-from .schedule import (  # noqa: E402
-    clear_removed_fixtures,
-    ensure_group_schedule_entries,
-    ensure_knockout_schedule_entries,
-)
+from .schedule_knockout import ensure_knockout_schedule_entries
+from .schedule_removed import clear_removed_fixtures
+# Imported last: schedule_group reads groups through fetch_bracket_groups.
+from .schedule_group import ensure_group_schedule_entries  # noqa: E402
 # maybe_generate reads groups through this module, so the import stays last.
 from .knockout_generate import maybe_generate_knockout_from_completed_groups  # noqa: E402

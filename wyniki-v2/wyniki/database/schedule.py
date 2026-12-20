@@ -5,14 +5,10 @@ from datetime import datetime
 from typing import Any
 
 from ..config import logger
-from ..services.teams import (
-    PLAY_FORMAT_KNOCKOUT,
-    competitor_identity_key,
-    normalize_play_format,
-)
+from ..services.teams import competitor_identity_key
 from .connection import _utc_now, db_conn, fetch_app_settings, upsert_app_settings
 from .write_conn import join_conn
-from .entrant_reads import pair_clause_for, schedule_pair
+from .entrant_reads import schedule_pair
 from .linked_entrants import copy_linked_entrant_ids
 from .errors import StorageError
 from .courts import fetch_courts_for_tournament
@@ -32,11 +28,8 @@ from .schedule_prune import (
     _schedule_entry_is_unplaced as _schedule_entry_is_unplaced,
 )
 from .schedule_removed import (
-    _group_fixture_key,
-    _knockout_fixture_key,
     _remember_removed_fixtures,
     clear_removed_fixtures as clear_removed_fixtures,
-    load_removed_fixtures,
 )
 from .schedule_write import (
     delete_tournament_schedule_entry as delete_tournament_schedule_entry,
@@ -44,6 +37,11 @@ from .schedule_write import (
     update_tournament_schedule_entry as update_tournament_schedule_entry,
     upsert_tournament_schedule_entries as upsert_tournament_schedule_entries,
 )
+from .schedule_group import (
+    ensure_group_rematch_schedule_entries as ensure_group_rematch_schedule_entries,
+    ensure_group_schedule_entries as ensure_group_schedule_entries,
+)
+from .schedule_knockout import ensure_knockout_schedule_entries as ensure_knockout_schedule_entries
 
 DEFAULT_GROUP_SCHEDULE_NOTE_PL = "Godzina orientacyjna zostanie podana przez biuro zawodow"
 
@@ -73,80 +71,6 @@ def clear_default_schedule_notes(cursor) -> int:
     return cursor.rowcount
 
 
-def ensure_group_rematch_schedule_entries(
-    tournament_id: int,
-    bracket_group_ids: list[int],
-    *,
-    schedule_day: str | None = None,
-) -> dict[str, Any]:
-    """Add a second round-robin (everyone vs everyone) for selected groups."""
-    groups = fetch_bracket_groups(tournament_id)
-    group_by_id = {int(group["id"]): group for group in groups if group.get("id")}
-    requested = [int(group_id) for group_id in bracket_group_ids if group_id]
-    if not requested:
-        return {"status": "error", "error": "no_groups_selected"}
-
-    inserted = 0
-    skipped: list[dict[str, Any]] = []
-    try:
-        with db_conn() as conn:
-            cursor = conn.cursor()
-            default_day = (
-                str(schedule_day).strip()
-                if schedule_day
-                else _schedule_day_for_tournament(cursor, tournament_id)
-            )
-            now = _utc_now()
-            cursor.execute(
-                "SELECT COALESCE(MAX(sort_order), 0) AS max_order FROM tournament_schedule WHERE tournament_id = ?",
-                (tournament_id,),
-            )
-            next_order = int(cursor.fetchone()["max_order"] or 0) + 1
-
-            for group_id in requested:
-                group = group_by_id.get(group_id)
-                if not group:
-                    skipped.append({"group_id": group_id, "reason": "not_found"})
-                    continue
-                if normalize_play_format(group.get("play_format")) == PLAY_FORMAT_KNOCKOUT:
-                    skipped.append({"group_id": group_id, "reason": "knockout_format"})
-                    continue
-
-                cursor.execute(
-                    """
-                    SELECT id FROM tournament_schedule
-                    WHERE tournament_id = ? AND bracket_group_id = ? AND phase = ?
-                    LIMIT 1
-                    """,
-                    (tournament_id, group_id, GROUP_REMATCH_PHASE),
-                )
-                if cursor.fetchone():
-                    skipped.append({"group_id": group_id, "reason": "rematch_exists"})
-                    continue
-
-                before_order = next_order
-                next_order = _insert_group_round_robin_schedule_entries(
-                    cursor,
-                    tournament_id,
-                    group,
-                    phase=GROUP_REMATCH_PHASE,
-                    source_type="group_rematch",
-                    default_day=default_day,
-                    start_order=next_order,
-                    now=now,
-                )
-                inserted += max(next_order - before_order, 0)
-
-            conn.commit()
-        return {
-            "status": "ok",
-            "inserted": inserted,
-            "skipped": skipped,
-            "schedule": fetch_tournament_schedule(tournament_id),
-        }
-    except Exception as e:
-        logger.error("ensure_group_rematch_schedule_error", error=str(e), tournament_id=tournament_id)
-        raise StorageError("ensure_group_rematch_schedule_entries") from e
 
 
 def _autoschedule_phases_include_knockout(phases: list[str] | None) -> bool:
@@ -177,201 +101,6 @@ def publish_tournament_schedule(tournament_id: int, day_date: str | None = None)
 
 
 
-def _insert_group_round_robin_schedule_entries(
-    cursor: sqlite3.Cursor,
-    tournament_id: int,
-    group: dict[str, Any],
-    *,
-    phase: str,
-    source_type: str,
-    default_day: str,
-    start_order: int,
-    now: str,
-    removed: set | None = None,
-) -> int:
-    """Insert missing round-robin schedule rows for one group and return next sort order."""
-    group_id = int(group["id"])
-    group_name = group.get("name") or ""
-    category_name = category_label(cursor, group.get("tournament_category_id")) or group_name
-    players = group.get("players") or []
-    next_order = start_order
-    for left_index, player1 in enumerate(players):
-        for player2 in players[left_index + 1:]:
-            player1_name = player1.get("name") or ""
-            player2_name = player2.get("name") or ""
-            if not player1_name or not player2_name:
-                continue
-            if removed and _group_fixture_key(phase, player1_name, player2_name) in removed:
-                continue
-            pair_clause, pair_params = pair_clause_for(player1.get("entrant_id"), player2.get("entrant_id"))
-            cursor.execute(
-                f"""
-                SELECT id FROM tournament_schedule
-                WHERE tournament_id = ? AND phase = ? AND {pair_clause}
-                """,
-                (tournament_id, phase, *pair_params),
-            )
-            if cursor.fetchone():
-                continue
-            cursor.execute(
-                """
-                INSERT INTO tournament_schedule (
-                    tournament_id, day_date, category_name, bracket_group_id, group_name, phase,
-                    player1_name, player2_name, entrant1_id, entrant2_id, status, source_type,
-                    source_ref_id, sort_order, notes_public, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    tournament_id, default_day, category_name or group_name, group_id, group_name, phase,
-                    player1_name, player2_name, player1.get("entrant_id"), player2.get("entrant_id"),
-                    source_type, group_id, next_order, '', now, now,
-                ),
-            )
-            next_order += 1
-    return next_order
-
-def ensure_group_schedule_entries(tournament_id: int) -> list[dict[str, Any]]:
-    """Ensure every configured group round-robin pair has a schedule slot."""
-    groups = fetch_bracket_groups(tournament_id)
-    if not groups:
-        return fetch_tournament_schedule(tournament_id)
-    removed = load_removed_fixtures(tournament_id)
-    try:
-        with db_conn() as conn:
-            cursor = conn.cursor()
-            default_day = _schedule_day_for_tournament(cursor, tournament_id)
-            now = _utc_now()
-            cursor.execute("SELECT COALESCE(MAX(sort_order), 0) AS max_order FROM tournament_schedule WHERE tournament_id = ?", (tournament_id,))
-            next_order = int(cursor.fetchone()["max_order"] or 0) + 1
-            for group in groups:
-                if normalize_play_format(group.get("play_format")) == PLAY_FORMAT_KNOCKOUT:
-                    continue
-                next_order = _insert_group_round_robin_schedule_entries(
-                    cursor,
-                    tournament_id,
-                    group,
-                    phase=GROUP_PHASE,
-                    source_type="group",
-                    default_day=default_day,
-                    start_order=next_order,
-                    now=now,
-                    removed=removed,
-                )
-            _prune_duplicate_schedule_entries(cursor, tournament_id)
-            conn.commit()
-        return fetch_tournament_schedule(tournament_id)
-    except Exception as e:
-        logger.error("ensure_group_schedule_error", error=str(e), tournament_id=tournament_id)
-        raise StorageError("ensure_group_schedule_entries") from e
-
-def ensure_knockout_schedule_entries(
-    tournament_id: int,
-    *,
-    schedule_day: str | None = None,
-    conn: sqlite3.Connection | None = None,
-) -> list[dict[str, Any]]:
-    """Ensure every relevant knockout slot has a schedule entry for office assignment."""
-    removed = load_removed_fixtures(tournament_id)
-    shared = conn
-    owns = shared is None
-    try:
-        with join_conn(shared) as conn:
-            cursor = conn.cursor()
-            default_day = (
-                str(schedule_day).strip()
-                if schedule_day
-                else _knockout_schedule_day_for_tournament(cursor, tournament_id)
-            )
-            now = _utc_now()
-            cursor.execute("SELECT COALESCE(MAX(sort_order), 0) AS max_order FROM tournament_schedule WHERE tournament_id = ?", (tournament_id,))
-            next_order = int(cursor.fetchone()["max_order"] or 0) + 1
-            refresh_phase_codes(cursor, ("bracket_knockout",))
-            cursor.execute(
-                """
-                SELECT id, phase, position, player1_name, player2_name, winner_name,
-                       stage, draw, round, category_id
-                FROM bracket_knockout
-                WHERE tournament_id = ?
-                ORDER BY phase, position
-                """,
-                (tournament_id,),
-            )
-            for slot in cursor.fetchall():
-                player1_name, player2_name = _knockout_schedule_player_names(slot)
-                if not player1_name or not player2_name:
-                    continue
-                category_name = category_label(cursor, slot["category_id"])
-                phase_label = slot["phase"] or "Pucharowa"
-                cursor.execute(
-                    """
-                    SELECT id, status, match_id, scheduled_time, court_id, court_label
-                    FROM tournament_schedule
-                    WHERE tournament_id = ? AND source_type = 'knockout' AND source_ref_id = ?
-                    """,
-                    (tournament_id, slot["id"]),
-                )
-                existing = cursor.fetchone()
-                status = "completed" if slot["winner_name"] else "draft"
-                if existing:
-                    corrected_status: str | None = None
-                    if slot["winner_name"]:
-                        corrected_status = "completed"
-                    elif existing["status"] == "completed" and not existing["match_id"]:
-                        corrected_status = "planned" if (
-                            (existing["scheduled_time"] or "").strip()
-                            or (existing["court_id"] or "").strip()
-                            or (existing["court_label"] or "").strip()
-                        ) else "draft"
-                    cursor.execute(
-                        """
-                        UPDATE tournament_schedule
-                        SET category_name = ?, phase = ?, player1_name = ?, player2_name = ?,
-                            status = CASE
-                                WHEN ? IS NOT NULL THEN ?
-                                WHEN ? = 'completed' THEN 'completed'
-                                ELSE status
-                            END,
-                            updated_at = ?
-                        WHERE id = ?
-                        """,
-                        (
-                            category_name or phase_label,
-                            phase_label,
-                            player1_name,
-                            player2_name,
-                            corrected_status,
-                            corrected_status,
-                            status,
-                            now,
-                            existing["id"],
-                        ),
-                    )
-                    continue
-                if _knockout_fixture_key(slot["id"]) in removed:
-                    continue
-                cursor.execute(
-                    """
-                    INSERT INTO tournament_schedule (
-                        tournament_id, day_date, category_name, phase, player1_name, player2_name,
-                        status, source_type, source_ref_id, sort_order, notes_public, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'knockout', ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        tournament_id, default_day, category_name or phase_label, phase_label,
-                        player1_name, player2_name, status, slot["id"], next_order,
-                        '', now, now,
-                    ),
-                )
-                next_order += 1
-            refresh_phase_codes(cursor, ("tournament_schedule",))
-            if owns:
-                conn.commit()
-        if not owns:
-            return []
-        return fetch_tournament_schedule(tournament_id)
-    except Exception as e:
-        logger.error("ensure_knockout_schedule_error", error=str(e), tournament_id=tournament_id)
-        raise StorageError("ensure_knockout_schedule_entries") from e
 
 def _same_match_pair(left_a: str, left_b: str, right_a: str, right_b: str) -> bool:
     left = {competitor_identity_key(left_a), competitor_identity_key(left_b)}
@@ -1242,9 +971,5 @@ def delete_unassigned_schedule_entries(
 
 from .schedule_notes import apply_schedule_notes as apply_schedule_notes
 
-# Imported last: brackets imports this module too.
-from .phase_columns import category_label, refresh_phase_codes, row_is_group_stage  # noqa: E402
-from .bracket_phase import GROUP_PHASE, GROUP_REMATCH_PHASE  # noqa: E402
-from .knockout_draw import _knockout_schedule_player_names  # noqa: E402
-from .bracket_store import fetch_bracket_groups  # noqa: E402
-from .knockout_seed import seed_provisional_knockout_from_groups  # noqa: E402
+from .phase_columns import refresh_phase_codes, row_is_group_stage
+from .knockout_seed import seed_provisional_knockout_from_groups

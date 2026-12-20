@@ -12,6 +12,7 @@ from .knockout_slot_lookup import (
     slot_partition,
 )
 from .phase_columns import refresh_phase_codes
+from .schedule_knockout import ensure_knockout_schedule_entries
 from .write_conn import join_conn
 
 
@@ -166,7 +167,3 @@ def _merge_saved_slots(
         replace_unfinished_players=replace,
         conn=conn,
     )
-
-
-# Imported last: schedule imports seed helpers that call this merge.
-from .schedule import ensure_knockout_schedule_entries  # noqa: E402

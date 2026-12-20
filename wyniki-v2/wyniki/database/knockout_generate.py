@@ -14,6 +14,7 @@ from .knockout_merge import (
 from .knockout_rematch import attach_knockout_stale, plan_knockout_refresh
 from .knockout_seed import _compute_knockout_slots_from_bracket
 from .knockout_units import _iter_knockout_units, _slots_for_knockout_unit, load_knockout_formats
+from .schedule_knockout import ensure_knockout_schedule_entries
 from .tournament_time import tournament_result_window_closed
 from .write_conn import join_conn
 
@@ -141,7 +142,3 @@ def generate_knockout_from_standings(tournament_id: int) -> dict:
     except Exception as e:
         logger.error("generate_knockout_error", error=str(e))
         return {"error": str(e)}
-
-
-# Imported last: schedule imports seed helpers that generate a draw through this module.
-from .schedule import ensure_knockout_schedule_entries  # noqa: E402
