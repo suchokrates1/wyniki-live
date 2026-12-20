@@ -17,8 +17,10 @@ import { createOfficeDrawsView } from './modules/office/drawsView.js';
 import officeLoginHtml from './modules/office/login.html?raw';
 import officeHeaderNavHtml from './modules/office/headerNav.html?raw';
 import officeHeaderBarHtml from './modules/office/headerBar.html?raw';
+import officePlanningHtml from './modules/office/planning.html?raw';
 import officePlanningToolbarHtml from './modules/office/planningToolbar.html?raw';
 import officePlanningBoardHtml from './modules/office/planningBoard.html?raw';
+import officeGroupsHtml from './modules/office/groups.html?raw';
 import officeGroupsHeadHtml from './modules/office/groupsHead.html?raw';
 import officeGroupsSetupHtml from './modules/office/groupsSetup.html?raw';
 import officeGroupsDrawHtml from './modules/office/groupsDraw.html?raw';
@@ -28,6 +30,7 @@ import officeQuickInfoHtml from './modules/office/quickInfo.html?raw';
 import officeHistoryHtml from './modules/office/history.html?raw';
 import officeProgressHtml from './modules/office/progress.html?raw';
 import officeKnockoutHtml from './modules/office/knockout.html?raw';
+import officeMatchEditorHtml from './modules/office/matchEditor.html?raw';
 import { createOfficeSelectivePlanView } from './modules/office/selectivePlanView.js';
 import { createOfficePlanningPopoverView } from './modules/office/planningPopoverView.js';
 import officeSelectivePlanHtml from './modules/office/selectivePlanModal.html?raw';
@@ -48,19 +51,33 @@ function mountOfficePartial(id, html) {
   if (slot) slot.outerHTML = html.replace(/\n$/, '');
 }
 
+function fillOfficeSlot(html, id, partial) {
+  return html.replace(`<div id="${id}"></div>`, partial.replace(/\n$/, ''));
+}
+
 mountOfficePartial('office-login', officeLoginHtml);
 mountOfficePartial('office-header-nav', officeHeaderNavHtml);
 mountOfficePartial('office-header-bar', officeHeaderBarHtml);
-mountOfficePartial('office-planning-toolbar', officePlanningToolbarHtml);
-mountOfficePartial('office-planning-board', officePlanningBoardHtml);
-mountOfficePartial('office-groups-head', officeGroupsHeadHtml);
-mountOfficePartial('office-groups-setup', officeGroupsSetupHtml);
-mountOfficePartial('office-groups-draw', officeGroupsDrawHtml);
+mountOfficePartial('office-planning', fillOfficeSlot(
+  fillOfficeSlot(officePlanningHtml, 'office-planning-toolbar', officePlanningToolbarHtml),
+  'office-planning-board',
+  officePlanningBoardHtml,
+));
+mountOfficePartial('office-groups', fillOfficeSlot(
+  fillOfficeSlot(
+    fillOfficeSlot(officeGroupsHtml, 'office-groups-head', officeGroupsHeadHtml),
+    'office-groups-setup',
+    officeGroupsSetupHtml,
+  ),
+  'office-groups-draw',
+  officeGroupsDrawHtml,
+));
 mountOfficePartial('office-streams', officeStreamsHtml);
 mountOfficePartial('office-quickinfo', officeQuickInfoHtml);
 mountOfficePartial('office-history', officeHistoryHtml);
 mountOfficePartial('office-progress', officeProgressHtml);
 mountOfficePartial('office-knockout', officeKnockoutHtml);
+mountOfficePartial('office-match-editor', officeMatchEditorHtml);
 const officeDrawsSlot = document.getElementById('office-draws-panel');
 if (officeDrawsSlot) officeDrawsSlot.outerHTML = officeDrawsPanelHtml.trim();
 const officeSelectiveSlot = document.getElementById('office-selective-plan');

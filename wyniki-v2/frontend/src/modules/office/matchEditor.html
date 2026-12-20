@@ -1,0 +1,234 @@
+  <div class="office-modal-backdrop" x-show="addMatchOpen" x-transition.opacity x-cloak>
+    <section class="office-modal office-panel" @click.away="closeAddMatchModal()">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <div class="office-kicker" x-text="ot('modals.newResult')"></div>
+          <h2 class="mt-2 text-xl font-semibold" x-text="officeNewMatch.mode === 'knockout' ? ot('modals.addKnockoutResult') : ot('modals.addGroupResult')"></h2>
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost" @click="closeAddMatchModal()" x-text="ot('modals.close')"></button>
+      </div>
+
+      <div class="mt-6 grid gap-4 md:grid-cols-2">
+        <label class="form-control md:col-span-2" x-show="!officeNewMatch.lockedFromSlot">
+          <span class="label-text font-semibold mb-2" x-text="ot('modals.resultKind')"></span>
+          <select class="select select-bordered bg-white/90" x-model="officeNewMatch.resultKind" @change="onOfficeResultKindChanged()">
+            <template x-for="option in officeResultKindOptions()" :key="option.value">
+              <option :value="option.value" x-text="option.label"></option>
+            </template>
+          </select>
+        </label>
+        <label class="form-control" x-show="officeNewMatch.mode === 'group'">
+          <span class="label-text font-semibold mb-2" x-text="ot('modals.group')"></span>
+          <select class="select select-bordered bg-white/90" x-model="officeNewMatch.group_id" @change="onOfficeGroupChanged()">
+            <template x-for="group in officeGroups" :key="group.id">
+              <option :value="group.id" x-text="officeDisplayLabel(group.name)"></option>
+            </template>
+          </select>
+        </label>
+        <label class="form-control" x-show="officeNewMatch.mode === 'knockout'">
+          <span class="label-text font-semibold mb-2" x-text="ot('modals.knockoutPhase')"></span>
+          <input type="text" class="input input-bordered bg-white/90" list="office-knockout-phase-options" x-model="officeNewMatch.phase" :placeholder="ot('modals.knockoutPhasePlaceholder')">
+          <datalist id="office-knockout-phase-options">
+            <template x-for="phase in officeKnockoutPhaseSuggestions()" :key="'phase_'+phase">
+              <option :value="phase"></option>
+            </template>
+          </datalist>
+        </label>
+        <div class="flex gap-6">
+          <label class="form-control">
+            <span class="label-text font-semibold mb-2" x-text="ot('modals.walkover')"></span>
+            <input type="checkbox" class="toggle toggle-success mt-3" x-model="officeNewMatch.walkover" @change="if (officeNewMatch.walkover) officeNewMatch.retirement = false">
+          </label>
+          <label class="form-control">
+            <span class="label-text font-semibold mb-2" x-text="ot('modals.retirement')"></span>
+            <input type="checkbox" class="toggle toggle-warning mt-3" x-model="officeNewMatch.retirement" @change="if (officeNewMatch.retirement) officeNewMatch.walkover = false">
+          </label>
+        </div>
+
+        <div class="md:col-span-2 rounded-2xl border border-slate-200/80 bg-white/70 p-4" x-show="officeNewMatch.mode === 'knockout'">
+          <div class="office-kicker" x-text="ot('modals.bracketSlot')"></div>
+          <div class="mt-2 text-lg font-semibold" x-text="officeDisplayLabel(officeNewMatch.phase) || ot('knockout.defaultPhase')"></div>
+          <div class="mt-1 text-sm text-slate-500" x-text="`${officeNewMatch.player1_name || '-'} ${ot('versus')} ${officeNewMatch.player2_name || '-'}`"></div>
+        </div>
+
+        <label class="form-control" x-show="officeNewMatch.mode === 'group'">
+          <span class="label-text font-semibold mb-2" x-text="officeCompetitorALabel()"></span>
+          <select class="select select-bordered bg-white/90" x-model="officeNewMatch.player1_name">
+            <template x-for="player in officeGroupPlayers()" :key="player.name">
+              <option :value="player.name" :selected="player.name === officeNewMatch.player1_name" x-text="player.name"></option>
+            </template>
+          </select>
+        </label>
+        <label class="form-control" x-show="officeNewMatch.mode === 'group'">
+          <span class="label-text font-semibold mb-2" x-text="officeCompetitorBLabel()"></span>
+          <select class="select select-bordered bg-white/90" x-model="officeNewMatch.player2_name">
+            <template x-for="player in officeGroupPlayers()" :key="player.name">
+              <option :value="player.name" :selected="player.name === officeNewMatch.player2_name" x-text="player.name"></option>
+            </template>
+          </select>
+        </label>
+        <label class="form-control" x-show="officeNewMatch.mode === 'knockout'">
+          <span class="label-text font-semibold mb-2" x-text="officeCompetitorALabel()"></span>
+          <select class="select select-bordered bg-white/90" x-model="officeNewMatch.player1_name">
+            <template x-for="name in officeAllPlayerNames()" :key="'ko_p1_'+name">
+              <option :value="name" :selected="name === officeNewMatch.player1_name" x-text="name"></option>
+            </template>
+          </select>
+        </label>
+        <label class="form-control" x-show="officeNewMatch.mode === 'knockout'">
+          <span class="label-text font-semibold mb-2" x-text="officeCompetitorBLabel()"></span>
+          <select class="select select-bordered bg-white/90" x-model="officeNewMatch.player2_name">
+            <template x-for="name in officeAllPlayerNames()" :key="'ko_p2_'+name">
+              <option :value="name" :selected="name === officeNewMatch.player2_name" x-text="name"></option>
+            </template>
+          </select>
+        </label>
+      </div>
+
+      <div class="mt-5" x-show="officeNewMatch.retirement">
+        <label class="form-control">
+          <span class="label-text font-semibold mb-2" x-text="ot('modals.retiredPlayer')"></span>
+          <select class="select select-bordered bg-white/90" x-model="officeNewMatch.retired_player_name">
+            <option value="" x-text="ot('modals.choose')"></option>
+            <option :value="officeNewMatch.player1_name" :selected="officeNewMatch.retired_player_name === officeNewMatch.player1_name" x-text="officeNewMatch.player1_name"></option>
+            <option :value="officeNewMatch.player2_name" :selected="officeNewMatch.retired_player_name === officeNewMatch.player2_name" x-text="officeNewMatch.player2_name"></option>
+          </select>
+        </label>
+        <p class="office-hint mt-2" x-text="ot('modals.retirementHint')"></p>
+      </div>
+
+      <div class="mt-5" x-show="officeNewMatch.walkover">
+        <label class="form-control">
+          <span class="label-text font-semibold mb-2" x-text="ot('modals.walkoverWinner')"></span>
+          <select class="select select-bordered bg-white/90" x-model="officeNewMatch.winner_name">
+            <option value="" x-text="ot('modals.choose')"></option>
+            <option :value="officeNewMatch.player1_name" x-text="officeNewMatch.player1_name"></option>
+            <option :value="officeNewMatch.player2_name" x-text="officeNewMatch.player2_name"></option>
+          </select>
+        </label>
+      </div>
+
+      <div class="mt-6">
+        <div class="text-sm font-semibold text-slate-700 mb-3" x-text="ot('modals.sets')"></div>
+        <div class="office-match-grid">
+          <div class="rounded-2xl border border-slate-200/80 bg-white/70 p-4">
+            <div class="text-sm font-semibold mb-3" x-text="ot('modals.set1')"></div>
+            <div class="grid grid-cols-2 gap-3">
+              <input type="number" min="0" class="input input-bordered bg-white/90" x-model="officeNewMatch.set1_p1" placeholder="A">
+              <input type="number" min="0" class="input input-bordered bg-white/90" x-model="officeNewMatch.set1_p2" placeholder="B">
+            </div>
+            <label class="office-tb">
+              <span x-text="ot('modals.tiebreakLoser')"></span>
+              <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" class="input input-bordered input-sm" x-model="officeNewMatch.set1_tb" placeholder="—">
+            </label>
+          </div>
+          <div class="rounded-2xl border border-slate-200/80 bg-white/70 p-4">
+            <div class="text-sm font-semibold mb-3" x-text="ot('modals.set2')"></div>
+            <div class="grid grid-cols-2 gap-3">
+              <input type="number" min="0" class="input input-bordered bg-white/90" x-model="officeNewMatch.set2_p1" placeholder="A">
+              <input type="number" min="0" class="input input-bordered bg-white/90" x-model="officeNewMatch.set2_p2" placeholder="B">
+            </div>
+            <label class="office-tb">
+              <span x-text="ot('modals.tiebreakLoser')"></span>
+              <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" class="input input-bordered input-sm" x-model="officeNewMatch.set2_tb" placeholder="—">
+            </label>
+          </div>
+          <div class="rounded-2xl border border-slate-200/80 bg-white/70 p-4 md:col-span-2">
+            <div class="text-sm font-semibold mb-3" x-text="ot('modals.superTiebreak')"></div>
+            <div class="grid grid-cols-2 gap-3">
+              <input type="number" min="0" class="input input-bordered bg-white/90" x-model="officeNewMatch.stb_p1" placeholder="A">
+              <input type="number" min="0" class="input input-bordered bg-white/90" x-model="officeNewMatch.stb_p2" placeholder="B">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-8 flex justify-end gap-3 office-modal__foot">
+        <button type="button" class="btn btn-ghost" @click="closeAddMatchModal()" x-text="ot('modals.cancel')"></button>
+        <button type="button" class="btn office-btn-primary" @click="addOfficeMatchResult()" x-text="ot('modals.saveResult')"></button>
+      </div>
+    </section>
+  </div>
+
+  <div class="office-modal-backdrop" x-show="editMatchOpen" x-transition.opacity x-cloak>
+    <section class="office-modal office-panel" @click.away="closeEditModal()">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <div class="office-kicker" x-text="ot('modals.correction')"></div>
+          <h2 class="mt-2 text-xl font-semibold" x-text="ot('modals.editMatchTitle')"></h2>
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost" @click="closeEditModal()" x-text="ot('modals.close')"></button>
+      </div>
+
+      <template x-if="officeEditingMatch">
+        <div class="mt-6 space-y-6">
+          <div class="grid gap-4 md:grid-cols-2">
+            <div class="rounded-2xl border border-slate-200/80 bg-white/70 p-4">
+              <div class="office-kicker" x-text="officeCompetitorALabel(officeEditingMatch)"></div>
+              <div class="mt-2 text-xl font-semibold competitor-name" x-text="formatCompetitorName(officeEditingMatch.player1_name)"></div>
+            </div>
+            <div class="rounded-2xl border border-slate-200/80 bg-white/70 p-4">
+              <div class="office-kicker" x-text="officeCompetitorBLabel(officeEditingMatch)"></div>
+              <div class="mt-2 text-xl font-semibold competitor-name" x-text="formatCompetitorName(officeEditingMatch.player2_name)"></div>
+            </div>
+          </div>
+
+          <div class="grid gap-4 md:grid-cols-2">
+            <label class="form-control">
+              <span class="label-text font-semibold mb-2" x-text="ot('modals.outcome')"></span>
+              <select class="select select-bordered bg-white/90" x-model="officeEditingMatch.outcome">
+                <option value="normal" :selected="officeEditingMatch.outcome === 'normal'" x-text="ot('modals.outcomeNormal')"></option>
+                <option value="walkover" :selected="officeEditingMatch.outcome === 'walkover'" x-text="ot('modals.walkover')"></option>
+                <option value="retirement" :selected="officeEditingMatch.outcome === 'retirement'" x-text="ot('modals.retirement')"></option>
+              </select>
+            </label>
+            <label class="form-control" x-show="officeEditingMatch.outcome !== 'normal'">
+              <span class="label-text font-semibold mb-2" x-text="officeEditingMatch.outcome === 'retirement' ? ot('modals.retiredPlayer') : ot('modals.walkoverWinner')"></span>
+              <select class="select select-bordered bg-white/90" x-model="officeEditingMatch.outcome_player">
+                <option value="" x-text="ot('modals.choose')"></option>
+                <option :value="officeEditingMatch.player1_name" :selected="officeEditingMatch.outcome_player === officeEditingMatch.player1_name" x-text="officeEditingMatch.player1_name"></option>
+                <option :value="officeEditingMatch.player2_name" :selected="officeEditingMatch.outcome_player === officeEditingMatch.player2_name" x-text="officeEditingMatch.player2_name"></option>
+              </select>
+            </label>
+          </div>
+
+          <div class="office-match-grid">
+            <div class="rounded-2xl border border-slate-200/80 bg-white/70 p-4">
+              <div class="text-sm font-semibold mb-3" x-text="ot('modals.set1')"></div>
+              <div class="grid grid-cols-2 gap-3">
+                <input type="number" min="0" class="input input-bordered bg-white/90" x-model="officeEditingMatch.set1_p1">
+                <input type="number" min="0" class="input input-bordered bg-white/90" x-model="officeEditingMatch.set1_p2">
+              </div>
+              <label class="office-tb">
+              <span x-text="ot('modals.tiebreakLoser')"></span>
+              <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" class="input input-bordered input-sm" x-model="officeEditingMatch.set1_tb" placeholder="—">
+            </label>
+            </div>
+            <div class="rounded-2xl border border-slate-200/80 bg-white/70 p-4">
+              <div class="text-sm font-semibold mb-3" x-text="ot('modals.set2')"></div>
+              <div class="grid grid-cols-2 gap-3">
+                <input type="number" min="0" class="input input-bordered bg-white/90" x-model="officeEditingMatch.set2_p1">
+                <input type="number" min="0" class="input input-bordered bg-white/90" x-model="officeEditingMatch.set2_p2">
+              </div>
+              <label class="office-tb">
+              <span x-text="ot('modals.tiebreakLoser')"></span>
+              <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" class="input input-bordered input-sm" x-model="officeEditingMatch.set2_tb" placeholder="—">
+            </label>
+            </div>
+            <div class="rounded-2xl border border-slate-200/80 bg-white/70 p-4 md:col-span-2">
+              <div class="text-sm font-semibold mb-3" x-text="ot('modals.superTiebreak')"></div>
+              <div class="grid grid-cols-2 gap-3">
+                <input type="number" min="0" class="input input-bordered bg-white/90" x-model="officeEditingMatch.stb_p1">
+                <input type="number" min="0" class="input input-bordered bg-white/90" x-model="officeEditingMatch.stb_p2">
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <div class="mt-8 flex justify-end gap-3 office-modal__foot">
+        <button type="button" class="btn btn-ghost" @click="closeEditModal()" x-text="ot('modals.cancel')"></button>
+        <button type="button" class="btn office-btn-accent" @click="saveOfficeMatchEdit()" x-text="ot('modals.saveCorrection')"></button>
+      </div>
+    </section>
+  </div>
