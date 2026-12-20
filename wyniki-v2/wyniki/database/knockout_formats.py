@@ -367,5 +367,7 @@ def _rebuild_category_draw(tournament_id: int, category_id: int) -> None:
             )
             cursor.execute(f"DELETE FROM bracket_knockout WHERE tournament_id = ? AND id IN ({placeholders})", (tournament_id, *ids))
             conn.commit()
-    brackets.seed_provisional_knockout_from_groups(tournament_id)
+    from .knockout_seed import seed_provisional_knockout_from_groups
+
+    seed_provisional_knockout_from_groups(tournament_id)
     brackets.maybe_generate_knockout_from_completed_groups(tournament_id)

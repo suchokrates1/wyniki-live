@@ -111,12 +111,14 @@ from .bracket_store import (
     fetch_bracket_knockout,
 )
 from .brackets import (
+    maybe_generate_knockout_from_completed_groups,
+    generate_knockout_from_standings,
+)
+from .knockout_seed import (
     _compute_provisional_knockout_slots_from_bracket,
     seed_knockout_rematch_for_groups,
     _compute_knockout_slots_from_bracket,
     seed_provisional_knockout_from_groups,
-    maybe_generate_knockout_from_completed_groups,
-    generate_knockout_from_standings,
 )
 from .knockout_correct import (
     correct_knockout_result,

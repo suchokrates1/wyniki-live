@@ -168,5 +168,5 @@ def _merge_saved_slots(
     )
 
 
-# Imported last: schedule imports seed helpers that still live in brackets.
+# Imported last: schedule imports seed helpers that call this merge.
 from .schedule import ensure_knockout_schedule_entries  # noqa: E402

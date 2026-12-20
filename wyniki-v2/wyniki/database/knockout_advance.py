@@ -225,5 +225,5 @@ def _knockout_slot_targets(cursor, tournament_id: int, slot) -> list[tuple]:
     return targets
 
 
-# Imported last: schedule imports seed helpers that still live in brackets.
+# Imported last: schedule imports seed helpers that call into this package.
 from .schedule import ensure_knockout_schedule_entries  # noqa: E402
