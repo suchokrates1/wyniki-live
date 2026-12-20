@@ -2,12 +2,10 @@
 from __future__ import annotations
 
 import json
-import queue
 import re
 
 import structlog
-from flask import Blueprint, Response, g, jsonify, request, stream_with_context
-from werkzeug.security import check_password_hash
+from flask import Blueprint, g, jsonify, request
 
 from ..database import (
     StreamUrlError,
@@ -32,10 +30,8 @@ from ..database import (
     fetch_tournament_schedule,
     fetch_tournament_team,
     fetch_tournament_teams,
-    fetch_tournaments,
     generate_autoschedule_proposal,
     get_autoscheduler_config,
-    get_row,
     get_tournament_court_streams,
     get_tournament_quick_info,
     group_schedule_replace_hint,
@@ -59,16 +55,11 @@ from ..database import (
     upsert_tournament_schedule_entries,
 )
 from ..database.errors import StorageError
-from ..db_models import Tournament
 from ..services import schedule_forecast_views, schedule_notifications
-from ..services.api_auth import (
-    issue_office_token,
-    office_session_max_age_seconds,
-    office_stream_cookie_name,
-    require_office_access,
-)
+from ..services.api_auth import require_office_access
 from ..services.office_errors import office_error_code
-from ..services.office_event_broker import emit_office_invalidation, office_event_broker
+from ..services.office_event_broker import emit_office_invalidation
+from ..services.office_session import office_slot_tournaments, resolve_office_tournament_slot
 from ..services.office_workflow import (
     OfficeWorkflowError,
     _build_office_dashboard,
@@ -79,6 +70,7 @@ from ..services.office_workflow import (
     _update_office_match,
 )
 from ..utils import json_no_cache as _json_no_cache
+from . import office_session as office_session_routes
 from . import tournament_setup
 
 logger = structlog.get_logger()
@@ -111,49 +103,14 @@ def _notify_quietly(send, kind: str) -> None:
 
 
 def _office_slot_tournaments() -> list[dict]:
-    office_tournaments = [
-        tournament
-        for tournament in fetch_tournaments()
-        if int(tournament.get('active') or 0) == 1 or int(tournament.get('is_simulation') or 0) == 1
-    ]
-    office_tournaments = sorted(office_tournaments, key=lambda tournament: str(tournament.get('name') or ''))
-    office_tournaments = sorted(office_tournaments, key=lambda tournament: str(tournament.get('start_date') or ''), reverse=True)
-    office_tournaments = sorted(office_tournaments, key=lambda tournament: 0 if int(tournament.get('active') or 0) == 1 else 1)
-    return office_tournaments
-
-
-def _office_tournament_payload(tournament: dict, slot: int) -> dict:
-    return {
-        'id': int(tournament['id']),
-        'slot': int(slot),
-        'name': tournament['name'],
-        'logo_path': tournament.get('logo_path'),
-        'active': bool(int(tournament.get('active') or 0)),
-        'is_simulation': bool(int(tournament.get('is_simulation') or 0)),
-        'start_date': tournament.get('start_date') or '',
-        'end_date': tournament.get('end_date') or '',
-        'has_office_password': bool(int(tournament.get('has_office_password') or 0)),
-    }
+    return office_slot_tournaments()
 
 
 def _resolve_office_tournament_slot(slot: int):
-    office_tournaments = _office_slot_tournaments()
-    if slot < 1 or slot > len(office_tournaments):
+    tournament = resolve_office_tournament_slot(slot)
+    if tournament is None:
         return None, (jsonify({"error": "Office slot not found"}), 404)
-    return office_tournaments[slot - 1], None
-
-
-def _set_office_stream_cookie(response, slot: int, tournament_id: int):
-    response.set_cookie(
-        office_stream_cookie_name(slot),
-        issue_office_token(slot, tournament_id),
-        max_age=office_session_max_age_seconds(),
-        httponly=True,
-        secure=bool(request.is_secure),
-        samesite="Strict",
-        path=f"/api/office/{int(slot)}/",
-    )
-    return response
+    return tournament, None
 
 
 def _require_office_access(slot: int):
@@ -211,109 +168,12 @@ def _emit_office_mutation_invalidation(response):
     return response
 
 
-@blueprint.route('/tournaments', methods=['GET'])
-def office_tournament_list():
-    """Tournaments the office can open, with the slot each one uses today (before login)."""
-    return _json_no_cache({
-        'tournaments': [
-            _office_tournament_payload(tournament, index)
-            for index, tournament in enumerate(_office_slot_tournaments(), start=1)
-        ],
-    })
-
-
-@blueprint.route('/<int:slot>/session', methods=['POST'])
-def office_session_cookie(slot: int):
-    """Re-issue the event-stream cookie after the tournament moved to another slot."""
-    response = _json_no_cache({'slot': int(slot), 'tournament': _office_tournament_payload(g.office_tournament, slot)})
-    return _set_office_stream_cookie(response, slot, g.office_tournament_id)
-
-
-@blueprint.route('/<int:slot>/meta', methods=['GET'])
-def office_slot_meta(slot: int):
-    """Return public metadata for one office slot before login."""
-    tournament, error = _resolve_office_tournament_slot(slot)
-    if error:
-        return error
-    return _json_no_cache({
-        'slot': int(slot),
-        'tournament': _office_tournament_payload(tournament, slot),
-    })
-
-
-@blueprint.route('/<int:slot>/auth', methods=['POST'])
-def office_auth(slot: int):
-    """Authenticate access to one office slot."""
-    tournament, error = _resolve_office_tournament_slot(slot)
-    if error:
-        return error
-    tournament_id = int(tournament['id'])
-
-    tournament_model = get_row(Tournament, tournament_id)
-    office_password_hash = (tournament_model.office_password_hash or '').strip() if tournament_model else ''
-    if not office_password_hash:
-        return jsonify({"error": "Office password is not configured for this tournament"}), 409
-
-    from ..services import login_throttle
-
-    refused = login_throttle.refusal("office")
-    if refused:
-        return refused
-    payload = request.get_json(silent=True) or {}
-    password = (payload.get('password') or '').strip()
-    if not password or not check_password_hash(office_password_hash, password):
-        login_throttle.note_failure("office")
-        return jsonify({"error": "Invalid office password"}), 403
-    login_throttle.forget("office")
-
-    response = _json_no_cache({
-        "token": issue_office_token(slot, tournament_id),
-        "slot": slot,
-        "tournament": _office_tournament_payload(tournament, slot),
-        "dashboard": _build_office_dashboard(tournament_id),
-    })
-    return _set_office_stream_cookie(response, slot, tournament_id)
-
-
-@blueprint.route('/<int:slot>/stream', methods=['GET'])
-def office_stream(slot: int):
-    """Authenticated, tournament-scoped invalidation stream for the office UI."""
-    tournament_id = g.office_tournament_id
-
-    def generate():
-        listener = office_event_broker.listen(tournament_id)
-        try:
-            connected = json.dumps({"tournament_id": tournament_id})
-            yield f"event: connected\ndata: {connected}\n\n"
-            while True:
-                try:
-                    event = listener.get(timeout=30)
-                    yield f"event: office_invalidate\ndata: {json.dumps(event)}\n\n"
-                except queue.Empty:
-                    yield ": heartbeat\n\n"
-        finally:
-            office_event_broker.discard(tournament_id, listener)
-
-    return Response(
-        stream_with_context(generate()),
-        mimetype="text/event-stream",
-        headers={
-            "Cache-Control": "no-store, no-cache, must-revalidate",
-            "X-Accel-Buffering": "no",
-            "Connection": "keep-alive",
-        },
-    )
-
-
-@blueprint.route('/<int:slot>/dashboard', methods=['GET'])
-def office_dashboard(slot: int):
-    """Return office dashboard for one office slot (pure read)."""
-    tournament_id = g.office_tournament_id
-    return _set_office_stream_cookie(
-        _json_no_cache(_build_office_dashboard(tournament_id)),
-        slot,
-        tournament_id,
-    )
+blueprint.add_url_rule('/tournaments', view_func=office_session_routes.office_tournament_list, methods=['GET'])
+blueprint.add_url_rule('/<int:slot>/session', view_func=office_session_routes.office_session_cookie, methods=['POST'])
+blueprint.add_url_rule('/<int:slot>/meta', view_func=office_session_routes.office_slot_meta, methods=['GET'])
+blueprint.add_url_rule('/<int:slot>/auth', view_func=office_session_routes.office_auth, methods=['POST'])
+blueprint.add_url_rule('/<int:slot>/stream', view_func=office_session_routes.office_stream, methods=['GET'])
+blueprint.add_url_rule('/<int:slot>/dashboard', view_func=office_session_routes.office_dashboard, methods=['GET'])
 
 
 @blueprint.route('/<int:slot>/planning', methods=['GET'])
