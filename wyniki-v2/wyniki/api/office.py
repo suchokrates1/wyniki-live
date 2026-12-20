@@ -9,41 +9,26 @@ from flask import Blueprint, g, jsonify, request
 
 from ..database import (
     StreamUrlError,
-    TeamConflictError,
-    TeamValidationError,
     apply_autoschedule_placements,
     apply_schedule_notes,
-    assign_start_numbers,
     clear_removed_fixtures,
     clear_schedule_day,
     confirm_all_knockout_formats,
     delete_tournament_schedule_entry,
-    delete_tournament_team,
     delete_unassigned_schedule_entries,
     ensure_group_schedule_entries,
-    ensure_knockout_schedule_entries,
-    fetch_bracket_groups,
     fetch_courts_for_tournament,
     fetch_players,
-    fetch_start_numbers,
-    fetch_tournament_categories,
     fetch_tournament_schedule,
-    fetch_tournament_team,
-    fetch_tournament_teams,
     generate_autoschedule_proposal,
     get_autoscheduler_config,
     get_tournament_court_streams,
     get_tournament_quick_info,
-    group_schedule_replace_hint,
-    insert_player,
-    insert_tournament_team,
     knockout_format_overview,
     move_schedule_entry_with_cascade,
     publish_tournament_schedule,
     reflow_placed_schedule,
-    replace_unplayed_group_schedule,
     save_autoscheduler_config,
-    save_bracket_groups,
     save_knockout_format,
     save_tournament_court_streams,
     save_tournament_quick_info,
@@ -70,8 +55,8 @@ from ..services.office_workflow import (
     _update_office_match,
 )
 from ..utils import json_no_cache as _json_no_cache
+from . import office_planning as office_planning_routes
 from . import office_session as office_session_routes
-from . import tournament_setup
 
 logger = structlog.get_logger()
 
@@ -176,163 +161,32 @@ blueprint.add_url_rule('/<int:slot>/stream', view_func=office_session_routes.off
 blueprint.add_url_rule('/<int:slot>/dashboard', view_func=office_session_routes.office_dashboard, methods=['GET'])
 
 
-@blueprint.route('/<int:slot>/planning', methods=['GET'])
-def office_planning(slot: int):
-    """Return all data needed by the office planning workflow (pure read)."""
-    tournament_id = g.office_tournament_id
-    groups = fetch_bracket_groups(tournament_id)
-    schedule = fetch_tournament_schedule(tournament_id)
-    dashboard = _build_office_dashboard(tournament_id, groups=groups, schedule=schedule)
-    return _json_no_cache({
-        "players": fetch_players(tournament_id),
-        "groups": groups,
-        "schedule": schedule_forecast_views.annotate_for_office(tournament_id, schedule),
-        "courts": dashboard.get("courts", []),
-        "tournament_categories": fetch_tournament_categories(tournament_id),
-        "teams": fetch_tournament_teams(tournament_id),
-        "start_numbers": fetch_start_numbers(tournament_id),
-        "dashboard": dashboard,
-    })
-
-
-@blueprint.route('/<int:slot>/planning/start-numbers', methods=['POST'])
-def office_planning_start_numbers(slot: int):
-    """Give start numbers to the players listed in a category that have none yet."""
-    data = request.get_json(silent=True) or {}
-    try:
-        category_id = int(data.get('category_id') or 0)
-        player_ids = [int(value) for value in data.get('player_ids') or []]
-    except (TypeError, ValueError):
-        return jsonify({"error": "category_id and player_ids required"}), 400
-    try:
-        numbers = assign_start_numbers(g.office_tournament_id, category_id, 'player', player_ids)
-    except LookupError:
-        return jsonify({"error": "category_not_found"}), 404
-    return _json_no_cache({"start_numbers": numbers})
-
-
-@blueprint.route('/<int:slot>/categories', methods=['GET'])
-def office_categories_list(slot: int):
-    body, status = tournament_setup.list_categories(g.office_tournament_id)
-    return _json_no_cache(body, status)
-
-
-@blueprint.route('/<int:slot>/categories/confirm', methods=['POST'])
-def office_categories_confirm(slot: int):
-    body, status = tournament_setup.confirm_categories(g.office_tournament_id, request.get_json(silent=True) or {})
-    return _json_no_cache(body, status)
-
-
-@blueprint.route('/<int:slot>/categories', methods=['POST'])
-def office_categories_create(slot: int):
-    body, status = tournament_setup.create_category(g.office_tournament_id, request.get_json(silent=True) or {})
-    return _json_no_cache(body, status)
-
-
-@blueprint.route('/<int:slot>/categories/<int:category_id>', methods=['PUT', 'PATCH'])
-def office_categories_update(slot: int, category_id: int):
-    body, status = tournament_setup.update_category(g.office_tournament_id, category_id, request.get_json(silent=True) or {})
-    return _json_no_cache(body, status)
-
-
-@blueprint.route('/<int:slot>/categories/<int:category_id>', methods=['DELETE'])
-def office_categories_delete(slot: int, category_id: int):
-    body, status = tournament_setup.delete_category(g.office_tournament_id, category_id)
-    return _json_no_cache(body, status)
-
-
-@blueprint.route('/<int:slot>/teams', methods=['GET'])
-def office_teams_list(slot: int):
-    category_id = request.args.get("category_id", type=int)
-    teams = fetch_tournament_teams(g.office_tournament_id, category_id=category_id)
-    return _json_no_cache({"teams": teams})
-
-
-@blueprint.route('/<int:slot>/teams', methods=['POST'])
-def office_teams_create(slot: int):
-    tournament_id = g.office_tournament_id
-    data = request.get_json(silent=True) or {}
-    try:
-        category_id = int(data.get("category_id") or 0)
-        player1_id = int(data.get("player1_id") or 0)
-        player2_id = int(data.get("player2_id") or 0)
-    except (TypeError, ValueError):
-        return jsonify({"error": "category_id, player1_id and player2_id required"}), 400
-    if not category_id or not player1_id or not player2_id:
-        return jsonify({"error": "category_id, player1_id and player2_id required"}), 400
-    try:
-        team = insert_tournament_team(tournament_id, category_id, player1_id, player2_id)
-    except TeamValidationError as exc:
-        return jsonify({"error": str(exc)}), 400
-    except TeamConflictError as exc:
-        return jsonify({"error": str(exc)}), 409
-    return _json_no_cache({
-        "team": team,
-        "teams": fetch_tournament_teams(tournament_id),
-        "start_numbers": fetch_start_numbers(tournament_id),
-    }), 201
-
-
-@blueprint.route('/<int:slot>/teams/<int:team_id>', methods=['DELETE'])
-def office_teams_delete(slot: int, team_id: int):
-    tournament_id = g.office_tournament_id
-    existing = fetch_tournament_team(team_id)
-    if not existing or int(existing.get("tournament_id") or 0) != tournament_id:
-        return jsonify({"error": "Team not found"}), 404
-    try:
-        if not delete_tournament_team(team_id):
-            return jsonify({"error": "Failed to delete team"}), 500
-    except TeamConflictError as exc:
-        return jsonify({"error": str(exc)}), 409
-    return _json_no_cache({"teams": fetch_tournament_teams(tournament_id)})
-
-
-@blueprint.route('/<int:slot>/planning/groups', methods=['PUT'])
-def office_planning_groups(slot: int):
-    """Replace bracket groups from the standalone office planning workflow."""
-    tournament_id = g.office_tournament_id
-    data = request.get_json(silent=True) or {}
-    groups = data.get("groups", [])
-    if not groups and not data.get("allow_empty"):
-        return jsonify({"error": "No groups provided"}), 400
-    before = fetch_tournament_schedule(tournament_id)
-    if not save_bracket_groups(tournament_id, groups):
-        return jsonify({"error": "Failed to save groups"}), 500
-    after = ensure_knockout_schedule_entries(tournament_id)
-    hint = group_schedule_replace_hint(before, after)
-    replaced = False
-    replace_summary: dict = {}
-    if data.get("replace_schedule"):
-        result = replace_unplayed_group_schedule(tournament_id)
-        after = result["schedule"]
-        replaced = True
-        replace_summary = result.get("summary") or {}
-    saved_groups = fetch_bracket_groups(tournament_id)
-    dashboard = _build_office_dashboard(tournament_id, groups=saved_groups, schedule=after)
-    return _json_no_cache({
-        "groups": saved_groups,
-        "schedule": after,
-        "dashboard": dashboard,
-        "ask_replace_schedule": bool(hint.get("ask_replace_schedule")) and not replaced,
-        "schedule_replaced": replaced,
-        "removed_unplayed": hint.get("removed_unplayed", 0),
-        "added_unplaced": hint.get("added_unplaced", 0),
-        "replace_summary": replace_summary,
-    })
-
-
-@blueprint.route('/<int:slot>/planning/groups/replace-schedule', methods=['POST'])
-def office_planning_groups_replace_schedule(slot: int):
-    """Regenerate unplayed group fixtures and put them back on the timetable."""
-    tournament_id = g.office_tournament_id
-    result = replace_unplayed_group_schedule(tournament_id)
-    schedule = result["schedule"]
-    return _json_no_cache({
-        "schedule": schedule,
-        "dashboard": _build_office_dashboard(tournament_id, schedule=schedule),
-        "schedule_replaced": True,
-        "replace_summary": result.get("summary") or {},
-    })
+blueprint.add_url_rule('/<int:slot>/planning', view_func=office_planning_routes.office_planning, methods=['GET'])
+blueprint.add_url_rule(
+    '/<int:slot>/planning/start-numbers', view_func=office_planning_routes.office_planning_start_numbers, methods=['POST'],
+)
+blueprint.add_url_rule('/<int:slot>/categories', view_func=office_planning_routes.office_categories_list, methods=['GET'])
+blueprint.add_url_rule(
+    '/<int:slot>/categories/confirm', view_func=office_planning_routes.office_categories_confirm, methods=['POST'],
+)
+blueprint.add_url_rule('/<int:slot>/categories', view_func=office_planning_routes.office_categories_create, methods=['POST'])
+blueprint.add_url_rule(
+    '/<int:slot>/categories/<int:category_id>',
+    view_func=office_planning_routes.office_categories_update,
+    methods=['PUT', 'PATCH'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/categories/<int:category_id>', view_func=office_planning_routes.office_categories_delete, methods=['DELETE'],
+)
+blueprint.add_url_rule('/<int:slot>/teams', view_func=office_planning_routes.office_teams_list, methods=['GET'])
+blueprint.add_url_rule('/<int:slot>/teams', view_func=office_planning_routes.office_teams_create, methods=['POST'])
+blueprint.add_url_rule('/<int:slot>/teams/<int:team_id>', view_func=office_planning_routes.office_teams_delete, methods=['DELETE'])
+blueprint.add_url_rule('/<int:slot>/planning/groups', view_func=office_planning_routes.office_planning_groups, methods=['PUT'])
+blueprint.add_url_rule(
+    '/<int:slot>/planning/groups/replace-schedule',
+    view_func=office_planning_routes.office_planning_groups_replace_schedule,
+    methods=['POST'],
+)
 
 
 @blueprint.route('/<int:slot>/schedule', methods=['GET'])
@@ -396,33 +250,7 @@ def office_schedule_generate_rematch(slot: int):
     })
 
 
-@blueprint.route('/<int:slot>/players', methods=['POST'])
-def office_create_player(slot: int):
-    """Add a player to the tournament from the office workflow."""
-    tournament_id = g.office_tournament_id
-    data = request.get_json(silent=True) or {}
-
-    names = tournament_setup.player_names(data)
-    if not names:
-        return jsonify({"error": "Name is required"}), 400
-    name, first_name, last_name = names
-
-    player_id = insert_player(
-        tournament_id,
-        name,
-        str(data.get('category') or '').strip(),
-        str(data.get('country') or '').strip().upper()[:2],
-        first_name=first_name,
-        last_name=last_name,
-        gender=str(data.get('gender') or '').strip(),
-    )
-    if not player_id:
-        return jsonify({"error": "Failed to add player"}), 500
-    return _json_no_cache({
-        "id": player_id,
-        "players": fetch_players(tournament_id),
-        "dashboard": _build_office_dashboard(tournament_id),
-    }), 201
+blueprint.add_url_rule('/<int:slot>/players', view_func=office_planning_routes.office_create_player, methods=['POST'])
 
 
 def _schedule_notes_request(tournament_id: int, *, apply: bool):

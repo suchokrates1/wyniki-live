@@ -28,7 +28,7 @@ RECORDED_LINES = {
     "wyniki/api/admin_tournaments.py": 410,
     "frontend/src/admin/overlay.js": 1284,
     "frontend/src/modules/office/playersView.js": 1135,
-    "wyniki/api/office.py": 791,
+    "wyniki/api/office.py": 619,
     "frontend/src/modules/office/autoScheduleView.js": 894,
     "wyniki/services/office_workflow.py": 749,
     "wyniki/database/connection.py": 847,
