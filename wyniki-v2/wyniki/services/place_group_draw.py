@@ -92,20 +92,50 @@ def earlier_place_count(knockout: dict, phase: str) -> int | None:
     return total if found else None
 
 
+def _as_entrant(raw: Any) -> int | None:
+    if isinstance(raw, bool) or raw is None or (isinstance(raw, str) and not raw.strip()):
+        return None
+    try:
+        number = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return number or None
+
+
+def _slot_entrant(slot: dict[str, Any], side: str) -> int | None:
+    return _as_entrant(slot.get("entrant1_id" if side == "player1" else "entrant2_id"))
+
+
+def _place_members(slots: list[dict[str, Any]]) -> list[tuple[str, int]]:
+    found: list[tuple[str, int]] = []
+    seen: set[int] = set()
+    for slot in slots or []:
+        for side in ("player1", "player2"):
+            name = _name(slot, side)
+            entrant = _slot_entrant(slot, side)
+            if not name or _PLACEHOLDER.match(name) or not entrant or entrant in seen:
+                continue
+            seen.add(entrant)
+            found.append((name, entrant))
+    return found
+
+
 def ordered_place_group(slots: list[dict[str, Any]], rule: str | None = None) -> list[str] | None:
     """Finishing order of one place group, by the tournament's table rule. None until every pair has a winner."""
-    names = place_group_names(slots)
-    if len(names) < 2:
+    members = _place_members(slots)
+    if len(members) < 2:
         return None
-    expected = len(names) * (len(names) - 1) // 2
-    stats = {name: {"wins": 0, "sets_won": 0, "sets_lost": 0, "games_won": 0, "games_lost": 0} for name in names}
-    results: list[dict[str, str]] = []
+    names = {entrant: name for name, entrant in members}
+    expected = len(members) * (len(members) - 1) // 2
+    stats = {entrant: {"wins": 0, "sets_won": 0, "sets_lost": 0, "games_won": 0, "games_lost": 0} for _, entrant in members}
+    results: list[dict[str, int | None]] = []
     for slot in slots or []:
-        left, right = _name(slot, "player1"), _name(slot, "player2")
-        winner = str(slot.get("winner") or slot.get("winner_name") or "").strip()
-        if left not in stats or right not in stats or winner not in (left, right):
+        left, right = _slot_entrant(slot, "player1"), _slot_entrant(slot, "player2")
+        if left not in stats or right not in stats or left == right:
             continue
-        for item in slot.get("sets") or []:
+        sets = slot.get("sets") or []
+        wins_left = wins_right = 0
+        for item in sets:
             games_left, games_right = int(item.get("g1") or 0), int(item.get("g2") or 0)
             stats[left]["games_won"] += games_left
             stats[left]["games_lost"] += games_right
@@ -114,21 +144,32 @@ def ordered_place_group(slots: list[dict[str, Any]], rule: str | None = None) ->
             if games_left > games_right:
                 stats[left]["sets_won"] += 1
                 stats[right]["sets_lost"] += 1
+                wins_left += 1
             elif games_right > games_left:
                 stats[right]["sets_won"] += 1
                 stats[left]["sets_lost"] += 1
+                wins_right += 1
+        winner = _as_entrant(slot.get("winner_entrant_id"))
+        if winner not in (left, right):
+            if wins_left > wins_right:
+                winner = left
+            elif wins_right > wins_left:
+                winner = right
+            else:
+                continue
         stats[winner]["wins"] += 1
         results.append({"player_a": left, "player_b": right, "winner": winner})
     if len(results) < expected:
         return None
     rows = [
         {
-            "name": name,
-            **stats[name],
-            "set_diff": stats[name]["sets_won"] - stats[name]["sets_lost"],
-            "game_diff": stats[name]["games_won"] - stats[name]["games_lost"],
+            "name": names[entrant],
+            "entrant_id": entrant,
+            **stats[entrant],
+            "set_diff": stats[entrant]["sets_won"] - stats[entrant]["sets_lost"],
+            "game_diff": stats[entrant]["games_won"] - stats[entrant]["games_lost"],
         }
-        for name in sorted(names)
+        for _, entrant in members
     ]
-    ordered = order_standings(rows, results, table_order(rule or DEFAULT_TABLE_ORDER))
+    ordered = order_standings(rows, results, table_order(rule or DEFAULT_TABLE_ORDER), key="entrant_id")
     return [row["name"] for row in ordered]

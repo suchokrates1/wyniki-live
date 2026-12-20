@@ -19,6 +19,9 @@ def _match(p1, p2, games):
             {"set_number": n, "player1_games": a, "player2_games": b} for n, (a, b) in enumerate(games, 1)
         ]),
         "winner_name": p1 if s1 > s2 else p2,
+        "entrant1_id": ord(p1),
+        "entrant2_id": ord(p2),
+        "winner_entrant_id": ord(p1 if s1 > s2 else p2),
     }
 
 
@@ -34,7 +37,7 @@ TWO_LEVEL = [
 
 
 def _order(matches, rule):
-    standings, _ = _compute_standings(["A", "B", "C", "D"], matches, rule)
+    standings, _ = _compute_standings([("A", ord("A")), ("B", ord("B")), ("C", ord("C")), ("D", ord("D"))], matches, rule)
     return [row["name"] for row in standings]
 
 
@@ -54,7 +57,7 @@ def test_itf_splits_three_level_players_by_share_of_sets():
         _match("B", "C", [(4, 2), (2, 4), (4, 2)]),
         _match("C", "A", [(4, 2), (2, 4), (4, 2)]),
     ]
-    standings, _ = _compute_standings(["A", "B", "C"], cycle, "itf")
+    standings, _ = _compute_standings([("A", ord("A")), ("B", ord("B")), ("C", ord("C"))], cycle, "itf")
     assert [row["name"] for row in standings] == ["A", "C", "B"]
 
 

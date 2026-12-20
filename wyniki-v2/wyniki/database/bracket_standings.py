@@ -157,16 +157,6 @@ def _winner_member(match, first, second, sets_detail, s1, s2):
         return first
     if winner_id and second[1] == winner_id:
         return second
-    stored = field(match, "winner_name")
-    side1, side2 = field(match, "player1_name"), field(match, "player2_name")
-    if stored == side1 and stored != side2:
-        return first
-    if stored == side2 and stored != side1:
-        return second
-    if stored == first[0] and stored != second[0]:
-        return first
-    if stored == second[0] and stored != first[0]:
-        return second
     named = _winner_from_set_details(sets_detail, first, second, None)
     if named in (first, second):
         return named
@@ -180,14 +170,18 @@ def _winner_member(match, first, second, sets_detail, s1, s2):
 def _compute_standings(player_names: list, matches, table_order: str = DEFAULT_TABLE_ORDER) -> tuple:
     """Compute standings from a list of matches. Returns (standings, match_results).
 
-    Members are names, or (name, entrant_id) pairs. A match side with an id joins the
-    member with that id; a side or a member without an id still joins by the exact name.
+    Members are names, or (name, entrant_id) pairs. A match side joins the member
+    with the same entrant id. A side or a member without an id joins nothing.
     """
+    from .entrant_reads import missing_ids
+
     members = as_members(player_names)
     stats = {}
     shown = {}
-    for name, entrant_id in members:
-        key = ident(name, entrant_id)
+    for index, (name, entrant_id) in enumerate(members):
+        if not entrant_id:
+            missing_ids("standings")
+        key = ident(name, entrant_id) if entrant_id else ("missing", index)
         if key in stats:
             continue
         stats[key] = {"wins": 0, "losses": 0, "sets_won": 0, "sets_lost": 0,
@@ -207,7 +201,7 @@ def _compute_standings(player_names: list, matches, table_order: str = DEFAULT_T
         sh = json.loads(m["sets_history"]) if m["sets_history"] else []
         sh = [s for s in sh if not _is_empty_set(s)]
 
-        # winner_entrant_id first, then stored winner_name, then the sets.
+        # winner_entrant_id first, then the sets.
         sets_detail = [_build_set_detail(s) for s in sh]
         won = _winner_member(m, first, second, sets_detail, s1, s2)
         winner = ident(*won) if won else None

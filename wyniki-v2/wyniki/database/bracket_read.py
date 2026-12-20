@@ -83,11 +83,6 @@ def _detect_knockout_result(
     sets_detail = [_build_set_detail(s, flipped) for s in sh]
 
     winner_id = _as_id(row["winner_entrant_id"])
-    if not winner_id:
-        if row["winner_name"] == row["player1_name"]:
-            winner_id = _as_id(row["entrant1_id"])
-        elif row["winner_name"] == row["player2_name"]:
-            winner_id = _as_id(row["entrant2_id"])
     if winner_id == side1:
         mapped_winner = p1
     elif winner_id == side2:
