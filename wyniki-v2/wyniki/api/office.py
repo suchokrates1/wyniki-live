@@ -5,25 +5,12 @@ import json
 
 from flask import Blueprint, g, jsonify, request
 
-from ..database import (
-    confirm_all_knockout_formats,
-    knockout_format_overview,
-    save_knockout_format,
-    swap_knockout_players,
-)
 from ..services.api_auth import require_office_access
 from ..services.office_errors import office_error_code
 from ..services.office_event_broker import emit_office_invalidation
 from ..services.office_session import office_slot_tournaments, resolve_office_tournament_slot
-from ..services.office_workflow import (
-    OfficeWorkflowError,
-    _build_office_dashboard,
-    _create_office_group_match,
-    _create_office_knockout_match,
-    _update_office_match,
-)
-from ..utils import json_no_cache as _json_no_cache
 from . import office_autoschedule as office_autoschedule_routes
+from . import office_knockout as office_knockout_routes
 from . import office_planning as office_planning_routes
 from . import office_schedule as office_schedule_routes
 from . import office_session as office_session_routes
@@ -219,92 +206,27 @@ blueprint.add_url_rule(
 )
 
 
-@blueprint.route('/<int:slot>/group-matches', methods=['POST'])
-def office_group_match(slot: int):
-    """Create a finished group-stage result from the standalone office module."""
-    try:
-        payload, status = _create_office_group_match(g.office_tournament_id, request.get_json(silent=True) or {})
-    except OfficeWorkflowError as exc:
-        return jsonify({"error": str(exc)}), exc.status_code
-    return _json_no_cache(payload, status)
-
-
-@blueprint.route('/<int:slot>/knockout-formats', methods=['GET'])
-def office_knockout_formats(slot: int):
-    """Knockout format, allowed formats and a draw preview for every category."""
-    return _json_no_cache({"categories": knockout_format_overview(g.office_tournament_id)})
-
-
-@blueprint.route('/<int:slot>/knockout-formats/preview', methods=['POST'])
-def office_knockout_format_preview(slot: int):
-    """Preview an unsaved format for one category."""
-    data = request.get_json(silent=True) or {}
-    category_id = str(data.get('category_id') or '')
-    overview = knockout_format_overview(g.office_tournament_id, drafts={category_id: data.get('config') or {}})
-    category = next((item for item in overview if str(item['category_id']) == category_id), None)
-    if category is None:
-        return jsonify({"error": "category_not_found"}), 404
-    return _json_no_cache({"category": category})
-
-
-@blueprint.route('/<int:slot>/knockout-formats/<int:category_id>', methods=['PUT'])
-def office_save_knockout_format(slot: int, category_id: int):
-    """Save (and confirm) a category's knockout format; rebuilds its draw when it changed."""
-    tournament_id = g.office_tournament_id
-    result = save_knockout_format(tournament_id, category_id, (request.get_json(silent=True) or {}).get('config') or {})
-    if result.get('error') == 'category_not_found':
-        return jsonify({"error": "category_not_found"}), 404
-    if result.get('error') == 'locked':
-        return jsonify({"error": "locked"}), 409
-    if result.get('error') == 'groups_started':
-        return jsonify({"error": "groups_started"}), 409
-    return _json_no_cache({
-        "categories": knockout_format_overview(tournament_id),
-        "rebuilt": result.get("rebuilt", False),
-        "dashboard": _build_office_dashboard(tournament_id),
-    })
-
-
-@blueprint.route('/<int:slot>/knockout-formats/confirm-all', methods=['POST'])
-def office_confirm_all_knockout_formats(slot: int):
-    """Confirm the current format of every category."""
-    tournament_id = g.office_tournament_id
-    confirm_all_knockout_formats(tournament_id)
-    return _json_no_cache({
-        "categories": knockout_format_overview(tournament_id),
-        "dashboard": _build_office_dashboard(tournament_id),
-    })
-
-
-@blueprint.route('/<int:slot>/knockout/swap', methods=['POST'])
-def office_knockout_swap(slot: int):
-    """Swap two players between knockout slots of one category before they have played."""
-    tournament_id = g.office_tournament_id
-    data = request.get_json(silent=True) or {}
-    problem = swap_knockout_players(tournament_id, data.get('first') or {}, data.get('second') or {})
-    if problem:
-        status = 404 if problem == 'slot_not_found' else 409
-        return jsonify({"error": problem}), status
-    return _json_no_cache({"message": "Players swapped", "dashboard": _build_office_dashboard(tournament_id)})
-
-
-@blueprint.route('/<int:slot>/knockout-matches', methods=['POST'])
-def office_knockout_match(slot: int):
-    """Create a finished knockout result from the standalone office module."""
-    try:
-        payload, status = _create_office_knockout_match(g.office_tournament_id, request.get_json(silent=True) or {})
-    except OfficeWorkflowError as exc:
-        return jsonify({"error": str(exc)}), exc.status_code
-    return _json_no_cache(payload, status)
-
-
-@blueprint.route('/<int:slot>/matches/<int:match_id>', methods=['PUT'])
-def office_update_match(slot: int, match_id: int):
-    """Edit an existing office match result from the standalone office module."""
-    try:
-        payload = _update_office_match(g.office_tournament_id, match_id, request.get_json(silent=True) or {})
-    except OfficeWorkflowError as exc:
-        return exc.response()
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
-    return _json_no_cache(payload)
+blueprint.add_url_rule('/<int:slot>/group-matches', view_func=office_knockout_routes.office_group_match, methods=['POST'])
+blueprint.add_url_rule(
+    '/<int:slot>/knockout-formats', view_func=office_knockout_routes.office_knockout_formats, methods=['GET'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/knockout-formats/preview', view_func=office_knockout_routes.office_knockout_format_preview, methods=['POST'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/knockout-formats/<int:category_id>',
+    view_func=office_knockout_routes.office_save_knockout_format,
+    methods=['PUT'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/knockout-formats/confirm-all',
+    view_func=office_knockout_routes.office_confirm_all_knockout_formats,
+    methods=['POST'],
+)
+blueprint.add_url_rule('/<int:slot>/knockout/swap', view_func=office_knockout_routes.office_knockout_swap, methods=['POST'])
+blueprint.add_url_rule(
+    '/<int:slot>/knockout-matches', view_func=office_knockout_routes.office_knockout_match, methods=['POST'],
+)
+blueprint.add_url_rule(
+    '/<int:slot>/matches/<int:match_id>', view_func=office_knockout_routes.office_update_match, methods=['PUT'],
+)
