@@ -170,5 +170,9 @@ export function createHistoryView() {
     getMatchStats(matchId) {
       return matchId ? this.expandedMatchStats[String(matchId)] : null;
     },
+
+    liveHistoryEmptyText() {
+      return this.tr().history?.noMatchesActive || this.tr().tournamentHistory?.noMatches || 'Brak meczow w tym turnieju';
+    },
   };
 }

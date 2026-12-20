@@ -1,0 +1,16 @@
+            <!-- SUB: Live History (active tournament) -->
+            <div x-show="liveSubTab === 'history'" role="tabpanel" id="panel-live-history" aria-labelledby="tab-live-history">
+                <!-- built only while this tab is open: a hidden results filter <select> leaves VoiceOver
+                     (WebKit) stuck in a phantom "menu" for the rest of the page -->
+                <template x-if="liveSubTab === 'history' && history.length > 0">
+                    <section aria-labelledby="live-history-title" x-data="{ scope: 'live' }">
+                        <h3 id="live-history-title" class="hm-heading" x-text="tr().history?.title || 'Historia meczów'"></h3>
+                        <!-- @partial matchResults -->
+                    </section>
+                </template>
+                <div x-show="history.length === 0" class="empty-state">
+                    <div class="empty-state__icon" aria-hidden="true">📋</div>
+                    <p x-text="liveHistoryEmptyText()"></p>
+                </div>
+            </div><!-- end SUB: history -->
+

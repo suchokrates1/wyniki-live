@@ -1,0 +1,69 @@
+            <!-- SUB: Live Schedule -->
+            <div x-show="liveSubTab === 'schedule'" role="tabpanel" id="panel-live-schedule" aria-labelledby="tab-live-schedule">
+                <section class="schedule-section" aria-labelledby="live-schedule-title">
+                    <div class="schedule-heading-row">
+                        <div>
+                            <h3 id="live-schedule-title" class="schedule-title" x-text="scheduleText().title"></h3>
+                            <p class="sr-only" aria-live="polite" x-text="scheduleAnnouncement"></p>
+                        </div>
+                        <button type="button" class="schedule-refresh" @click="fetchSchedule()" x-text="scheduleText().refresh"></button>
+                    </div>
+
+                    <div class="schedule-toolbar" x-show="!scheduleLoading && scheduleDays().length > 0">
+                        <label class="schedule-search search-field">
+                            <input
+                                x-model="scheduleSearch"
+                                class="schedule-search__input"
+                                type="search"
+                                inputmode="search"
+                                autocomplete="off"
+                                :aria-label="scheduleText().searchPlaceholder"
+                                placeholder=" "
+                            >
+                            <span class="search-field__hint" aria-hidden="true" x-text="scheduleText().searchPlaceholder"></span>
+                        </label>
+                        <div class="schedule-sort">
+                            <span class="schedule-sort__label" x-text="scheduleText().sortLabel"></span>
+                            <div class="schedule-sort__buttons" role="group" :aria-label="scheduleText().sortLabel">
+                                <button
+                                    type="button"
+                                    class="schedule-sort__button"
+                                    :class="{ 'is-active': scheduleSortMode === 'court' }"
+                                    :aria-pressed="scheduleSortMode === 'court'"
+                                    @click="scheduleSortMode = 'court'"
+                                    x-text="scheduleText().sortCourt"
+                                ></button>
+                                <button
+                                    type="button"
+                                    class="schedule-sort__button"
+                                    :class="{ 'is-active': scheduleSortMode === 'category' }"
+                                    :aria-pressed="scheduleSortMode === 'category'"
+                                    @click="scheduleSortMode = 'category'"
+                                    x-text="scheduleText().sortCategory"
+                                ></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div x-show="scheduleLoading" class="loading-state" role="status">
+                        <span class="spinner spinner--large"></span>
+                        <span class="sr-only" x-text="scheduleText().loading"></span>
+                    </div>
+
+                    <div x-show="!scheduleLoading && scheduleDays().length === 0" class="empty-state" role="status">
+                        <div class="empty-state__icon" aria-hidden="true">📅</div>
+                        <h3 class="empty-state__title" x-text="scheduleText().emptyTitle"></h3>
+                        <p class="empty-state__text" x-text="scheduleText().emptyText"></p>
+                    </div>
+
+                    <div x-show="!scheduleLoading && scheduleDays().length > 0 && scheduleVisibleDays().length === 0" class="empty-state" role="status">
+                        <div class="empty-state__icon" aria-hidden="true">🔎</div>
+                        <h3 class="empty-state__title" x-text="scheduleText().noResultsTitle"></h3>
+                        <p class="empty-state__text" x-text="scheduleText().noResultsText"></p>
+                    </div>
+
+<!-- include: src/pages/public/liveScheduleDays.html -->
+
+<!-- include: src/pages/public/liveSchedulePast.html -->
+                </section>
+            </div><!-- end SUB: schedule -->

@@ -2,7 +2,22 @@
 export default {
   content: [
     "./*.html",
-    "./src/**/*.{js,ts,jsx,tsx}"
+    "./src/**/*.{js,ts,jsx,tsx}",
+    // The parts index.html was split into. Older partials stay unscanned: adding
+    // them brings in rules the public page does not have today.
+    "./src/pages/public/header.html",
+    "./src/pages/public/liveCourts.html",
+    "./src/pages/public/liveBracket.html",
+    "./src/pages/public/liveSchedule.html",
+    "./src/pages/public/liveScheduleDays.html",
+    "./src/pages/public/liveSchedulePast.html",
+    "./src/pages/public/liveHistory.html",
+    "./src/pages/public/tournamentHistory.html",
+    "./src/pages/public/tournamentBracket.html",
+    "./src/pages/public/tournamentSchedule.html",
+    "./src/pages/public/tournamentMatches.html",
+    "./src/pages/public/players.html",
+    "./src/pages/public/footer.html"
   ],
   theme: {
     extend: {

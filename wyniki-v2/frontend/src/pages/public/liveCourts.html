@@ -1,0 +1,44 @@
+            <!-- SUB: Live Scores -->
+            <div x-show="liveSubTab === 'scores'" role="tabpanel" id="panel-live-scores" aria-labelledby="tab-live-scores">
+
+            <!-- Quick court navigation (screen readers) -->
+            <nav x-show="getCourtIds().length > 0" :aria-label="t('navLabel')" class="sr-only">
+                <ul>
+                    <template x-for="courtId in getCourtIds()" :key="forKey('nav', courtId)">
+                        <li><a :href="'#kort-'+courtId" x-text="getCourtDisplayLabel(courtId)"></a></li>
+                    </template>
+                </ul>
+            </nav>
+
+            <!-- Empty State -->
+            <div x-show="!loading && getCourtIds().length === 0 && !noActiveTournament()" class="empty-state" role="status">
+                <div class="empty-state__icon" aria-hidden="true">🎾</div>
+                <h2 class="empty-state__title" x-text="t('emptyTitle')">Brak aktywnych kortów</h2>
+                <p class="empty-state__text" x-text="t('emptyText')">Skonfiguruj korty w panelu administratora</p>
+            </div>
+            
+            <!-- Courts Grid. Visual TV HTML is aria-hidden; SR uses the heading + live summary. -->
+            <div x-show="!loading" class="grid">
+                <template x-for="courtId in getCourtIds()" :key="forKey('court', courtId)">
+                    <section class="court-tv" :id="'kort-'+courtId" :aria-labelledby="'heading-'+courtId">
+                        <h2 class="sr-only" :id="'heading-'+courtId" x-text="getHeadingAria(courtId)"></h2>
+                        <a class="sr-only" x-show="courtWatchUrl(courtId)" :href="courtWatchUrl(courtId)" target="_blank" rel="noopener noreferrer" x-text="t('watchCourt', { court: getCourtDisplayLabel(courtId) })"></a>
+                        <span class="cross-links"><template x-for="(person, pi) in liveProfileLinks(courtId)" :key="pi"><a class="sr-only sr-only--focusable" :href="person.href" x-text="profileLinkLabel(person.name)"></a></template></span>
+                        <div aria-hidden="true" x-html="renderLiveTvScoreboard(courtId, serveAnimTick, lang)"></div>
+                        <template x-if="courtNext(courtId)">
+                            <p class="court-next" :class="{ 'court-next--last': courtNext(courtId).last }">
+                                <span class="sr-only" x-text="courtNextSpoken(courtNext(courtId))"></span>
+                                <span class="court-next__row" aria-hidden="true">
+                                    <span class="court-next__label" x-text="tr().courtNext?.label"></span>
+                                    <span class="court-next__time" x-show="!courtNext(courtId).last && courtNext(courtId).scheduled_time"><span :class="{ 'court-next__planned--shifted': scheduleHasShift(courtNext(courtId)) }" x-text="courtNext(courtId).scheduled_time"></span><template x-if="scheduleHasShift(courtNext(courtId))"><span class="court-next__estimate" :data-shift="scheduleShiftKind(courtNext(courtId))" x-text="courtNextEstimateText(courtId)"></span></template></span>
+                                    <span class="court-next__names"><template x-if="courtNext(courtId).last"><span x-text="tr().courtNext?.last"></span></template><template x-for="(side, si) in courtNextPeople(courtNext(courtId))" :key="si"><span><template x-if="si > 0"><span> – </span></template><template x-for="(person, pi) in side" :key="pi"><span><template x-if="pi > 0"><span> / </span></template><template x-if="person.href"><a class="name-link" :href="person.href" tabindex="-1" :title="person.name" x-text="person.short"></a></template><template x-if="!person.href"><span x-text="person.short"></span></template></span></template></span></template></span>
+                                    <span class="court-next__meta" x-show="!courtNext(courtId).last" x-text="scheduleCategoryLabel(courtNext(courtId))"></span>
+                                </span>
+                            </p>
+                        </template>
+                        <p class="sr-only score-summary" :id="courtSummaryId(courtId)" aria-live="polite"
+                           x-text="courtAnnouncement(courtId)"></p>
+                    </section>
+                </template>
+            </div>
+            </div><!-- end SUB: scores -->

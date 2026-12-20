@@ -28,5 +28,8 @@ export function createFinalPlacingsView() {
       } catch { /* no final results: the draw shows as usual */ }
     },
     bandText(band) { return this.tr().finalResults?.[band] || band; },
+    finalPlacingRowKey(group, row) {
+      return 'fr-' + group.category + '-' + row.name;
+    },
   };
 }

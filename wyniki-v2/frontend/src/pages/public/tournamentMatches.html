@@ -1,0 +1,9 @@
+                    <!-- Sub: Match History for selected tournament -->
+                    <section x-show="historySubTab === 'matches'">
+                        <div x-show="tournamentHistory.length === 0" class="bracket-empty">
+                            <p x-text="tr().tournamentHistory?.noMatches || 'Brak meczów w tym turnieju'"></p>
+                        </div>
+                        <template x-if="historySubTab === 'matches' && tournamentHistory.length > 0">
+                            <div x-data="{ scope: 'tournament' }"><!-- @partial matchResults --></div>
+                        </template>
+                    </section>

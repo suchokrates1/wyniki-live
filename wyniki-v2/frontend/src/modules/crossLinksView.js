@@ -167,5 +167,13 @@ export function createCrossLinksView() {
       if (!this.isMatchExpanded(target.id)) this.toggleMatchDetails(target.id);
       return { scroll: node, focus: node };
     },
+
+    courtSummaryId(courtId) {
+      return 'k' + courtId + '-summary';
+    },
+
+    courtNextEstimateText(courtId) {
+      return ' ' + this.courtNext(courtId).estimated_time + ' (' + this.scheduleShiftLabel(this.courtNext(courtId)) + ')';
+    },
   };
 }
