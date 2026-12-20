@@ -46,7 +46,7 @@
                     </th>
                     <template x-for="court in courtStreams.courts" :key="'admin_stream_cell_'+day+'_'+court.kort_id">
                       <td>
-                        <input type="url" class="input input-bordered input-sm w-full min-w-[12rem]" placeholder="https://youtube.com/…" :value="adminStreamUrl(day, court.kort_id)" @input="setAdminStreamUrl(day, court.kort_id, $event.target.value)">
+                        <input type="url" class="input input-bordered input-sm w-full min-w-48" placeholder="https://youtube.com/…" :value="adminStreamUrl(day, court.kort_id)" @input="setAdminStreamUrl(day, court.kort_id, $event.target.value)">
                       </td>
                     </template>
                   </tr>

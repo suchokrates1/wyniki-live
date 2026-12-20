@@ -5,7 +5,7 @@
               <template x-for="division in planningDivisions()" :key="'office_division_card_'+division.key">
                 <button type="button"
                   class="rounded-2xl border px-4 py-2 text-left transition"
-                  :class="planningSelectedDivision === division.key ? 'border-emerald-500 bg-emerald-50 text-emerald-800 shadow-sm' : 'border-slate-200 bg-white/70 text-slate-700 hover:border-slate-300'"
+                  :class="planningSelectedDivision === division.key ? 'border-emerald-500 bg-emerald-50 text-emerald-800 shadow-xs' : 'border-slate-200 bg-white/70 text-slate-700 hover:border-slate-300'"
                   @click="selectPlanningDivision(division.key)">
                   <div class="font-semibold flex items-center gap-2">
                     <span x-text="officeDisplayLabel(division.label)"></span>
