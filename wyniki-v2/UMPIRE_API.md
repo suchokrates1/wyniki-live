@@ -343,15 +343,13 @@ The score object follows this structure:
 ## Authentication
 
 After a successful court-PIN check, the server issues a signed, court-scoped session
-token. New clients must send it with every write:
+token. Clients must send it with every write:
 
 ```http
 Authorization: Bearer <token>
 ```
 
-For backward compatibility, PIN-only and unauthenticated legacy writes are accepted
-until `COURT_AUTH_GRACE_UNTIL` (currently 2026-08-08 UTC) and are logged as warnings.
-After that date, mutation endpoints return `401` without a valid session token.
+Mutation endpoints return `401` without a valid session token.
 
 ## Error Handling
 

@@ -6,6 +6,8 @@ so the group table can count the result.
 """
 from __future__ import annotations
 
+from court_auth import court_headers
+
 
 def test_a_scheduled_group_match_with_an_unresolved_spelling_keeps_the_plan_ids(full_app_with_temp_db):
     from wyniki import database
@@ -35,7 +37,7 @@ def test_a_scheduled_group_match_with_an_unresolved_spelling_keeps_the_plan_ids(
             "status": "in_progress",
             "score": {"sets_history": []},
             "match_config": {"games_per_set": 4, "sets_to_win": 2},
-        })
+        }, headers=court_headers(f"t{tournament_id}-1"))
         assert created.status_code == 201, created.get_json()
         match_id = created.get_json()["id"]
 
@@ -49,9 +51,13 @@ def test_a_scheduled_group_match_with_an_unresolved_spelling_keeps_the_plan_ids(
                     {"player1_games": 4, "player2_games": 2},
                 ],
             },
-        })
+        }, headers=court_headers(f"t{tournament_id}-1"))
         assert scored.status_code == 200, scored.get_json()
-        finished = client.post(f"/api/matches/{match_id}/finish", json={"finish_reason": "normal"})
+        finished = client.post(
+            f"/api/matches/{match_id}/finish",
+            json={"finish_reason": "normal"},
+            headers=court_headers(f"t{tournament_id}-1"),
+        )
         assert finished.status_code == 200, finished.get_json()
 
         with database.db_conn() as conn:
@@ -90,7 +96,7 @@ def _play(client, tournament_id, schedule_id, player1, player2, *, jan_wins_on_s
         "status": "in_progress",
         "score": {"sets_history": []},
         "match_config": {"games_per_set": 4, "sets_to_win": 2},
-    })
+    }, headers=court_headers(f"t{tournament_id}-1"))
     assert created.status_code == 201, created.get_json()
     match_id = created.get_json()["id"]
     sets = (
@@ -99,8 +105,9 @@ def _play(client, tournament_id, schedule_id, player1, player2, *, jan_wins_on_s
         else [{"player1_games": 1, "player2_games": 4}, {"player1_games": 2, "player2_games": 4}]
     )
     score = {"player1_sets": 2 if jan_wins_on_side == 1 else 0, "player2_sets": 0 if jan_wins_on_side == 1 else 2, "sets_history": sets}
-    assert client.put(f"/api/matches/{match_id}", json={"status": "in_progress", "score": score}).status_code == 200
-    assert client.post(f"/api/matches/{match_id}/finish", json={"finish_reason": "normal"}).status_code == 200
+    headers = court_headers(f"t{tournament_id}-1")
+    assert client.put(f"/api/matches/{match_id}", json={"status": "in_progress", "score": score}, headers=headers).status_code == 200
+    assert client.post(f"/api/matches/{match_id}/finish", json={"finish_reason": "normal"}, headers=headers).status_code == 200
     return match_id
 
 

@@ -105,6 +105,8 @@ def test_mobile_created_player_is_linked_to_global_player(full_app_with_temp_db)
     tournament_id = database.insert_tournament("Mobile Cup", "2026-04-26", "2026-04-27", active=True)
     database.upsert_court("mobile-1", pin="1234", name="1", tournament_id=tournament_id, display_order=1)
 
+    from court_auth import court_headers
+
     response = full_app_with_temp_db.test_client().post(
         "/api/players",
         json={
@@ -115,6 +117,7 @@ def test_mobile_created_player_is_linked_to_global_player(full_app_with_temp_db)
             "category": "B1",
             "country_code": "PL",
         },
+        headers=court_headers("mobile-1"),
     )
 
     assert response.status_code == 201

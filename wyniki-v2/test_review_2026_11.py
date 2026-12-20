@@ -147,9 +147,13 @@ def test_a_dead_battery_is_stored_and_a_nonsense_level_is_ignored(app):
     court_id, _pin = _court(app)
     client = app.test_client()
 
+    from court_auth import court_headers
+
+    headers = court_headers(court_id)
     dead = client.post(
         "/api/umpire-heartbeat",
         json={"court_id": court_id, "battery_level": 0, "is_charging": False},
+        headers=headers,
     )
     assert dead.status_code == 200
     assert get_court_state(court_id)["battery_level"] == 0
@@ -157,6 +161,7 @@ def test_a_dead_battery_is_stored_and_a_nonsense_level_is_ignored(app):
     nonsense = client.post(
         "/api/umpire-heartbeat",
         json={"court_id": court_id, "battery_level": "nope"},
+        headers=headers,
     )
     assert nonsense.status_code == 200
     assert get_court_state(court_id)["battery_level"] == 0

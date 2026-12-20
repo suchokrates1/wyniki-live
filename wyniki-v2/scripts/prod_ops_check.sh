@@ -85,8 +85,8 @@ echo "db_snapshot_ok age_hours=$snapshot_age_hours"
 if command -v docker >/dev/null 2>&1; then
   if docker ps --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
     recent_logs="$(docker logs --since 25h "$CONTAINER_NAME" 2>&1 | tail -n 400 || true)"
-    if echo "$recent_logs" | grep -Eiq 'umpire.*(error|fail)|sync.*(error|fail)|legacy_unauthed_umpire_request'; then
-      # Count only dense bursts; a few warnings during grace are OK.
+    if echo "$recent_logs" | grep -Eiq 'umpire.*(error|fail)|sync.*(error|fail)'; then
+      # Count only dense bursts.
       hits="$(echo "$recent_logs" | grep -Eic 'umpire.*(error|fail)|Failed to .*match|sync.*fail' || true)"
       if [ "${hits:-0}" -gt 25 ]; then
         echo "Elevated umpire/sync errors in $CONTAINER_NAME logs (hits=$hits)" >&2

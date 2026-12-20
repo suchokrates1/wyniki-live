@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from court_auth import court_headers
 from wyniki.services.court_manager import _empty_court_state, ensure_court_state
 from wyniki.services.match_timer import (
     apply_match_start_from_payload,
@@ -115,6 +116,7 @@ def test_create_match_drives_overlay_timer_from_tablet_start(umpire_app_with_tem
                     "sets_history": [],
                 },
             },
+            headers=court_headers(court_id),
         )
         assert response.status_code == 201
         body = response.get_json()
@@ -160,6 +162,7 @@ def test_put_keeps_overlay_serve_and_meta(umpire_app_with_temp_db):
                     "sets_history": [],
                 },
             },
+            headers=court_headers(court_id),
         )
         assert created.status_code == 201
         match_id = created.get_json()["id"]
@@ -187,6 +190,7 @@ def test_put_keeps_overlay_serve_and_meta(umpire_app_with_temp_db):
                     ],
                 },
             },
+            headers=court_headers(court_id),
         )
         assert updated.status_code == 200
         court = ensure_court_state(court_id)

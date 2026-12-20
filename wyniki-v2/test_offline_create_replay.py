@@ -3,6 +3,8 @@ from datetime import datetime, timedelta, UTC
 
 import pytest
 
+from court_auth import court_headers
+
 
 @pytest.fixture()
 def umpire_app(tmp_path, monkeypatch):
@@ -11,7 +13,6 @@ def umpire_app(tmp_path, monkeypatch):
     from wyniki.config import settings
 
     settings.database_path = str(db_path)
-    settings.court_auth_grace_until = datetime(2026, 12, 31, tzinfo=UTC)
 
     from flask import Flask
     from wyniki import database
@@ -82,7 +83,7 @@ def _post(client, court_id, uuid, score, headers=None, **extra):
         "match_config": {"games_per_set": 4, "sets_to_win": 2, "no_advantage": False},
     }
     body.update(extra)
-    return client.post("/api/matches", json=body, headers=headers)
+    return client.post("/api/matches", json=body, headers=headers or court_headers(court_id))
 
 
 FINAL_HISTORY = [
@@ -138,6 +139,7 @@ def test_offline_create_replay_keeps_the_final_score_and_the_group_win(umpire_ap
     finished = client.post(
         f"/api/matches/{match_id}/finish",
         json={"finish_reason": "normal", "winner_name": "Bea South"},
+        headers=court_headers(court_id),
     )
     assert finished.status_code == 200, finished.get_json()
     body = finished.get_json()
@@ -158,7 +160,7 @@ def test_offline_create_replay_keeps_the_final_score_and_the_group_win(umpire_ap
         "match_duration_ms": 3_600_000,
         "winner": "Ada North",
         "stats_mode": "BASIC",
-    })
+    }, headers=court_headers(court_id))
     assert stats.status_code == 200, stats.get_json()
 
     with database.db_conn() as conn:
@@ -259,10 +261,11 @@ def test_a_create_replay_for_a_finished_match_changes_nothing(umpire_app, reused
     finished = client.post(
         f"/api/matches/{match_id}/finish",
         json={"finish_reason": "normal"},
+        headers=court_headers(court_id),
     )
     assert finished.status_code == 200
     assert finished.get_json()["winner_name"] == "Ada North"
-    before = client.get(f"/api/matches/{match_id}").get_json()
+    before = client.get(f"/api/matches/{match_id}", headers=court_headers(court_id)).get_json()
 
     replay = _post(
         client, court_id, "offline-finished",
@@ -275,24 +278,21 @@ def test_a_create_replay_for_a_finished_match_changes_nothing(umpire_app, reused
     )
     assert replay.status_code == 200
     assert replay.get_json() == before
-    assert client.get(f"/api/matches/{match_id}").get_json() == before
+    assert client.get(f"/api/matches/{match_id}", headers=court_headers(court_id)).get_json() == before
     assert _applied(reused_logs) == [False]
 
 
-def test_a_replay_from_another_courts_session_leaves_the_score(umpire_app, reused_logs, monkeypatch):
+def test_a_replay_from_another_courts_session_leaves_the_score(umpire_app, reused_logs):
     """The director moved the match to court B while the tablet was still court A."""
     from wyniki import database
-    from wyniki.config import settings
-    from wyniki.services.api_auth import issue_court_token
 
-    monkeypatch.setattr(settings, "court_auth_grace_until", datetime(2020, 1, 1, tzinfo=UTC))
     tournament_id = database.insert_tournament("Moved Court Cup", "2026-12-06", "2026-12-06", active=True)
     database.create_tournament_courts(tournament_id, 2)
     court_b = f"t{tournament_id}-1"
     court_a = f"t{tournament_id}-2"
     client = umpire_app.test_client()
-    token_b = {"Authorization": f"Bearer {issue_court_token(court_b)}"}
-    token_a = {"Authorization": f"Bearer {issue_court_token(court_a)}"}
+    token_b = court_headers(court_b)
+    token_a = court_headers(court_a)
 
     opened = _post(client, court_b, "moved-while-offline", _score(), headers=token_b)
     assert opened.status_code == 201, opened.get_json()

@@ -1,3 +1,4 @@
+from court_auth import court_headers
 from lifecycle_helpers import umpire_app_with_temp_db  # noqa: F401
 
 
@@ -19,16 +20,19 @@ def test_mobile_finish_retirement_upserts_history_with_last_score(umpire_app_wit
             "player2_games": 1,
             "sets_history": [{"set_number": 1, "player1_games": 4, "player2_games": 2}],
         },
-    })
+    }, headers=court_headers(f"t{tournament_id}-1"))
     match_id = created.get_json()["id"]
 
+    headers = court_headers(f"t{tournament_id}-1")
     first_finish = client.post(
         f"/api/matches/{match_id}/finish",
         json={"finish_reason": "retirement", "injured_player_name": "Injured Player"},
+        headers=headers,
     )
     second_finish = client.post(
         f"/api/matches/{match_id}/finish",
         json={"finish_reason": "retirement", "injured_player_name": "Injured Player"},
+        headers=headers,
     )
 
     assert first_finish.status_code == 200
@@ -66,7 +70,7 @@ def test_mobile_finish_keeps_match_names_when_court_shows_next_pair(umpire_app_w
                 {"set_number": 2, "player1_games": 4, "player2_games": 0},
             ],
         },
-    })
+    }, headers=court_headers(court_id))
     match_id = created.get_json()["id"]
 
     # Next pair already on the overlay before finish POST arrives.
@@ -74,7 +78,11 @@ def test_mobile_finish_keeps_match_names_when_court_shows_next_pair(umpire_app_w
     court_state["A"]["full_name"] = "Next Player One"
     court_state["B"]["full_name"] = "Next Player Two"
 
-    finished = client.post(f"/api/matches/{match_id}/finish", json={"finish_reason": "normal"})
+    finished = client.post(
+        f"/api/matches/{match_id}/finish",
+        json={"finish_reason": "normal"},
+        headers=court_headers(court_id),
+    )
     assert finished.status_code == 200
 
     history = database.fetch_court_history(tournament_id=tournament_id)
@@ -102,12 +110,13 @@ def test_mobile_finish_walkover_records_the_winner_without_a_score(umpire_app_wi
         "player2_name": "Walk Player Two",
         "status": "in_progress",
         "score": {"sets_history": []},
-    })
+    }, headers=court_headers(f"t{tournament_id}-1"))
     match_id = created.get_json()["id"]
 
     finished = client.post(
         f"/api/matches/{match_id}/finish",
         json={"finish_reason": "walkover", "winner_name": "Walk Player Two"},
+        headers=court_headers(f"t{tournament_id}-1"),
     )
 
     assert finished.status_code == 200
@@ -144,13 +153,14 @@ def test_a_walkover_before_the_first_point_keeps_its_winner(umpire_app_with_temp
         "status": "finished",
         "client_match_uuid": "early-walkover",
         "score": {"sets_history": []},
-    })
+    }, headers=court_headers(f"t{tournament_id}-1"))
     assert created.status_code == 201
     assert created.get_json()["status"] == "in_progress"
 
     finished = client.post(
         f"/api/matches/{created.get_json()['id']}/finish",
         json={"finish_reason": "walkover", "winner_name": "Early One"},
+        headers=court_headers(f"t{tournament_id}-1"),
     )
 
     payload = finished.get_json()
