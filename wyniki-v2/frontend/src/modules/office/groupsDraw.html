@@ -1,0 +1,150 @@
+        <div x-show="planningDivisions().length && tournamentCategories.length">
+          <div class="mt-4">
+            <div class="office-kicker mb-2" x-text="ot('planning.category')"></div>
+            <div class="flex flex-wrap gap-2" data-tour="divisions">
+              <template x-for="division in planningDivisions()" :key="'office_division_card_'+division.key">
+                <button type="button"
+                  class="rounded-2xl border px-4 py-2 text-left transition"
+                  :class="planningSelectedDivision === division.key ? 'border-emerald-500 bg-emerald-50 text-emerald-800 shadow-sm' : 'border-slate-200 bg-white/70 text-slate-700 hover:border-slate-300'"
+                  @click="selectPlanningDivision(division.key)">
+                  <div class="font-semibold flex items-center gap-2">
+                    <span x-text="officeDisplayLabel(division.label)"></span>
+                    <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-800" x-show="division.is_doubles" x-text="ot('planning.doubles')"></span>
+                  </div>
+                  <div class="text-[11px] opacity-70" x-text="planningDivisionCountLine(division)"></div>
+                </button>
+              </template>
+            </div>
+          </div>
+
+          <div class="mt-5 flex items-center gap-3 flex-wrap" data-tour="group-count" x-show="planningSelectedDivision">
+            <span class="office-kicker" x-text="ot('planning.groupCount')"></span>
+            <div class="inline-flex items-center rounded-xl border border-slate-200 bg-white/80 overflow-hidden">
+              <button type="button" class="px-3 py-1.5 text-lg font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40" @click="planningSetGroupCount(-1)" :disabled="planningGroupCount <= 1">−</button>
+              <span class="px-4 min-w-10 text-center font-semibold tabular-nums" x-text="planningGroupCount"></span>
+              <button type="button" class="px-3 py-1.5 text-lg font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40" @click="planningSetGroupCount(1)" :disabled="planningGroupCount >= 8">+</button>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline bg-white/80" @click="autoAssignPlanningGroups()" x-text="planningAssignGroupsLabel()"></button>
+            <button type="button" class="btn btn-sm btn-ghost" @click="clearPlanningDivisionAssignments()" x-text="ot('planning.clear')"></button>
+            <button type="button"
+              class="btn btn-sm office-btn-primary"
+              data-confirm-groups
+              x-show="planningReplaceSchedulePending"
+              @click="confirmPlanningGroups()"
+              x-text="ot('planning.confirmGroups')"></button>
+          </div>
+
+          <div class="mt-5 grid gap-4 lg:grid-cols-[0.8fr_2fr]" x-show="planningSelectedDivision && !planningSelectedCategoryIsDoubles()">
+            <div class="rounded-[16px] border border-slate-200/80 bg-white/65 p-3"
+                 @dragover.prevent @drop.prevent="onPlanningDropToPool()">
+              <div class="flex items-center justify-between mb-2 gap-2 flex-wrap">
+                <div class="font-semibold text-slate-800 text-sm" x-text="ot('planning.toDraw')"></div>
+                <div class="flex items-center gap-2">
+                  <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden text-[11px] font-semibold"
+                       x-show="planningUsesTournamentCategories()"
+                       role="group">
+                    <button type="button"
+                      class="px-2.5 py-1"
+                      :class="planningCategoryFilterOnClass()"
+                      @click="planningCategoryFilterEnabled = true"
+                      x-text="ot('planning.poolFilter')"></button>
+                    <button type="button"
+                      class="px-2.5 py-1"
+                      :class="planningCategoryFilterOffClass()"
+                      @click="planningCategoryFilterEnabled = false"
+                      x-text="ot('planning.poolFilterAll')"></button>
+                  </div>
+                  <span class="office-chip office-chip-group" x-text="planningUnassignedPlayers().length"></span>
+                </div>
+              </div>
+              <div class="space-y-2 min-h-[60px]">
+                <template x-for="player in planningUnassignedPlayers()" :key="'office_pool_player_'+player.id">
+                  <div class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-1.5 cursor-move hover:border-emerald-300 office-anim-in"
+                       draggable="true" @dragstart="onPlanningPlayerDragStart(player, $event)">
+                    <span class="font-mono font-semibold text-slate-400 tabular-nums min-w-8 text-center" data-start-number :title="ot('planning.startNumber')" x-text="planningOrdinal(player)"></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="font-semibold text-sm text-slate-900 truncate" x-text="player.name"></div>
+                      <div class="text-[11px] text-slate-500">
+                        <span x-text="playerClassificationLabel(player)"></span>
+                        <span x-show="player.country"> · </span>
+                        <span x-text="player.country || ''"></span>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+                <div class="text-[11px] text-slate-300 text-center py-3" x-show="!planningUnassignedPlayers().length" x-text="ot('planning.allDrawn')"></div>
+              </div>
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <template x-for="groupName in planningTargetGroupNames()" :key="'office_group_col_'+groupName">
+                <div class="rounded-[16px] border border-slate-200/80 bg-white/70 p-3 transition"
+                     @dragover.prevent @drop.prevent="onPlanningDropToGroup(groupName)">
+                  <div class="flex items-center justify-between mb-2 gap-2">
+                    <div class="font-semibold text-slate-800 text-sm truncate" x-text="planningGroupDisplayName(groupName)"></div>
+                    <span class="office-chip office-chip-group" x-text="planningAssignedPlayers(groupName).length"></span>
+                  </div>
+                  <div class="space-y-2 min-h-[60px]">
+                    <template x-for="player in planningAssignedPlayers(groupName)" :key="'office_group_player_'+groupName+'_'+player.id">
+                      <div class="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-1.5 cursor-move office-anim-in"
+                           draggable="true" @dragstart="onPlanningPlayerDragStart(player, $event)">
+                        <span class="font-mono font-semibold text-emerald-600 tabular-nums min-w-8 text-center" data-start-number :title="ot('planning.startNumber')" x-text="planningOrdinal(player)"></span>
+                        <div class="flex-1 min-w-0">
+                          <div class="font-semibold text-sm text-slate-900 truncate" x-text="player.name"></div>
+                          <div class="text-[11px] text-slate-500" x-text="playerClassificationLabel(player)"></div>
+                        </div>
+                      </div>
+                    </template>
+                    <div class="text-[11px] text-slate-300 text-center py-3" x-show="!planningAssignedPlayers(groupName).length" x-text="ot('planning.dragHere')"></div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <div class="mt-5 grid gap-4 lg:grid-cols-[0.8fr_2fr]" x-show="planningSelectedDivision && planningSelectedCategoryIsDoubles()">
+            <div class="rounded-[16px] border border-slate-200/80 bg-white/65 p-3"
+                 @dragover.prevent @drop.prevent="onPlanningDropTeamToPool()">
+              <div class="flex items-center justify-between mb-2">
+                <div class="font-semibold text-slate-800 text-sm" x-text="ot('planning.toDraw')"></div>
+                <span class="office-chip office-chip-group" x-text="planningUnassignedTeams().length"></span>
+              </div>
+              <div class="space-y-2 min-h-[60px]">
+                <template x-for="team in planningUnassignedTeams()" :key="'office_pool_team_'+team.id">
+                  <div class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2 py-1.5 cursor-move hover:border-emerald-300 office-anim-in"
+                       draggable="true" @dragstart="onPlanningTeamDragStart(team, $event)">
+                    <span class="font-mono font-semibold text-slate-400 tabular-nums min-w-8 text-center" data-start-number :title="ot('planning.startNumber')" x-text="planningTeamOrdinal(team)"></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="font-semibold text-sm text-slate-900 competitor-name leading-tight" x-text="formatCompetitorName(team.display_name)"></div>
+                    </div>
+                  </div>
+                </template>
+                <div class="text-[11px] text-slate-300 text-center py-3" x-show="!planningUnassignedTeams().length" x-text="ot('planning.allTeamsDrawn')"></div>
+              </div>
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <template x-for="groupName in planningTargetGroupNames()" :key="'office_team_group_col_'+groupName">
+                <div class="rounded-[16px] border border-slate-200/80 bg-white/70 p-3 transition"
+                     @dragover.prevent @drop.prevent="onPlanningDropTeamToGroup(groupName)">
+                  <div class="flex items-center justify-between mb-2 gap-2">
+                    <div class="font-semibold text-slate-800 text-sm truncate" x-text="planningGroupDisplayName(groupName)"></div>
+                    <span class="office-chip office-chip-group" x-text="planningAssignedTeams(groupName).length"></span>
+                  </div>
+                  <div class="space-y-2 min-h-[60px]">
+                    <template x-for="team in planningAssignedTeams(groupName)" :key="'office_group_team_'+groupName+'_'+team.id">
+                      <div class="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-1.5 cursor-move office-anim-in"
+                           draggable="true" @dragstart="onPlanningTeamDragStart(team, $event)">
+                        <span class="font-mono font-semibold text-emerald-600 tabular-nums min-w-8 text-center" data-start-number :title="ot('planning.startNumber')" x-text="planningTeamOrdinal(team)"></span>
+                        <div class="flex-1 min-w-0">
+                          <div class="font-semibold text-sm text-slate-900 competitor-name leading-tight" x-text="formatCompetitorName(team.display_name)"></div>
+                        </div>
+                      </div>
+                    </template>
+                    <div class="text-[11px] text-slate-300 text-center py-3" x-show="!planningAssignedTeams(groupName).length" x-text="ot('planning.dragTeamHere')"></div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
