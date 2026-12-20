@@ -116,7 +116,6 @@ from .brackets import (
     _compute_knockout_slots_from_bracket,
     seed_provisional_knockout_from_groups,
     maybe_generate_knockout_from_completed_groups,
-    advance_knockout,
     correct_knockout_result,
     knockout_correction_blocker,
     swap_knockout_players,
@@ -126,6 +125,7 @@ from .bracket_read import (
     _detect_knockout_result,
     get_full_bracket,
 )
+from .knockout_advance import advance_knockout
 
 from .categories import (
     fetch_tournament_categories,
