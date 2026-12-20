@@ -17,6 +17,8 @@ import { createOfficeDrawsView } from './modules/office/drawsView.js';
 import officeLoginHtml from './modules/office/login.html?raw';
 import officeHeaderNavHtml from './modules/office/headerNav.html?raw';
 import officeHeaderBarHtml from './modules/office/headerBar.html?raw';
+import officePlanningToolbarHtml from './modules/office/planningToolbar.html?raw';
+import officePlanningBoardHtml from './modules/office/planningBoard.html?raw';
 import officeDrawsPanelHtml from './modules/office/drawsPanel.html?raw';
 import { createOfficeSelectivePlanView } from './modules/office/selectivePlanView.js';
 import { createOfficePlanningPopoverView } from './modules/office/planningPopoverView.js';
@@ -41,6 +43,8 @@ function mountOfficePartial(id, html) {
 mountOfficePartial('office-login', officeLoginHtml);
 mountOfficePartial('office-header-nav', officeHeaderNavHtml);
 mountOfficePartial('office-header-bar', officeHeaderBarHtml);
+mountOfficePartial('office-planning-toolbar', officePlanningToolbarHtml);
+mountOfficePartial('office-planning-board', officePlanningBoardHtml);
 const officeDrawsSlot = document.getElementById('office-draws-panel');
 if (officeDrawsSlot) officeDrawsSlot.outerHTML = officeDrawsPanelHtml.trim();
 const officeSelectiveSlot = document.getElementById('office-selective-plan');
