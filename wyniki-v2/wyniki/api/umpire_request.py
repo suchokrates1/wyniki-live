@@ -98,7 +98,7 @@ def create_payload_error(data: dict) -> str | None:
     # sets_history is written with json.dumps and only read after the row is committed.
     # A string, number, or list of non-objects is stored today and then answers 500.
     status = data.get("status")
-    if "status" in data and status not in (None, "") and sqlite_bind_fails(status):
+    if status and sqlite_bind_fails(status):  # an empty value means no status, as the service reads it
         if not (isinstance(status, float) and math.isnan(status)):
             return "Invalid payload"
     if sqlite_int_overflow(data.get("schedule_id")):
