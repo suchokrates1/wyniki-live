@@ -40,7 +40,7 @@ def _match(conn, p1, p2, **ids):
 
 
 def _link(mid, p1, p2):
-    from wyniki.database.schedule import link_schedule_to_match
+    from wyniki.database.schedule_link import link_schedule_to_match
 
     return link_schedule_to_match(50, mid, player1_name=p1, player2_name=p2, phase="B2 — Finał", status="in_progress")
 
