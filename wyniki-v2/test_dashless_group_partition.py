@@ -4,7 +4,7 @@
 with no group is not a group final either.
 """
 from wyniki import database
-from wyniki.database.brackets import _merge_bracket_knockout_slots
+from wyniki.database.knockout_merge import _merge_bracket_knockout_slots
 from wyniki.database.connection import db_conn
 
 CATEGORY = "B1 Men"
