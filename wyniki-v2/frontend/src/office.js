@@ -14,6 +14,7 @@ import { createOfficeForecastView } from './modules/office/forecastView.js';
 import { createOfficeSseView } from './modules/office/sseView.js';
 import { createOfficePathView } from './modules/office/officePathView.js';
 import { createOfficeDrawsView } from './modules/office/drawsView.js';
+import officeLoginHtml from './modules/office/login.html?raw';
 import officeDrawsPanelHtml from './modules/office/drawsPanel.html?raw';
 import { createOfficeSelectivePlanView } from './modules/office/selectivePlanView.js';
 import { createOfficePlanningPopoverView } from './modules/office/planningPopoverView.js';
@@ -30,6 +31,12 @@ import './styles/tailwind-office.css';
 window.Alpine = Alpine;
 registerAnalyticsConsent(Alpine);
 
+function mountOfficePartial(id, html) {
+  const slot = document.getElementById(id);
+  if (slot) slot.outerHTML = html.replace(/\n$/, '');
+}
+
+mountOfficePartial('office-login', officeLoginHtml);
 const officeDrawsSlot = document.getElementById('office-draws-panel');
 if (officeDrawsSlot) officeDrawsSlot.outerHTML = officeDrawsPanelHtml.trim();
 const officeSelectiveSlot = document.getElementById('office-selective-plan');

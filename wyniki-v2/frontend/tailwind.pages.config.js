@@ -3,5 +3,5 @@
  * Same as the CDN defaults (no plugins, default theme): DaisyUI still comes from its stylesheet.
  */
 export default {
-  content: ['./office.html', './admin.html', './src/**/*.js'],
+  content: ['./office.html', './admin.html', './src/**/*.js', './src/**/*.html'],
 };
