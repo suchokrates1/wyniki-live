@@ -2067,12 +2067,8 @@ def get_full_bracket(tournament_id: int, conn: sqlite3.Connection | None = None)
             groups_data = []
             for g in group_rows:
                 members = group_members(cursor, g["id"])
-                player_names = [name for name, _ in members]
                 matches = group_matches(cursor, tournament_id, g["id"], members)
-                standings, match_results = _compute_standings(player_names, matches, t["table_order"])
-                entrant_of = {name: entrant for name, entrant in members}
-                for row in standings:
-                    row["entrant_id"] = entrant_of.get(row["name"])
+                standings, match_results = _compute_standings(members, matches, t["table_order"])
                 play_format = g["play_format"] if "play_format" in g.keys() else DEFAULT_PLAY_FORMAT
                 groups_data.append({
                     "id": g["id"],

@@ -2,6 +2,7 @@
 import json
 from itertools import groupby
 
+from .standing_members import _entrant_id, as_members, field, ident, member_for_side, standing_ident
 from .table_order import DEFAULT_TABLE_ORDER
 
 # What splits players level on wins, in turn, for each tournament rule (table_order.py). A
@@ -18,10 +19,18 @@ def _share(won: int, lost: int) -> float:
     return won / (won + lost) if won + lost else 0.0
 
 
-def _tie_value(criterion: str, row: dict, level: set, results: list) -> float:
+def _row_key(row: dict, key=None):
+    """One comparable id per standing row. Callers keyed by name omit `key`."""
+    if key is None:
+        return row["name"]
+    return key(row) if callable(key) else row[key]
+
+
+def _tie_value(criterion: str, row: dict, level: set, results: list, key=None) -> float:
+    ident = _row_key(row, key)
     if criterion in ("h2h", "h2h_pair"):  # wins among the players level with each other
         return sum(1 for r in results
-                   if r["winner"] == row["name"] and r["player_a"] in level and r["player_b"] in level)
+                   if r["winner"] == ident and r["player_a"] in level and r["player_b"] in level)
     if criterion == "set_pct":
         return _share(row["sets_won"], row["sets_lost"])
     if criterion == "game_pct":
@@ -29,28 +38,32 @@ def _tie_value(criterion: str, row: dict, level: set, results: list) -> float:
     return row[criterion]
 
 
-def _split_level(block: list, criteria: tuple, results: list) -> list:
+def _split_level(block: list, criteria: tuple, results: list, key=None) -> list:
     if len(block) < 2:
         return block
-    level = {row["name"] for row in block}
+    level = {_row_key(row, key) for row in block}
     for criterion in criteria:
         if criterion == "h2h_pair" and len(block) != 2:
             continue
-        values = {row["name"]: _tie_value(criterion, row, level, results) for row in block}
+        values = {_row_key(row, key): _tie_value(criterion, row, level, results, key) for row in block}
         if len(set(values.values())) == 1:
             continue
-        ordered = sorted(block, key=lambda row: values[row["name"]], reverse=True)
-        return [row for _, part in groupby(ordered, key=lambda row: values[row["name"]])
-                for row in _split_level(list(part), criteria, results)]
+        ordered = sorted(block, key=lambda row: values[_row_key(row, key)], reverse=True)
+        return [row for _, part in groupby(ordered, key=lambda row: values[_row_key(row, key)])
+                for row in _split_level(list(part), criteria, results, key)]
     return block
 
 
-def order_standings(rows: list, results: list, table_order: str = DEFAULT_TABLE_ORDER) -> list:
-    """Wins first, then the tournament's rule for players level on wins."""
+def order_standings(rows: list, results: list, table_order: str = DEFAULT_TABLE_ORDER, key=None) -> list:
+    """Wins first, then the tournament's rule for players level on wins.
+
+    `key` names the field, or is a function, that identifies a row and a result side.
+    It defaults to the displayed name, which is what place-group and third-place callers pass.
+    """
     criteria = _TIE_BREAKS.get(table_order, _TIE_BREAKS[DEFAULT_TABLE_ORDER])
     by_wins = sorted(rows, key=lambda row: row["wins"], reverse=True)
     return [row for _, block in groupby(by_wins, key=lambda row: row["wins"])
-            for row in _split_level(list(block), criteria, results)]
+            for row in _split_level(list(block), criteria, results, key)]
 
 
 def _is_stb(s: dict) -> bool:
@@ -87,7 +100,7 @@ def _build_set_detail(s: dict, flipped: bool = False) -> dict:
     return {"g1": g1, "g2": g2, "tb": tb, "stb": stb}
 
 
-def _winner_from_set_details(sets_detail, p1: str, p2: str, fallback=None):
+def _winner_from_set_details(sets_detail, p1, p2, fallback=None):
     """Winner from displayed set games so highlight matches the scoreboard."""
     if not sets_detail:
         return fallback
@@ -118,7 +131,7 @@ def _finish_reason(m) -> str:
         return "normal"
 
 
-def _counted_sets(reason: str, winner, p1: str, p2: str, s1: int, s2: int) -> tuple[int, int, bool]:
+def _counted_sets(reason: str, winner, p1, p2, s1: int, s2: int) -> tuple[int, int, bool]:
     """Sets for each side and whether the games count, as the professional tours count them.
 
     ATP Rulebook 2026, chapter IV (ATP Finals and United Cup round robin):
@@ -138,34 +151,66 @@ def _counted_sets(reason: str, winner, p1: str, p2: str, s1: int, s2: int) -> tu
     return s1, s2, True
 
 
-def _compute_standings(player_names: list[str], matches, table_order: str = DEFAULT_TABLE_ORDER) -> tuple:
-    """Compute standings from a list of matches. Returns (standings, match_results)."""
-    stats = {name: {"wins": 0, "losses": 0, "sets_won": 0, "sets_lost": 0,
-                     "games_won": 0, "games_lost": 0, "played": 0}
-             for name in player_names}
+def _winner_member(match, first, second, sets_detail, s1, s2):
+    winner_id = _entrant_id(field(match, "winner_entrant_id"))
+    if winner_id and first[1] == winner_id:
+        return first
+    if winner_id and second[1] == winner_id:
+        return second
+    stored = field(match, "winner_name")
+    side1, side2 = field(match, "player1_name"), field(match, "player2_name")
+    if stored == side1 and stored != side2:
+        return first
+    if stored == side2 and stored != side1:
+        return second
+    if stored == first[0] and stored != second[0]:
+        return first
+    if stored == second[0] and stored != first[0]:
+        return second
+    named = _winner_from_set_details(sets_detail, first, second, None)
+    if named in (first, second):
+        return named
+    if s1 > s2:
+        return first
+    if s2 > s1:
+        return second
+    return None
 
+
+def _compute_standings(player_names: list, matches, table_order: str = DEFAULT_TABLE_ORDER) -> tuple:
+    """Compute standings from a list of matches. Returns (standings, match_results).
+
+    Members are names, or (name, entrant_id) pairs. A match side with an id joins the
+    member with that id; a side or a member without an id still joins by the exact name.
+    """
+    members = as_members(player_names)
+    stats = {}
+    shown = {}
+    for name, entrant_id in members:
+        key = ident(name, entrant_id)
+        if key in stats:
+            continue
+        stats[key] = {"wins": 0, "losses": 0, "sets_won": 0, "sets_lost": 0,
+                      "games_won": 0, "games_lost": 0, "played": 0}
+        shown[key] = (name, entrant_id)
+
+    keyed_results = []
     match_results = []
     for m in matches:
-        p1, p2 = m["player1_name"], m["player2_name"]
+        first, second = member_for_side(members, m, 1), member_for_side(members, m, 2)
+        if first is None or second is None:
+            continue
+        p1, p2 = ident(*first), ident(*second)
+        if p1 not in stats or p2 not in stats or p1 == p2:
+            continue
         s1, s2 = m["player1_sets"], m["player2_sets"]
         sh = json.loads(m["sets_history"]) if m["sets_history"] else []
         sh = [s for s in sh if not _is_empty_set(s)]
 
-        if p1 not in stats or p2 not in stats:
-            continue
-
-        # Official winner_name is source of truth (tennis.lt). Set games are only a fallback.
+        # winner_entrant_id first, then stored winner_name, then the sets.
         sets_detail = [_build_set_detail(s) for s in sh]
-        try:
-            stored_winner = m["winner_name"]
-        except Exception:
-            stored_winner = None
-        winner = stored_winner if stored_winner in (p1, p2) else _winner_from_set_details(sets_detail, p1, p2, stored_winner)
-        if winner not in (p1, p2):
-            if s1 > s2:
-                winner = p1
-            elif s2 > s1:
-                winner = p2
+        won = _winner_member(m, first, second, sets_detail, s1, s2)
+        winner = ident(*won) if won else None
 
         stats[p1]["played"] += 1
         stats[p2]["played"] += 1
@@ -190,18 +235,17 @@ def _compute_standings(player_names: list[str], matches, table_order: str = DEFA
                 stats[p2]["games_won"] += s.get("player2_games", 0)
                 stats[p2]["games_lost"] += s.get("player1_games", 0)
 
-        # Build score string
-        score_parts = []
-        for s in sh:
-            score_parts.append(_format_set_score(s))
-
+        score_parts = [_format_set_score(s) for s in sh]
+        keyed_results.append({
+            "player_a": p1, "player_b": p2, "winner": winner,
+        })
         match_results.append({
             "match_id": m["id"],
-            "player_a": p1,
-            "player_b": p2,
+            "player_a": first[0],
+            "player_b": second[0],
             "score": "  ".join(score_parts),
             "sets": sets_detail,
-            "winner": winner,
+            "winner": won[0] if won else field(m, "winner_name"),
             "sets_a": s1,
             "sets_b": s2,
             "finish_reason": m.get("finish_reason") if isinstance(m, dict) else None,
@@ -209,11 +253,13 @@ def _compute_standings(player_names: list[str], matches, table_order: str = DEFA
         })
 
     standings = []
-    for name, s in stats.items():
+    for key, s in stats.items():
+        name, entrant_id = shown[key]
         standings.append({
             "name": name,
+            "entrant_id": entrant_id,
             **s,
             "set_diff": s["sets_won"] - s["sets_lost"],
             "game_diff": s["games_won"] - s["games_lost"],
         })
-    return order_standings(standings, match_results, table_order), match_results
+    return order_standings(standings, keyed_results, table_order, standing_ident), match_results
