@@ -35,5 +35,8 @@ export function createSeriesMarkView() {
     markLogo(series) {
       return pickSeriesLogo(series, this.darkMode);
     },
+    tournamentCardAria(tournament) {
+      return tournament.name + (seriesOf(tournament) ? ', ' + seriesLine(seriesOf(tournament)) : '') + (tournament.location ? ', ' + tournament.location : '') + ', ' + this.formatScheduleDate(tournament.start_date);
+    },
   };
 }

@@ -46,7 +46,7 @@
             </div>
         </div>
     </div>
-    <div x-data="tennisApp" x-cloak class="wrap" x-effect="document.title = tr().pageTitle || 'blindtennis.app - live scores'; document.documentElement.lang = tr().htmlLang || lang || 'pl'">
+    <div x-data="tennisApp" x-cloak class="wrap" x-effect="syncPublicDocumentChrome()">
         <a href="#main" class="skip-link" x-text="uiText().skipToContent || 'Skip to main content'">Skip to main content</a>
         
 <!-- include: src/pages/public/header.html -->

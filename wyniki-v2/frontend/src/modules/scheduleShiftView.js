@@ -1,5 +1,6 @@
 import { publicApi } from '../api/publicApi.js';
 import { formatScheduleShift, scheduleHasShift, scheduleTimeSpeech } from './schedule.js';
+import { createScheduleAttrView } from './scheduleAttrView.js';
 
 /**
  * The live court forecast on the public schedule: the planned time struck through,
@@ -7,6 +8,7 @@ import { formatScheduleShift, scheduleHasShift, scheduleTimeSpeech } from './sch
  */
 export function createScheduleShiftView() {
   return {
+    ...createScheduleAttrView(),
     scheduleHasShift(match) {
       return scheduleHasShift(match);
     },

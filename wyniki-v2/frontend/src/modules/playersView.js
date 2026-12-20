@@ -179,5 +179,36 @@ export function createPlayersView() {
       return `${category} – ${names.join(', ')}`;
     },
 
+    choosePlayerGender(gender) {
+      this.playerGender = gender;
+      this.filterPlayers();
+    },
+
+    playerCountryAllLabel() {
+      return (this.tr().playerSection?.allCountries || 'Wszystkie kraje') + ' (' + this.allPlayers.length + ')';
+    },
+
+    playerCategoryAllLabel() {
+      return (this.tr().playerSection?.allCategories || 'Wszystkie kategorie') + ' (' + this.allPlayers.length + ')';
+    },
+
+    playerCountryOptionLabel(opt) {
+      return opt.code + ' (' + opt.count + ')';
+    },
+
+    playerCategoryOptionLabel(opt) {
+      return this.categoryFilterOptionLabel(opt.name) + ' (' + opt.count + ')';
+    },
+
+    playerCardAria(player) {
+      return [this.playerListName(player), player.category, this.matchesCountText(player.matches_played)].filter(Boolean).join(' – ');
+    },
+
+    playerGenderShort(player) {
+      return player.gender === 'M'
+        ? (this.tr().playerSection?.genderShortM || 'M')
+        : (this.tr().playerSection?.genderShortF || 'K');
+    },
+
   };
 }

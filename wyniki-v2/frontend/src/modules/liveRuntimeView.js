@@ -1,6 +1,7 @@
 import { publicApi } from '../api/publicApi.js';
 import { loadSnapshot, saveSnapshot } from './offlineSnapshot.js';
 import { formatQuickInfoHtml as renderQuickInfoHtml } from './quickInfoFormat.js';
+import { createPublicAttrView } from './publicAttrView.js';
 
 /** localStorage throws outright in some private-mode browsers. */
 function safeLocalStorage() {
@@ -50,6 +51,7 @@ function animatePointsChange(cell, prevText, nextText) {
 
 export function createLiveRuntimeView() {
   return {
+    ...createPublicAttrView(),
     courts: {},
     publicCourtIds: {},
     prevCourts: {},

@@ -1,8 +1,4 @@
-/* The two small pieces of PWA chrome on the public page: the "new version"
- * toast and the iOS "add to home screen" hint. Both are quiet by default and
- * both stay out of the way of the scores.
- */
-
+/* Public PWA chrome: update toast, install hint, and the header push bell. */
 import { readAnalyticsConsent } from '../consent/analytics.js';
 import { DEFAULT_LANGUAGE, isSupportedLanguage } from '../i18n/locale.js';
 import { lookupTranslation } from '../i18n/runtime.js';
@@ -165,6 +161,10 @@ export function createPwaPushData() {
 
     removePlayer(name) {
       this.players = this.players.filter((p) => p !== name);
+    },
+
+    pushRemoveAria(name) {
+      return this.pwaText().pushRemove + ' ' + name;
     },
 
     /** Anything ticked is worth a subscription; nothing ticked means unsubscribe. */

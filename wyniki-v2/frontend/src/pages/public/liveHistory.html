@@ -10,7 +10,7 @@
                 </template>
                 <div x-show="history.length === 0" class="empty-state">
                     <div class="empty-state__icon" aria-hidden="true">📋</div>
-                    <p x-text="tr().history?.noMatchesActive || tr().tournamentHistory?.noMatches || 'Brak meczow w tym turnieju'"></p>
+                    <p x-text="liveHistoryEmptyText()"></p>
                 </div>
             </div><!-- end SUB: history -->
 

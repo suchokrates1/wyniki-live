@@ -14,11 +14,11 @@
                                                     type="button"
                                                     role="tab"
                                                     class="schedule-switcher__tab"
-                                                    :class="{ 'is-active': scheduleActiveGroupId(day) === group.id }"
+                                                    :class="{ 'is-active': scheduleGroupIsActive(day, group) }"
                                                     :id="scheduleDomId('schedule-tab', day, group)"
-                                                    :aria-selected="scheduleActiveGroupId(day) === group.id"
+                                                    :aria-selected="scheduleGroupIsActive(day, group)"
                                                     :aria-controls="scheduleDomId('schedule-panel', day, group)"
-                                                    :tabindex="scheduleActiveGroupId(day) === group.id ? 0 : -1"
+                                                    :tabindex="scheduleGroupTabIndex(day, group)"
                                                     @click="selectScheduleGroup(day, group.id)"
                                                     @keydown.right.prevent="focusScheduleAdjacentGroup(day, group.id, 1)"
                                                     @keydown.left.prevent="focusScheduleAdjacentGroup(day, group.id, -1)"
@@ -32,7 +32,7 @@
                                         </div>
 
                                         <template x-for="group in day.groups" :key="forKey('panel-past', day.date, group.id)">
-                                            <template x-if="scheduleActiveGroupId(day) === group.id">
+                                            <template x-if="scheduleGroupIsActive(day, group)">
                                                 <section
                                                     class="schedule-panel"
                                                     role="tabpanel"
@@ -47,13 +47,13 @@
                                                                 <div class="schedule-card__topline" aria-hidden="true">
                                                                     <div class="schedule-card__time">
                                                                         <template x-if="match.scheduled_time">
-                                                                            <span class="schedule-time" :class="{ 'is-shifted': scheduleHasShift(match) }"><span class="sr-only" x-text="scheduleTimeSpeech(match)"></span><span aria-hidden="true"><time class="schedule-time__planned" :datetime="match.day_date + 'T' + match.scheduled_time" x-text="match.scheduled_time"></time><template x-if="scheduleHasShift(match)"><span class="schedule-time__estimate" :data-shift="scheduleShiftKind(match)"><time :datetime="match.day_date + 'T' + match.estimated_time" x-text="match.estimated_time"></time> <span class="schedule-time__delta" x-text="'(' + scheduleShiftLabel(match) + ')'"></span></span></template></span></span>
+                                                                            <span class="schedule-time" :class="{ 'is-shifted': scheduleHasShift(match) }"><span class="sr-only" x-text="scheduleTimeSpeech(match)"></span><span aria-hidden="true"><time class="schedule-time__planned" :datetime="scheduleDateTime(match, 'scheduled_time')" x-text="match.scheduled_time"></time><template x-if="scheduleHasShift(match)"><span class="schedule-time__estimate" :data-shift="scheduleShiftKind(match)"><time :datetime="scheduleDateTime(match, 'estimated_time')" x-text="match.estimated_time"></time> <span class="schedule-time__delta" x-text="scheduleShiftParen(match)"></span></span></template></span></span>
                                                                         </template>
                                                                         <template x-if="!match.scheduled_time">
                                                                             <span x-text="scheduleText().timeTbd"></span>
                                                                         </template>
                                                                     </div>
-                                                                    <template x-if="scheduleLink(match, 'live')"><a class="schedule-status schedule-status--link" :data-status="match.status" :data-link="scheduleLink(match, 'live').kind" :href="scheduleLink(match, 'live').href" tabindex="-1" :title="scheduleLinkSpoken(scheduleLink(match, 'live'), match)"><span x-text="scheduleStatusDisplay(match)"></span><span class="schedule-status__go" x-text="scheduleLink(match, 'live').kind === 'live' ? '· ' + scheduleLinkText(scheduleLink(match, 'live')) + ' ›' : '›'"></span></a></template><template x-if="!scheduleLink(match, 'live')"><span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span></template>
+                                                                    <template x-if="scheduleLink(match, 'live')"><a class="schedule-status schedule-status--link" :data-status="match.status" :data-link="scheduleLink(match, 'live').kind" :href="scheduleLink(match, 'live').href" tabindex="-1" :title="scheduleLinkSpoken(scheduleLink(match, 'live'), match)"><span x-text="scheduleStatusDisplay(match)"></span><span class="schedule-status__go" x-text="scheduleLinkGoText(match, 'live')"></span></a></template><template x-if="!scheduleLink(match, 'live')"><span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span></template>
                                                                 </div>
 
                                                                 <div class="schedule-card__match" aria-hidden="true">
@@ -79,7 +79,7 @@
                                                     </div>
                                                     <div class="schedule-table-wrap">
                                                         <table class="schedule-table">
-                                                            <caption class="sr-only" x-text="formatScheduleDate(day.date) + ', ' + group.title"></caption>
+                                                            <caption class="sr-only" x-text="scheduleGroupCaption(day, group)"></caption>
                                                             <thead>
                                                                 <tr>
                                                                     <th scope="col" x-text="scheduleText().time"></th>
@@ -96,7 +96,7 @@
                                                                     <tr :aria-label="scheduleMatchAria(match)">
                                                                         <td>
                                                                             <template x-if="match.scheduled_time">
-                                                                                <span class="schedule-time" :class="{ 'is-shifted': scheduleHasShift(match) }"><span class="sr-only" x-text="scheduleTimeSpeech(match)"></span><span aria-hidden="true"><time class="schedule-time__planned" :datetime="match.day_date + 'T' + match.scheduled_time" x-text="match.scheduled_time"></time><template x-if="scheduleHasShift(match)"><span class="schedule-time__estimate" :data-shift="scheduleShiftKind(match)"><time :datetime="match.day_date + 'T' + match.estimated_time" x-text="match.estimated_time"></time> <span class="schedule-time__delta" x-text="'(' + scheduleShiftLabel(match) + ')'"></span></span></template></span></span>
+                                                                                <span class="schedule-time" :class="{ 'is-shifted': scheduleHasShift(match) }"><span class="sr-only" x-text="scheduleTimeSpeech(match)"></span><span aria-hidden="true"><time class="schedule-time__planned" :datetime="scheduleDateTime(match, 'scheduled_time')" x-text="match.scheduled_time"></time><template x-if="scheduleHasShift(match)"><span class="schedule-time__estimate" :data-shift="scheduleShiftKind(match)"><time :datetime="scheduleDateTime(match, 'estimated_time')" x-text="match.estimated_time"></time> <span class="schedule-time__delta" x-text="scheduleShiftParen(match)"></span></span></template></span></span>
                                                                             </template>
                                                                             <template x-if="!match.scheduled_time">
                                                                                 <span x-text="scheduleText().timeTbd"></span>
@@ -114,7 +114,7 @@
                                                                                 <span class="schedule-player" :class="{ 'is-winner': scheduleIsWinner(match, match.player2_name) }"><template x-for="(person, pi) in schedulePeople(match.player2_name, match.player1_name, 'live')" :key="pi"><span><template x-if="pi > 0"><span> / </span></template><template x-if="person.href"><a class="name-link" :href="person.href" tabindex="-1" x-text="person.name"></a></template><template x-if="!person.href"><span x-text="person.name"></span></template></span></template></span>
                                                                             </span>
                                                                         </td>
-                                                                        <td><template x-if="scheduleLink(match, 'live')"><a class="schedule-status schedule-status--link" :data-status="match.status" :data-link="scheduleLink(match, 'live').kind" :href="scheduleLink(match, 'live').href" tabindex="-1" :title="scheduleLinkSpoken(scheduleLink(match, 'live'), match)"><span x-text="scheduleStatusDisplay(match)"></span><span class="schedule-status__go" x-text="scheduleLink(match, 'live').kind === 'live' ? '· ' + scheduleLinkText(scheduleLink(match, 'live')) + ' ›' : '›'"></span></a></template><template x-if="!scheduleLink(match, 'live')"><span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span></template></td>
+                                                                        <td><template x-if="scheduleLink(match, 'live')"><a class="schedule-status schedule-status--link" :data-status="match.status" :data-link="scheduleLink(match, 'live').kind" :href="scheduleLink(match, 'live').href" tabindex="-1" :title="scheduleLinkSpoken(scheduleLink(match, 'live'), match)"><span x-text="scheduleStatusDisplay(match)"></span><span class="schedule-status__go" x-text="scheduleLinkGoText(match, 'live')"></span></a></template><template x-if="!scheduleLink(match, 'live')"><span class="schedule-status" :data-status="match.status" x-text="scheduleStatusDisplay(match)"></span></template></td>
                                                                         <td x-text="match.notes_public || ''"></td>
                                                                     </tr>
                                                                 </template>

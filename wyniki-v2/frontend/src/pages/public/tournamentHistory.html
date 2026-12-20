@@ -3,7 +3,7 @@
                 <!-- Tournament list (cards) -->
                 <div x-show="!selectedTournamentId" class="tournament-grid">
                     <template x-for="t in tournaments" :key="forKey('tid', t.id)">
-                        <button class="tournament-card" @click="openTournament(t.id)" :aria-label="t.name + (seriesOf(t) ? ', ' + seriesLine(seriesOf(t)) : '') + (t.location ? ', ' + t.location : '') + ', ' + formatScheduleDate(t.start_date)">
+                        <button class="tournament-card" @click="openTournament(t.id)" :aria-label="tournamentCardAria(t)">
                             <span class="series-mark" x-show="seriesOf(t)">
                                 <img class="series-mark__logo" x-show="markLogo(seriesOf(t))" :src="markLogo(seriesOf(t))?.src || ''" :class="markLogo(seriesOf(t))?.plate ? 'is-plate-' + markLogo(seriesOf(t)).plate : ''" alt="">
                                 <span class="series-mark__name" x-text="seriesLine(seriesOf(t))"></span>
@@ -58,7 +58,7 @@
                             <div class="final-results__group">
                                 <h4 class="final-results__category" x-text="translateCategory(group.category)"></h4>
                                 <ol class="final-results__list">
-                                    <template x-for="row in group.rows" :key="'fr-' + group.category + '-' + row.name">
+                                    <template x-for="row in group.rows" :key="finalPlacingRowKey(group, row)">
                                         <li class="final-results__row"><span class="final-results__band" x-text="bandText(row.band)"></span> <span class="final-results__name" x-text="row.name"></span> <span class="final-results__country" x-text="row.country"></span></li>
                                     </template>
                                 </ol>

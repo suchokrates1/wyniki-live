@@ -87,7 +87,7 @@
                                 <template x-for="name in players" :key="name">
                                     <li class="push-chip">
                                         <span x-text="name"></span>
-                                        <button type="button" class="push-chip__x" @click="removePlayer(name)" :aria-label="pwaText().pushRemove + ' ' + name">×</button>
+                                        <button type="button" class="push-chip__x" @click="removePlayer(name)" :aria-label="pushRemoveAria(name)">×</button>
                                     </li>
                                 </template>
                             </ul>
@@ -110,7 +110,7 @@
                             </template>
                         </div>
                     </span>
-                    <button class="dark-mode-toggle" @click="toggleDarkMode()" :aria-label="darkMode ? (tr().darkModeTooltip?.light || 'Zmień na tryb jasny') : (tr().darkModeTooltip?.dark || 'Zmień na tryb ciemny')">
+                    <button class="dark-mode-toggle" @click="toggleDarkMode()" :aria-label="darkModeToggleLabel()">
                         <span class="dark-mode-toggle__icon" aria-hidden="true" x-text="darkMode ? '☀️' : '🌙'"></span>
                     </button>
                 </div>
