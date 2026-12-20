@@ -282,7 +282,7 @@ def test_an_office_result_time_must_be_a_real_timestamp():
 
 
 def test_an_office_result_with_an_unreadable_set_is_refused_not_shortened():
-    from wyniki.services.office_workflow import _normalize_office_sets
+    from wyniki.services.office_result_input import _normalize_office_sets
 
     good = [{"player1_games": 4, "player2_games": 1}, {"player1_games": "4", "player2_games": "2"}]
     sets, s1, s2 = _normalize_office_sets({"sets": [*good, {"player1_games": "", "player2_games": None}]}, "A", "B")

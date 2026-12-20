@@ -2,8 +2,9 @@ import json
 
 import pytest
 
+from wyniki.services.office_result_input import _normalize_office_sets
 from wyniki.services.office_values import OfficeWorkflowError
-from wyniki.services.office_workflow import _create_office_group_match, _normalize_office_sets
+from wyniki.services.office_workflow import _create_office_group_match
 from wyniki.services.teams import is_team_display_name
 
 
