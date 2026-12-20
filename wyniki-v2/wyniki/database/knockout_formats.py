@@ -19,6 +19,7 @@ from ..services.draw_builder import (
     swap_lines,
 )
 from .bracket_store import fetch_bracket_groups, fetch_bracket_knockout, save_bracket_groups
+from .schedule_group import ensure_group_schedule_entries
 from .connection import db_conn, upsert_app_settings
 from .knockout_units import (
     _formatted_unit_slots,
@@ -267,8 +268,6 @@ def _effective(config: dict[str, Any]) -> str:
 
 def _set_category_play_format(tournament_id: int, category_id: int, play_format: str) -> None:
     """Give the category's groups the form of play of the chosen format and fix their matches."""
-    from .schedule import ensure_group_schedule_entries
-
     groups = fetch_bracket_groups(tournament_id)
     payload = []
     switched = []

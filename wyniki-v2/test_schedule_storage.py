@@ -15,21 +15,24 @@ class _Locked:
 
 
 def test_a_locked_database_is_not_a_missing_schedule_entry(monkeypatch):
-    from wyniki.database import schedule
+    from wyniki.database import schedule_link, schedule_publish, schedule_replace, schedule_write
 
-    monkeypatch.setattr(schedule, "db_conn", lambda: _Locked())
+    monkeypatch.setattr(schedule_write, "db_conn", lambda: _Locked())
+    monkeypatch.setattr(schedule_link, "db_conn", lambda: _Locked())
+    monkeypatch.setattr(schedule_replace, "db_conn", lambda: _Locked())
+    monkeypatch.setattr(schedule_publish, "db_conn", lambda: _Locked())
     with pytest.raises(StorageError):
-        schedule.update_tournament_schedule_entry(1, 9, {"notes_public": "x"})
+        schedule_write.update_tournament_schedule_entry(1, 9, {"notes_public": "x"})
     with pytest.raises(StorageError):
-        schedule.delete_tournament_schedule_entry(1, 9)
+        schedule_write.delete_tournament_schedule_entry(1, 9)
     with pytest.raises(StorageError):
-        schedule.publish_tournament_schedule(1)
+        schedule_publish.publish_tournament_schedule(1)
     with pytest.raises(StorageError):
-        schedule.clear_schedule_day(1, "2026-10-02")
+        schedule_replace.clear_schedule_day(1, "2026-10-02")
     with pytest.raises(StorageError):
-        schedule.delete_unassigned_schedule_entries(1)
+        schedule_replace.delete_unassigned_schedule_entries(1)
     with pytest.raises(StorageError):
-        schedule.unlink_schedule_from_match(1)
+        schedule_link.unlink_schedule_from_match(1)
 
 
 def test_a_schedule_write_failure_is_a_server_error(monkeypatch):

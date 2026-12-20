@@ -75,7 +75,7 @@ def test_history_timing_prefers_the_umpire_clock_and_drops_a_runaway_one():
 
 
 def test_schedule_result_names_the_winner_from_the_score():
-    from wyniki.database.schedule import _schedule_match_result
+    from wyniki.database.schedule_read import _schedule_match_result
     import json
 
     row = {"match_id": 551, "match_status": "finished", "match_winner_name": "Ethan Cook / Oliver Fanshawe",

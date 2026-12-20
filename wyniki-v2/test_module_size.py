@@ -21,7 +21,6 @@ NEW_MODULE_LIMIT = 300
 
 # Frozen on 2026-10-02. Not a target.
 RECORDED_LINES = {
-    "wyniki/database/schedule.py": 1837,
     "frontend/index.html": 1062,
     "frontend/office.html": 1702,
     "wyniki/api/admin_tournaments.py": 410,
@@ -48,7 +47,7 @@ RECORDED_LINES = {
     "frontend/src/shared/categories.js": 427,
     "frontend/src/modules/bracket.js": 382,
     "wyniki/services/draw_builder.py": 376,
-    "wyniki/database/knockout_formats.py": 367,
+    "wyniki/database/knockout_formats.py": 366,
     "wyniki/database/classifications.py": 341,
     "wyniki/services/panic.py": 380,
     "frontend/src/modules/liveCourtView.js": 368,

@@ -162,7 +162,7 @@ def test_knockout_sets_come_from_the_entrants_match(conn):
 
 
 def test_upsert_updates_the_entrants_plan_row(conn):
-    from wyniki.database.schedule import upsert_tournament_schedule_entries
+    from wyniki.database.schedule_write import upsert_tournament_schedule_entries
 
     _, anna = _person(conn, ANNA)
     _, ewa = _person(conn, EWA)
@@ -198,7 +198,7 @@ def test_upsert_updates_the_entrants_plan_row(conn):
 
 
 def test_a_group_fixture_is_not_the_namesakes_row(conn):
-    from wyniki.database.schedule import ensure_group_schedule_entries
+    from wyniki.database.schedule_group import ensure_group_schedule_entries
 
     anna_id, anna = _person(conn, ANNA)
     ewa_id, ewa = _person(conn, EWA)
@@ -465,7 +465,7 @@ def test_a_rename_onto_a_shared_name_keeps_the_plan_rows_entrant(conn):
 
 
 def test_upsert_does_not_attach_ids_to_a_row_that_has_none(conn):
-    from wyniki.database.schedule import upsert_tournament_schedule_entries
+    from wyniki.database.schedule_write import upsert_tournament_schedule_entries
 
     _, anna = _person(conn, ANNA)
     _, ewa = _person(conn, EWA)

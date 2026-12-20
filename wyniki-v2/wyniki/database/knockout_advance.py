@@ -8,6 +8,7 @@ from .bracket_phase import is_knockout_stage_phase
 from .entrant_reads import knockout_slot_for, winning_side
 from .knockout_draw import _decode_feed, _is_knockout_placeholder_name
 from .phase_columns import label_partition, refresh_phase_codes, round_kind, row_is_round
+from .schedule_knockout import ensure_knockout_schedule_entries
 from .write_conn import join_conn
 
 
@@ -223,7 +224,3 @@ def _knockout_slot_targets(cursor, tournament_id: int, slot) -> list[tuple]:
         if index < len(semis):
             targets.append((semis[index], 1 if position % 2 == 1 else 2, "winner"))
     return targets
-
-
-# Imported last: schedule imports seed helpers that call into this package.
-from .schedule import ensure_knockout_schedule_entries  # noqa: E402
