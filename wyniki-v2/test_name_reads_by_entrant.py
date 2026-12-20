@@ -58,7 +58,7 @@ def _person(conn, name, category="B1", gid=None):
 
 
 def test_the_phase_is_the_entrants_row_not_the_later_namesake(conn):
-    from wyniki.database.brackets import detect_bracket_context
+    from wyniki.database.bracket_phase import detect_bracket_context
 
     _, anna = _person(conn, ANNA)
     _, ewa = _person(conn, EWA)

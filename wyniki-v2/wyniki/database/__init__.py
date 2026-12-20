@@ -89,13 +89,15 @@ from .schedule import (
 )
 
 from .bracket_players import fetch_player_directory
-from .brackets import (
+from .bracket_phase import (
     detect_bracket_context,
     GROUP_PHASE,
     GROUP_REMATCH_PHASE,
     normalize_group_stage_phase,
     is_group_stage_phase,
     is_knockout_stage_phase,
+)
+from .brackets import (
     expected_group_matches_count,
     count_finished_group_matches,
     count_group_knockout_progress,
