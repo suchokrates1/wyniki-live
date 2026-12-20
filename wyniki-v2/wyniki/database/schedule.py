@@ -1827,7 +1827,7 @@ def delete_unassigned_schedule_entries(
         raise StorageError("delete_unassigned_schedule_entries") from e
 
 
-from .schedule_notes import SCHEDULE_NOTE_MODES as SCHEDULE_NOTE_MODES, apply_schedule_notes as apply_schedule_notes
+from .schedule_notes import apply_schedule_notes as apply_schedule_notes
 
 # Imported last: brackets imports this module too.
 from .phase_columns import category_label, label_partition, refresh_phase_codes, row_is_group_stage  # noqa: E402
