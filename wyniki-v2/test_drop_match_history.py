@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import sqlite3
 
+from court_auth import court_headers
 from wyniki.database.migrations import MIGRATIONS, migrate
 
 
@@ -111,8 +112,9 @@ def test_tablet_finish_keeps_the_response_and_writes_no_copy(full_app_with_temp_
     tournament_id = database.insert_tournament("Finish Cup", "2026-06-01", "2026-06-02", active=True)
     database.create_tournament_courts(tournament_id, 1)
     client = full_app_with_temp_db.test_client()
+    court_id = f"t{tournament_id}-1"
     created = client.post("/api/matches", json={
-        "court_id": f"t{tournament_id}-1",
+        "court_id": court_id,
         "player1_name": "Ada Kol",
         "player2_name": "Ewa Lis",
         "status": "in_progress",
@@ -124,11 +126,15 @@ def test_tablet_finish_keeps_the_response_and_writes_no_copy(full_app_with_temp_
                 {"set_number": 2, "player1_games": 4, "player2_games": 2},
             ],
         },
-    })
+    }, headers=court_headers(court_id))
     assert created.status_code == 201
     match_id = created.get_json()["id"]
 
-    finished = client.post(f"/api/matches/{match_id}/finish", json={"finish_reason": "normal"})
+    finished = client.post(
+        f"/api/matches/{match_id}/finish",
+        json={"finish_reason": "normal"},
+        headers=court_headers(court_id),
+    )
     assert finished.status_code == 200
     body = finished.get_json()
     assert body["id"] == match_id

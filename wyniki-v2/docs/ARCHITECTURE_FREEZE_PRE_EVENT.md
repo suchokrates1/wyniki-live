@@ -36,7 +36,7 @@ Cel: `full --skip-android` zielony w &lt; 2 min. Android wave nie blokuje merge,
 | Public 6 języków | OK | browser; `verify:production` may show third-party pageerror |
 | Office login + SSE | OK | E2E `01_bootstrap` + SSE reconnect module |
 | Admin login + office tab SSE | OK | same |
-| Umpire authorize → match flow | OK | PIN path E2E + MultiCourt; grace dry-run on e2e |
+| Umpire authorize → match flow | OK | PIN path E2E + MultiCourt |
 | Offline outbox tablet | OK | SyncStatus.OFFLINE + outbox backoff |
 | DB backup + restore path known | OK | `wyniki-data-20260726T152937Z.tar.gz` |
 | Play API 36 review sent | OK | auto-review on `100025` commit |
@@ -52,7 +52,7 @@ Cel: `full --skip-android` zielony w &lt; 2 min. Android wave nie blokuje merge,
 - DB backup: `/home/suchokrates1/wyniki-backups/wyniki/wyniki-data-20260726T152937Z.tar.gz`
 - Play review: auto-review active on commit; confirm Publishing overview if any item still pending
 - Public UI: browser OK; API smoke OK
-- Court-auth grace dry-run (e2e): `COURT_AUTH_GRACE_UNTIL=2020-01-01` → POST `/api/players` without token = **401**; PIN authorize + Bearer = **201** (restored default grace after)
+- Court auth (e2e): POST `/api/players` without token = **401**; PIN authorize + Bearer = **201**
 
 ## Keystore / signing ops
 
@@ -64,5 +64,4 @@ Checklist: `~/.config/infrastructure/keystore-rotation-checklist.md`
 ## Related
 
 - Quality gate: [`QUALITY_GATE.md`](QUALITY_GATE.md)
-- Court auth grace: [`COURT_AUTH_GRACE_PLAN.md`](COURT_AUTH_GRACE_PLAN.md)
 - Runbook: [`PRODUCTION_RUNBOOK.md`](PRODUCTION_RUNBOOK.md)

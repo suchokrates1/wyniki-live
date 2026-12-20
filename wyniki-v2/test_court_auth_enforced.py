@@ -1,25 +1,18 @@
-"""The umpire API as production runs it: the grace period for clients without a court
-token ended on 2026-08-08. The rest of the suite extends it to 2099 (conftest), so
-without this module nothing would notice a write endpoint losing its guard."""
-from datetime import datetime, UTC
-
+"""The umpire API as production runs it: a court token is required on every guarded write."""
 import re
 
 import pytest
-
-from wyniki.config import settings
 
 ZERO = {"player1_sets": 0, "player2_sets": 0, "player1_games": 0, "player2_games": 0,
         "player1_points": 0, "player2_points": 0, "sets_history": []}
 
 
 @pytest.fixture()
-def production_like(full_app_with_temp_db, monkeypatch):
+def production_like(full_app_with_temp_db):
     from wyniki import database
     from wyniki.services.api_auth import issue_court_token
 
     app = full_app_with_temp_db
-    monkeypatch.setattr(settings, "court_auth_grace_until", datetime(2026, 8, 8, tzinfo=UTC))
     with app.app_context():
         tournament_id = database.insert_tournament("Auth Cup", "2026-11-11", "2026-11-12", active=True)
         court_id, other_court = database.create_tournament_courts(tournament_id, 2)

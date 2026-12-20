@@ -1,5 +1,6 @@
 import pytest
 
+from court_auth import admin_headers, court_headers
 from wyniki.services.director_commands import director_command_broker, tablet_presence
 
 
@@ -66,6 +67,7 @@ def _create_match(client, court_id, p1, p2, uuid, score=None, extra=None):
     response = client.post(
         "/api/matches",
         json=payload,
+        headers=court_headers(court_id),
     )
     assert response.status_code == 201, response.get_data(as_text=True)
     return response.get_json()
@@ -132,7 +134,8 @@ def test_director_moves_second_tablet_off_shared_court(director_app):
     assert command["match_config"]["no_advantage"] is True
 
     gonzalez_poll = client.get(
-        f"/api/umpire/commands?court_id={court_a}&match_id={gonzalez['id']}&client_match_uuid=uuid-gonzalez&wait_ms=0"
+        f"/api/umpire/commands?court_id={court_a}&match_id={gonzalez['id']}&client_match_uuid=uuid-gonzalez&wait_ms=0",
+        headers=court_headers(court_a),
     )
     assert gonzalez_poll.status_code == 200
     gonzalez_commands = gonzalez_poll.get_json()["commands"]
@@ -140,11 +143,12 @@ def test_director_moves_second_tablet_off_shared_court(director_app):
     assert gonzalez_commands[0]["court_id"] == court_b
 
     justyna_poll = client.get(
-        f"/api/umpire/commands?court_id={court_a}&match_id={justyna['id']}&client_match_uuid=uuid-justyna&wait_ms=0"
+        f"/api/umpire/commands?court_id={court_a}&match_id={justyna['id']}&client_match_uuid=uuid-justyna&wait_ms=0",
+        headers=court_headers(court_a),
     )
     assert justyna_poll.get_json()["commands"] == []
 
-    moved = client.get(f"/api/matches/{gonzalez['id']}").get_json()
+    moved = client.get(f"/api/matches/{gonzalez['id']}", headers=admin_headers()).get_json()
     assert moved["court_id"] == court_b
     assert moved["match_config"]["no_advantage"] is True
 
@@ -176,11 +180,13 @@ def test_director_moves_second_tablet_off_shared_court(director_app):
     ack = client.post(
         f"/api/umpire/commands/{command['id']}/ack",
         json={"court_id": court_a},
+        headers=court_headers(court_a),
     )
     assert ack.status_code == 200
     assert ack.get_json()["acked"] is True
     empty = client.get(
-        f"/api/umpire/commands?court_id={court_a}&match_id={gonzalez['id']}&wait_ms=0"
+        f"/api/umpire/commands?court_id={court_a}&match_id={gonzalez['id']}&wait_ms=0",
+        headers=court_headers(court_a),
     )
     assert empty.get_json()["commands"] == []
 
@@ -276,7 +282,8 @@ def test_director_command_wakes_waiting_poll(director_app):
     def poll():
         started = time.time()
         response = client.get(
-            f"/api/umpire/commands?court_id={court_id}&match_id={match['id']}&client_match_uuid=uuid-wait&wait_ms=8000"
+            f"/api/umpire/commands?court_id={court_id}&match_id={match['id']}&client_match_uuid=uuid-wait&wait_ms=8000",
+            headers=court_headers(court_id),
         )
         result["elapsed"] = time.time() - started
         result["status"] = response.status_code
@@ -305,6 +312,7 @@ def test_director_command_wakes_waiting_poll(director_app):
             "battery_level": "80",
             "screen": "Match:BASIC_SCORING",
         },
+        headers=court_headers(court_id),
     )
     assert heartbeat.status_code == 200
     assert "commands" not in heartbeat.get_json()
@@ -364,12 +372,14 @@ def test_director_pushes_token_when_sql_already_moved(director_app):
     assert command["court_token"]
 
     gonzalez_poll = client.get(
-        f"/api/umpire/commands?court_id={court_a}&match_id={gonzalez['id']}&client_match_uuid=uuid-gonzalez-sql&wait_ms=0"
+        f"/api/umpire/commands?court_id={court_a}&match_id={gonzalez['id']}&client_match_uuid=uuid-gonzalez-sql&wait_ms=0",
+        headers=court_headers(court_a),
     )
     assert len(gonzalez_poll.get_json()["commands"]) == 1
 
     justyna_poll = client.get(
-        f"/api/umpire/commands?court_id={court_a}&match_id={justyna['id']}&client_match_uuid=uuid-justyna-sql&wait_ms=0"
+        f"/api/umpire/commands?court_id={court_a}&match_id={justyna['id']}&client_match_uuid=uuid-justyna-sql&wait_ms=0",
+        headers=court_headers(court_a),
     )
     assert justyna_poll.get_json()["commands"] == []
 
@@ -439,12 +449,14 @@ def test_director_reaches_tablet_when_panel_opened_from_new_court(director_app):
     assert command["court_token"]
 
     gonzalez_poll = client.get(
-        f"/api/umpire/commands?court_id={court_a}&match_id={gonzalez['id']}&client_match_uuid=uuid-gonzalez-panel&wait_ms=0"
+        f"/api/umpire/commands?court_id={court_a}&match_id={gonzalez['id']}&client_match_uuid=uuid-gonzalez-panel&wait_ms=0",
+        headers=court_headers(court_a),
     )
     assert len(gonzalez_poll.get_json()["commands"]) == 1
 
     justyna_poll = client.get(
-        f"/api/umpire/commands?court_id={court_a}&match_id={justyna['id']}&client_match_uuid=uuid-justyna-panel&wait_ms=0"
+        f"/api/umpire/commands?court_id={court_a}&match_id={justyna['id']}&client_match_uuid=uuid-justyna-panel&wait_ms=0",
+        headers=court_headers(court_a),
     )
     assert justyna_poll.get_json()["commands"] == []
 
@@ -488,6 +500,7 @@ def test_stale_court_events_do_not_overwrite_overlay(director_app):
             "player2": {"name": "Daniela Schmidt", "full_name": "Daniela Schmidt"},
             "score": _score(player2_games=4),
         },
+        headers=court_headers(court_a),
     )
     assert leaked.status_code == 200, leaked.get_data(as_text=True)
     body = leaked.get_json()
@@ -584,6 +597,7 @@ def test_heartbeat_snapshot_is_what_the_director_sees(director_app):
                 "is_player1_serving": True,
             },
         },
+        headers=court_headers(court_id),
     )
     assert heartbeat.status_code == 200, heartbeat.get_data(as_text=True)
     tablets = client.get(f"/admin/api/director/tablets?court_id={court_id}").get_json()["tablets"]

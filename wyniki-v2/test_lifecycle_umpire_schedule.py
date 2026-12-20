@@ -1,3 +1,4 @@
+from court_auth import court_headers
 from lifecycle_helpers import umpire_app_with_temp_db  # noqa: F401
 
 
@@ -88,7 +89,7 @@ def test_second_start_replaces_empty_shell_on_the_same_schedule_slot(umpire_app_
         "player2_name": "Justyna Stopierzyńska",
         "status": "in_progress",
         "score": empty,
-    })
+    }, headers=court_headers(f"t{tournament_id}-1"))
     second = client.post("/api/matches", json={
         "court_id": f"t{tournament_id}-1",
         "schedule_id": schedule_id,
@@ -97,7 +98,7 @@ def test_second_start_replaces_empty_shell_on_the_same_schedule_slot(umpire_app_
         "player2_name": "Katarzyna Pietruszyńska",
         "status": "in_progress",
         "score": empty,
-    })
+    }, headers=court_headers(f"t{tournament_id}-1"))
 
     assert first.status_code == 201
     assert second.status_code == 201
@@ -144,7 +145,7 @@ def test_second_start_does_not_replace_a_match_that_already_has_points(umpire_ap
         "player2_name": "Tomasz Gawrych",
         "status": "in_progress",
         "score": {"player1_games": 2, "player2_games": 0, "sets_history": []},
-    })
+    }, headers=court_headers(f"t{tournament_id}-1"))
     second = client.post("/api/matches", json={
         "court_id": f"t{tournament_id}-1",
         "schedule_id": schedule_id,
@@ -153,7 +154,7 @@ def test_second_start_does_not_replace_a_match_that_already_has_points(umpire_ap
         "player2_name": "Tomasz Gawrych",
         "status": "in_progress",
         "score": {"sets_history": []},
-    })
+    }, headers=court_headers(f"t{tournament_id}-1"))
 
     assert first.status_code == 201
     assert second.status_code == 201
@@ -358,7 +359,7 @@ def test_mobile_create_match_links_explicit_schedule_id(umpire_app_with_temp_db)
         "player2_name": "Mobile Player Two",
         "status": "in_progress",
         "score": {"sets_history": []},
-    })
+    }, headers=court_headers(f"t{tournament_id}-1"))
 
     assert response.status_code == 201
     created = response.get_json()

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, UTC
 from pathlib import Path
 
 import structlog
@@ -31,9 +30,8 @@ class Settings(BaseSettings):
     admin_session_ttl_hours: int = 72
     office_session_ttl_hours: int = 168
 
-    # API authorization rollout
+    # Court session issued after a successful PIN check
     court_session_ttl_hours: int = 24
-    court_auth_grace_until: datetime = datetime(2026, 8, 8, tzinfo=UTC)
 
     # AI-assisted player import parsing
     import_players_ai_api_key: str | None = None

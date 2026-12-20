@@ -3,11 +3,10 @@ from __future__ import annotations
 
 import json
 from copy import deepcopy
-from datetime import datetime, UTC
 
 import pytest
 
-from wyniki.services.api_auth import issue_admin_token, issue_court_token
+from court_auth import admin_headers, court_headers
 from wyniki.services.court_manager import COURTS, STATE_LOCK
 
 LONG = "x" * 4000
@@ -44,15 +43,15 @@ def umpire_env(full_app_with_temp_db):
     created = client.post("/api/matches", json={
         "court_id": court_id, "player1_name": "Side A", "player2_name": "Side B",
         "client_match_uuid": "input-1", "score": ZERO, "status": "in_progress",
-    })
+    }, headers=court_headers(court_id))
     assert created.status_code == 201, created.get_data(as_text=True)
     return {
         "app": app,
         "client": client,
         "court_id": court_id,
         "match_id": created.get_json()["id"],
-        "admin": {"Authorization": f"Bearer {issue_admin_token()}"},
-        "token": {"Authorization": f"Bearer {issue_court_token(court_id)}"},
+        "admin": admin_headers(),
+        "token": court_headers(court_id),
     }
 
 
@@ -122,6 +121,14 @@ def _routes(env):
     ]
 
 
+def _needs_court_token(method, path):
+    if path.startswith(("/api/matches", "/api/umpire")):
+        return True
+    if path in {"/api/match-statistics", "/api/match-events"}:
+        return True
+    return path == "/api/players" and method == "post"
+
+
 BODY_SHAPES = [
     ("no_body", _NO_BODY, False),
     ("invalid_json", "{", True),
@@ -134,6 +141,8 @@ BODY_SHAPES = [
 def _cases(env):
     cases = []
     for method, path, headers, valid, fields in _routes(env):
+        if headers is None and _needs_court_token(method, path):
+            headers = env["token"]
         if valid is _NO_BODY:
             cases.append((method, path, headers, _NO_BODY, False, "no_body"))
             if "suggested-match" in path:
@@ -204,22 +213,21 @@ def test_finish_keeps_user_facing_value_error(umpire_env):
     response = umpire_env["client"].post(
         f"/api/matches/{umpire_env['match_id']}/finish",
         json={"finish_reason": "retired-please"},
+        headers=umpire_env["token"],
     )
     assert response.status_code == 400
     assert response.get_json()["error"] == "Unsupported finish_reason"
 
 
-def test_unauthenticated_bad_body_does_not_succeed(full_app_with_temp_db, monkeypatch):
-    from wyniki.config import settings
+def test_unauthenticated_bad_body_does_not_succeed(full_app_with_temp_db):
     from wyniki import database
 
-    monkeypatch.setattr(settings, "court_auth_grace_until", datetime(2026, 8, 8, tzinfo=UTC))
     app = full_app_with_temp_db
     with app.app_context():
         tournament_id = database.insert_tournament("Auth Cup", "2026-11-11", "2026-11-12", active=True)
         court_id = database.create_tournament_courts(tournament_id, 1)[0]
     client = app.test_client()
-    token = {"Authorization": f"Bearer {issue_court_token(court_id)}"}
+    token = court_headers(court_id)
     created = client.post("/api/matches", headers=token, json={
         "court_id": court_id, "player1_name": "A", "player2_name": "B", "score": ZERO,
     })
@@ -265,13 +273,13 @@ def test_pwa_and_android_payloads_still_store(umpire_env):
     court = umpire_env["court_id"]
     create = dict(PWA_CREATE)
     create["court_id"] = court
-    created = client.post("/api/matches", json=create)
+    created = client.post("/api/matches", json=create, headers=umpire_env["token"])
     assert created.status_code == 201
     match_id = created.get_json()["id"]
     updated = client.put(f"/api/matches/{match_id}", json={
         **create, "id": match_id, "status": "in_progress",
         "score": {**ZERO, "player1_points": 1},
-    })
+    }, headers=umpire_env["token"])
     assert updated.status_code == 200
     event = client.post("/api/match-events", json={
         "court_id": court, "match_id": match_id, "client_match_uuid": "pwa-1",
@@ -287,12 +295,12 @@ def test_pwa_and_android_payloads_still_store(umpire_env):
             "player2_unforced_errors": 0, "player2_first_serve_pct": 0,
         },
         "timestamp": 1,
-    })
+    }, headers=umpire_env["token"])
     assert event.status_code == 200
     finished = client.post(f"/api/matches/{match_id}/finish", json={
         "finish_reason": "normal", "winner_name": None, "injured_player_name": None,
         "result_note": None, "ended_at": None, "duration_seconds": None,
-    })
+    }, headers=umpire_env["token"])
     assert finished.status_code == 200
     stats = client.post("/api/match-statistics", json={
         "match_id": match_id, "player1_name": "Side A", "player2_name": "Side B",
@@ -307,20 +315,21 @@ def test_pwa_and_android_payloads_still_store(umpire_env):
             "first_serve_percentage": 0.0,
         },
         "match_duration_ms": 0, "winner": None, "stats_mode": "ADVANCED",
-    })
+    }, headers=umpire_env["token"])
     assert stats.status_code == 200
     # Unusual but previously accepted shapes: numbers as strings, extra keys, missing optional.
     loose = client.post("/api/matches", json={
         "court_id": court, "player1_name": "Side C", "player2_name": "Side D",
         "score": {"player1_sets": "0", "sets_history": []},
         "extra_from_old_app": True, "schedule_id": None,
-    })
+    }, headers=umpire_env["token"])
     assert loose.status_code == 201
-    row = client.get(f"/api/matches/{loose.get_json()['id']}").get_json()
+    row = client.get(f"/api/matches/{loose.get_json()['id']}", headers=umpire_env["token"]).get_json()
     assert row["player1_name"] == "Side C"
-    heartbeat = client.post("/api/umpire-heartbeat", json={"court_id": court, "battery_level": "80"})
+    heartbeat = client.post("/api/umpire-heartbeat", json={"court_id": court, "battery_level": "80"},
+                            headers=umpire_env["token"])
     assert heartbeat.status_code == 200
-    reconcile = client.post("/api/umpire/matches/reconcile", json={"matches": []})
+    reconcile = client.post("/api/umpire/matches/reconcile", json={"matches": []}, headers=umpire_env["token"])
     assert reconcile.status_code == 200
     missing_court = client.post("/api/players", json={
         "kort_id": float("inf"), "pin": "0000", "surname": "Nowak", "name": "Pat",
@@ -349,7 +358,7 @@ def test_stale_or_finished_event_ignores_bad_score(umpire_env):
     client = umpire_env["client"]
     home = umpire_env["court_id"]
     other = _other_court(umpire_env)
-    other_token = {"Authorization": f"Bearer {issue_court_token(other)}"}
+    other_token = court_headers(other)
     created = client.post("/api/matches", headers=other_token, json={
         "court_id": other, "player1_name": "Side C", "player2_name": "Side D",
         "client_match_uuid": "other-1", "score": ZERO, "status": "in_progress",
@@ -366,13 +375,13 @@ def test_stale_or_finished_event_ignores_bad_score(umpire_env):
 
     finished = client.post(f"/api/matches/{umpire_env['match_id']}/finish", json={
         "finish_reason": "normal",
-    })
+    }, headers=umpire_env["token"])
     assert finished.status_code == 200
     ignored = client.post("/api/match-events", json={
         "court_id": home, "match_id": umpire_env["match_id"], "event_type": "point",
         "player1": {"name": "Side A"}, "player2": {"name": "Side B"},
         "score": {**ZERO, "player1_games": "abc"},
-    })
+    }, headers=umpire_env["token"])
     assert ignored.status_code == 200
     assert ignored.get_json()["match_finished"] is True
 
@@ -380,13 +389,13 @@ def test_stale_or_finished_event_ignores_bad_score(umpire_env):
         "court_id": home, "match_id": {}, "event_type": "point",
         "player1": {"name": "Side A"}, "player2": {"name": "Side B"},
         "score": dict(ZERO),
-    })
+    }, headers=umpire_env["token"])
     assert unnamed.status_code == 200
     nested = client.post("/api/match-events", json={
         "court_id": home, "match_id": {"nested": True}, "event_type": "point",
         "player1": {"name": "Side A"}, "player2": {"name": "Side B"},
         "score": dict(ZERO),
-    })
+    }, headers=umpire_env["token"])
     assert nested.status_code == 400
 
 
@@ -399,7 +408,7 @@ def test_statistics_lookup_and_stale_run_before_validation(umpire_env):
     assert unknown.get_json()["error"] == "Match not found"
 
     other = _other_court(umpire_env)
-    other_token = {"Authorization": f"Bearer {issue_court_token(other)}"}
+    other_token = court_headers(other)
     created = client.post("/api/matches", headers=other_token, json={
         "court_id": other, "player1_name": "Side C", "player2_name": "Side D",
         "client_match_uuid": "other-stats", "score": ZERO, "status": "in_progress",
@@ -435,15 +444,15 @@ def test_create_keeps_numeric_and_boolean_names_and_stored_history_rows(umpire_e
     numbered = client.post("/api/matches", json={
         "court_id": court, "player1_name": 7, "player2_name": True,
         "client_match_uuid": "loose-names", "score": dict(ZERO), "status": "in_progress",
-    })
+    }, headers=umpire_env["token"])
     assert numbered.status_code == 201
-    row = client.get(f"/api/matches/{numbered.get_json()['id']}").get_json()
+    row = client.get(f"/api/matches/{numbered.get_json()['id']}", headers=umpire_env["token"]).get_json()
     assert row["player1_name"] == "7"
     assert row["player2_name"] == "1"
     infinite = client.post("/api/matches", json={
         "court_id": court, "player1_name": float("inf"), "player2_name": "Side G",
         "client_match_uuid": "inf-name", "score": dict(ZERO), "status": "in_progress",
-    })
+    }, headers=umpire_env["token"])
     assert infinite.status_code == 201
     assert infinite.get_json()["player1_name"] == "Inf"
 
@@ -453,7 +462,7 @@ def test_create_keeps_numeric_and_boolean_names_and_stored_history_rows(umpire_e
         "client_match_uuid": "loose-history",
         "score": {**ZERO, "sets_history": "abc"},
         "status": "in_progress",
-    })
+    }, headers=umpire_env["token"])
     assert broken.status_code == 500
     assert _match_count() == before + 1
     from wyniki.database import db_conn

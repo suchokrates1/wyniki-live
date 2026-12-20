@@ -9,7 +9,6 @@
 - Confirm backup disk on `minipc` is mounted and writable.
 - Run backend regression suite locally.
 - Run quality gate: `python scripts/e2e_tournament/run.py full --skip-android` (see `docs/QUALITY_GATE.md`).
-- Review court-auth grace plan (`docs/COURT_AUTH_GRACE_PLAN.md`).
 - Run Android emulator E2E against e2e host (PIN path + parallel courts).
 
 ## One Week Before

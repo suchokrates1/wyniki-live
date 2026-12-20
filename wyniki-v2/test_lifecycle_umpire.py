@@ -1,4 +1,5 @@
 import json
+from court_auth import court_headers
 from lifecycle_helpers import umpire_app_with_temp_db, _count_table  # noqa: F401
 
 
@@ -25,7 +26,7 @@ def test_create_match_stores_mobile_client_audit(umpire_app_with_temp_db):
                 "sets_history": [],
             },
         },
-        headers={
+        headers=court_headers(f"t{tournament_id}-1", {
             "X-Forwarded-For": "203.0.113.42, 10.0.0.1",
             "User-Agent": "TennisRefereeAndroid/5",
             "X-TennisReferee-Platform": "android",
@@ -33,7 +34,7 @@ def test_create_match_stores_mobile_client_audit(umpire_app_with_temp_db):
             "X-TennisReferee-Device": "Samsung SM-X200",
             "X-TennisReferee-Country": "pl",
             "X-TennisReferee-Locale": "pl-PL",
-        },
+        }),
     )
 
     assert response.status_code == 201
@@ -200,6 +201,7 @@ def test_create_match_sets_flags_from_tournament_players(umpire_app_with_temp_db
                 "sets_history": [],
             },
         },
+        headers=court_headers(f"t{tournament_id}-1"),
     )
 
     assert response.status_code == 201
@@ -225,8 +227,9 @@ def test_mobile_create_match_is_idempotent_by_client_uuid(umpire_app_with_temp_d
         "score": {"sets_history": []},
     }
 
-    first = client.post("/api/matches", json=payload)
-    second = client.post("/api/matches", json=payload)
+    headers = court_headers(f"t{tournament_id}-1")
+    first = client.post("/api/matches", json=payload, headers=headers)
+    second = client.post("/api/matches", json=payload, headers=headers)
 
     assert first.status_code == 201
     assert second.status_code == 200
@@ -252,13 +255,14 @@ def test_mobile_finish_test_match_skips_history_statistics_and_schedule(umpire_a
         "player2_name": "Test Player Two",
         "status": "in_progress",
         "score": {"sets_history": []},
-    })
+    }, headers=court_headers(f"t{tournament_id}-1"))
     assert created.status_code == 201
     match_id = created.get_json()["id"]
     assert any(entry["match_id"] == match_id and entry["status"] == "in_progress" for entry in database.fetch_tournament_schedule(tournament_id))
 
-    finished = client.post(f"/api/matches/{match_id}/finish", json={"finish_reason": "test"})
-    stats = client.post("/api/match-statistics", json={"match_id": match_id})
+    headers = court_headers(f"t{tournament_id}-1")
+    finished = client.post(f"/api/matches/{match_id}/finish", json={"finish_reason": "test"}, headers=headers)
+    stats = client.post("/api/match-statistics", json={"match_id": match_id}, headers=headers)
 
     assert finished.status_code == 200
     assert finished.get_json()["finish_reason"] == "test"

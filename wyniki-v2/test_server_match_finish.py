@@ -1,7 +1,6 @@
-from datetime import datetime, UTC
-
 import pytest
 
+from court_auth import court_headers
 from wyniki.services.court_manager import get_court_state
 
 
@@ -13,7 +12,6 @@ def umpire_app_with_temp_db(tmp_path, monkeypatch):
     from wyniki.config import settings
 
     settings.database_path = str(db_path)
-    settings.court_auth_grace_until = datetime(2026, 12, 31, tzinfo=UTC)
 
     from flask import Flask
     from wyniki import database
@@ -55,7 +53,7 @@ def _create_match(client, court_id, config=None):
         "score": _score(),
         "match_config": config or {"games_per_set": 4, "sets_to_win": 2},
     }
-    created = client.post("/api/matches", json=body)
+    created = client.post("/api/matches", json=body, headers=court_headers(court_id))
     assert created.status_code == 201
     return created.get_json()
 
@@ -92,6 +90,7 @@ def test_put_winning_score_auto_finishes_like_post_finish(umpire_app_with_temp_d
             ]),
             "match_config": {"games_per_set": 4, "sets_to_win": 2},
         },
+        headers=court_headers(court_id),
     )
     assert mid.status_code == 200
     assert mid.get_json()["status"] == "in_progress"
@@ -110,6 +109,7 @@ def test_put_winning_score_auto_finishes_like_post_finish(umpire_app_with_temp_d
             ),
             "match_config": {"games_per_set": 4, "sets_to_win": 2},
         },
+        headers=court_headers(court_id),
     )
     assert done.status_code == 200
     body = done.get_json()
@@ -120,21 +120,20 @@ def test_put_winning_score_auto_finishes_like_post_finish(umpire_app_with_temp_d
     court = get_court_state(court_id)
     assert court["match_status"]["active"] is False
 
-    again = client.post(f"/api/matches/{match['id']}/finish", json={"finish_reason": "normal"})
+    again = client.post(
+        f"/api/matches/{match['id']}/finish",
+        json={"finish_reason": "normal"},
+        headers=court_headers(court_id),
+    )
     assert again.status_code == 200
     assert again.get_json()["winner_name"] == "Malicki"
     assert again.get_json()["status"] == "finished"
 
 
-def test_stale_finish_and_stats_ack_when_token_is_for_another_court(umpire_app_with_temp_db, monkeypatch):
+def test_stale_finish_and_stats_ack_when_token_is_for_another_court(umpire_app_with_temp_db):
     """Android outbox retries finish/stats for a finished match after the tablet moved courts."""
-    from datetime import datetime
-
     from wyniki import database
-    from wyniki.config import settings
     from wyniki.services.api_auth import issue_court_token
-
-    monkeypatch.setattr(settings, "court_auth_grace_until", datetime(2020, 1, 1, tzinfo=UTC))
 
     tournament_id = database.insert_tournament("Vilnius Ghost", "2026-09-01", "2026-09-01", active=True)
     database.create_tournament_courts(tournament_id, 2)
@@ -225,7 +224,8 @@ def test_put_does_not_finish_when_sets_to_win_not_reached(umpire_app_with_temp_d
     tournament_id = database.insert_tournament("Long Cup", "2026-05-25", "2026-05-26", active=True)
     database.create_tournament_courts(tournament_id, 1)
     client = umpire_app_with_temp_db.test_client()
-    match = _create_match(client, f"t{tournament_id}-1", {"games_per_set": 6, "sets_to_win": 3})
+    court_id = f"t{tournament_id}-1"
+    match = _create_match(client, court_id, {"games_per_set": 6, "sets_to_win": 3})
 
     done = client.put(
         f"/api/matches/{match['id']}",
@@ -234,6 +234,7 @@ def test_put_does_not_finish_when_sets_to_win_not_reached(umpire_app_with_temp_d
             "score": _score(player1_sets=2, player2_sets=0),
             "match_config": {"games_per_set": 6, "sets_to_win": 3},
         },
+        headers=court_headers(court_id),
     )
     assert done.status_code == 200
     assert done.get_json()["status"] == "in_progress"
@@ -258,6 +259,7 @@ def test_put_retirement_finishes_like_post_finish(umpire_app_with_temp_db):
             "score": _score(player1_sets=0, player2_sets=0, player1_games=1, player2_games=0),
             "match_config": {"games_per_set": 4, "sets_to_win": 1},
         },
+        headers=court_headers(court_id),
     )
     assert done.status_code == 200, done.get_data(as_text=True)
     body = done.get_json()
@@ -270,6 +272,7 @@ def test_put_retirement_finishes_like_post_finish(umpire_app_with_temp_db):
     again = client.post(
         f"/api/matches/{match['id']}/finish",
         json={"finish_reason": "retirement", "injured_player_name": "Dutra"},
+        headers=court_headers(court_id),
     )
     assert again.status_code == 200
     assert again.get_json()["status"] == "finished"
@@ -281,15 +284,17 @@ def test_create_without_explicit_config_still_stores_defaults(umpire_app_with_te
     tournament_id = database.insert_tournament("Default Config Cup", "2026-05-25", "2026-05-26", active=True)
     database.create_tournament_courts(tournament_id, 1)
     client = umpire_app_with_temp_db.test_client()
+    court_id = f"t{tournament_id}-1"
     created = client.post(
         "/api/matches",
         json={
-            "court_id": f"t{tournament_id}-1",
+            "court_id": court_id,
             "player1_name": "A",
             "player2_name": "B",
             "status": "in_progress",
             "score": _score(),
         },
+        headers=court_headers(court_id),
     )
     assert created.status_code == 201
     config = created.get_json()["match_config"]
@@ -316,9 +321,14 @@ def test_put_walkover_with_awarded_sets_stays_a_walkover(umpire_app_with_temp_db
             "score": _score(player1_sets=0, player2_sets=2),
             "match_config": {"games_per_set": 4, "sets_to_win": 2},
         },
+        headers=court_headers(court_id),
     )
     assert done.status_code == 200, done.get_data(as_text=True)
     assert done.get_json()["finish_reason"] == "walkover"
     assert done.get_json()["winner_name"] == "Dutra"
-    again = client.post(f"/api/matches/{match['id']}/finish", json={"finish_reason": "walkover", "winner_name": "Dutra"})
+    again = client.post(
+        f"/api/matches/{match['id']}/finish",
+        json={"finish_reason": "walkover", "winner_name": "Dutra"},
+        headers=court_headers(court_id),
+    )
     assert again.get_json()["finish_reason"] == "walkover"

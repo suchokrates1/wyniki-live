@@ -1,7 +1,7 @@
 """Winners come from the score, history pages, and match times survive a runaway overlay clock."""
-from datetime import datetime, UTC
-
 import pytest
+
+from court_auth import court_headers
 
 from wyniki.services.match_result import resolve_match_winner, same_competitor
 
@@ -95,7 +95,6 @@ def full_app(tmp_path, monkeypatch):
     from wyniki.config import settings
 
     settings.database_path = str(db_path)
-    settings.court_auth_grace_until = datetime(2026, 12, 31, tzinfo=UTC)
     from app import create_app
 
     app = create_app()
@@ -144,12 +143,12 @@ def _start_match(client, court_id, uuid):
         "client_match_uuid": uuid, "match_config": {"games_per_set": 4, "sets_to_win": 2},
         "score": {"player1_sets": 0, "player2_sets": 0, "player1_games": 0, "player2_games": 0,
                   "player1_points": 0, "player2_points": 0, "sets_history": []},
-    })
+    }, headers=court_headers(court_id))
     assert created.status_code == 201, created.get_json()
     return created.get_json()["id"]
 
 
-def _finish(client, match_id, sets, winner):
+def _finish(client, court_id, match_id, sets, winner):
     s1 = sum(1 for a, b in sets if a > b)
     return client.put(f"/api/matches/{match_id}", json={
         "status": "finished", "finish_reason": "normal", "winner_name": winner,
@@ -158,7 +157,7 @@ def _finish(client, match_id, sets, winner):
                   "player1_points": 0, "player2_points": 0,
                   "sets_history": [{"set_number": i + 1, "player1_games": a, "player2_games": b}
                                    for i, (a, b) in enumerate(sets)]},
-    })
+    }, headers=court_headers(court_id))
 
 
 def test_finish_takes_the_winner_from_a_complete_score_not_the_client(full_app):
@@ -168,13 +167,17 @@ def test_finish_takes_the_winner_from_a_complete_score_not_the_client(full_app):
     database.create_tournament_courts(tid, 2)
     client = full_app.test_client()
 
-    complete = _finish(client, _start_match(client, f"t{tid}-1", "winner-uuid-1"), [(2, 4), (3, 4)], "Malicki")
+    complete = _finish(client, f"t{tid}-1", _start_match(client, f"t{tid}-1", "winner-uuid-1"), [(2, 4), (3, 4)], "Malicki")
     assert complete.status_code == 200, complete.get_json()
     assert complete.get_json()["winner_name"] == "Dutra"
 
     # stopped after one set: the umpire's named winner stands
     match_id = _start_match(client, f"t{tid}-2", "winner-uuid-2")
-    assert _finish(client, match_id, [(3, 2)], "Dutra").get_json()["status"] == "in_progress"
-    stopped = client.post(f"/api/matches/{match_id}/finish", json={"finish_reason": "normal", "winner_name": "Dutra"})
+    assert _finish(client, f"t{tid}-2", match_id, [(3, 2)], "Dutra").get_json()["status"] == "in_progress"
+    stopped = client.post(
+        f"/api/matches/{match_id}/finish",
+        json={"finish_reason": "normal", "winner_name": "Dutra"},
+        headers=court_headers(f"t{tid}-2"),
+    )
     assert stopped.status_code == 200, stopped.get_json()
     assert stopped.get_json()["winner_name"] == "Dutra"

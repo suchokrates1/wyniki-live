@@ -1,6 +1,8 @@
 """A tablet match stores its phase as columns, and the reply still carries the phase string."""
 import pytest
 
+from court_auth import court_headers
+
 
 @pytest.fixture()
 def umpire_app(tmp_path, monkeypatch):
@@ -54,7 +56,7 @@ def test_tablet_accept_codes_the_phase_and_returns_the_string(umpire_app, phase,
         "status": "in_progress",
         "schedule_id": schedule_id,
         "score": {"sets_history": []},
-    })
+    }, headers=court_headers(f"t{tournament_id}-1"))
 
     assert response.status_code == 201
     body = response.get_json()

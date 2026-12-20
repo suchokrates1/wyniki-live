@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, UTC
 
 import pytest
 
-from wyniki.services.api_auth import issue_court_token
+from court_auth import court_headers
 
 SETS = [
     {"set_number": 1, "player1_games": 4, "player2_games": 1, "tiebreak_loser_points": None, "is_super_tiebreak": False},
@@ -106,7 +106,7 @@ def _create(client, court, uuid, *, start_ms=None, score=None):
         "match_start_time_ms": start_ms,
         "score": score or {"player1_sets": 0, "player2_sets": 0, "sets_history": []},
         "match_config": {"games_per_set": 4, "sets_to_win": 2},
-    })
+    }, headers=court_headers(court))
     assert created.status_code == 201, created.get_data(as_text=True)
     return created.get_json()
 
@@ -137,6 +137,8 @@ def _item(court, uuid, schedule_id, **overrides):
 
 
 def _reconcile(client, items, headers=None):
+    if headers is None and items:
+        headers = court_headers(items[0]["court_id"])
     response = client.post("/api/umpire/matches/reconcile", json={"matches": items}, headers=headers)
     return response
 
@@ -153,12 +155,12 @@ def test_finish_keeps_ended_at_only_inside_the_window(umpire_app):
     kept = _create(client, court, "end-kept", start_ms=start_ms)
     response = client.post(f"/api/matches/{kept['id']}/finish", json={
         "finish_reason": "normal", "ended_at": ended, "duration_seconds": 2228,
-    })
+    }, headers=court_headers(court))
     assert response.status_code == 200
     body = response.get_json()
     assert body["finished_at"] == ended
     assert body["duration_seconds"] == 2228
-    fetched = client.get(f"/api/matches/{kept['id']}").get_json()
+    fetched = client.get(f"/api/matches/{kept['id']}", headers=court_headers(court)).get_json()
     assert fetched["finished_at"] == ended
     assert fetched["duration_seconds"] == 2228
     stored = _match(kept["id"])
@@ -168,25 +170,28 @@ def test_finish_keeps_ended_at_only_inside_the_window(umpire_app):
     future = _create(client, court, "end-future", start_ms=start_ms)
     client.post(f"/api/matches/{future['id']}/finish", json={
         "finish_reason": "normal", "ended_at": _iso(now + timedelta(minutes=3)),
-    })
+    }, headers=court_headers(court))
     assert _near_now(_match(future["id"])["finished_at"])
     assert _match(future["id"])["finished_at"] != _iso(now + timedelta(minutes=3))
 
     early = _create(client, court, "end-early", start_ms=start_ms)
     before_start = _iso(start - timedelta(minutes=1))
-    client.post(f"/api/matches/{early['id']}/finish", json={"finish_reason": "normal", "ended_at": before_start})
+    client.post(f"/api/matches/{early['id']}/finish", json={"finish_reason": "normal", "ended_at": before_start},
+                headers=court_headers(court))
     assert _near_now(_match(early["id"])["finished_at"])
     assert _match(early["id"])["finished_at"] != before_start
 
     stale_start = int((now - timedelta(days=20)).timestamp() * 1000)
     stale = _create(client, court, "end-stale", start_ms=stale_start)
     old_end = _iso(now - timedelta(days=15))
-    client.post(f"/api/matches/{stale['id']}/finish", json={"finish_reason": "normal", "ended_at": old_end})
+    client.post(f"/api/matches/{stale['id']}/finish", json={"finish_reason": "normal", "ended_at": old_end},
+                headers=court_headers(court))
     assert _near_now(_match(stale["id"])["finished_at"])
     assert _match(stale["id"])["finished_at"] != old_end
 
     plain = _create(client, court, "end-plain", start_ms=start_ms)
-    plain_response = client.post(f"/api/matches/{plain['id']}/finish", json={"finish_reason": "normal"})
+    plain_response = client.post(f"/api/matches/{plain['id']}/finish", json={"finish_reason": "normal"},
+                                 headers=court_headers(court))
     plain_row = _match(plain["id"])
     plain_body = plain_response.get_json()
     assert plain_body["finished_at"]
@@ -207,7 +212,7 @@ def test_put_that_finishes_the_match_stores_ended_at(umpire_app):
         "duration_seconds": 1800,
         "score": {"player1_sets": 2, "player2_sets": 0, "sets_history": SETS},
         "match_config": {"games_per_set": 4, "sets_to_win": 2},
-    })
+    }, headers=court_headers(court))
     assert done.status_code == 200
     assert done.get_json()["status"] == "finished"
     assert done.get_json()["winner_name"] == "Ada Kol"
@@ -255,7 +260,7 @@ def test_confirmed_fills_only_what_is_missing_and_the_second_call_changes_nothin
         "status": "in_progress",
         "score": {"player1_sets": 2, "player2_sets": 0, "sets_history": SETS},
         "match_config": {"games_per_set": 4, "sets_to_win": 2},
-    })
+    }, headers=court_headers(court))
     assert finished.get_json()["status"] == "finished"
     arrival = _match(match["id"])["finished_at"]
     assert arrival
@@ -298,7 +303,7 @@ def test_conflict_leaves_the_office_result_and_tells_the_dashboard(umpire_app, c
         "status": "in_progress",
         "score": {"player1_sets": 2, "player2_sets": 0, "sets_history": SETS},
         "match_config": {"games_per_set": 4, "sets_to_win": 2},
-    })
+    }, headers=court_headers(court))
     office_end = "2026-12-06T15:00:00+00:00"
     from wyniki import database
 
@@ -344,7 +349,7 @@ def test_replay_of_an_empty_finish_applies_the_tablet_end(umpire_app):
     now = _now()
     ended = _iso(now - timedelta(minutes=12))
     match = _create(client, court, "replay-1", start_ms=int((now - timedelta(minutes=50)).timestamp() * 1000))
-    finished = client.post(f"/api/matches/{match['id']}/finish", json={})
+    finished = client.post(f"/api/matches/{match['id']}/finish", json={}, headers=court_headers(court))
     assert finished.status_code == 200
     shell = _match(match["id"])
     assert shell["status"] == "finished"
@@ -368,15 +373,10 @@ def test_replay_of_an_empty_finish_applies_the_tablet_end(umpire_app):
     assert _match(match["id"])["finished_at"] == ended
 
 
-def test_rejected_and_test_items_do_not_fail_the_rest_of_the_batch(umpire_app, monkeypatch):
-    from datetime import datetime as clock
-
-    from wyniki.config import settings
-
-    monkeypatch.setattr(settings, "court_auth_grace_until", clock(2020, 1, 1, tzinfo=UTC))
+def test_rejected_and_test_items_do_not_fail_the_rest_of_the_batch(umpire_app):
     _tournament, court, other, schedule_id = _cup()
     client = umpire_app.test_client()
-    headers = {"Authorization": f"Bearer {issue_court_token(court)}"}
+    headers = court_headers(court)
     response = _reconcile(client, [
         _item(court, "good-1", schedule_id),
         _item(other, "other-court", schedule_id),
@@ -504,11 +504,11 @@ def test_a_duration_past_four_hours_is_not_stored_and_a_shorter_one_shows_in_his
     long_match = _create(client, court, "dur-long", start_ms=start_ms)
     assert client.post(f"/api/matches/{long_match['id']}/finish", json={
         "finish_reason": "normal", "ended_at": ended, "duration_seconds": too_long,
-    }).status_code == 200
+    }, headers=court_headers(court)).status_code == 200
     short_match = _create(client, court, "dur-short", start_ms=start_ms)
     assert client.post(f"/api/matches/{short_match['id']}/finish", json={
         "finish_reason": "normal", "ended_at": ended, "duration_seconds": kept,
-    }).status_code == 200
+    }, headers=court_headers(court)).status_code == 200
 
     assert _match(long_match["id"])["duration_seconds"] != too_long
     assert _match(short_match["id"])["duration_seconds"] == kept
@@ -530,7 +530,7 @@ def _winning_replay(client, court, uuid, start_ms):
         "client_match_uuid": uuid,
         "score": {"player1_sets": 2, "player2_sets": 0, "sets_history": SETS},
         "match_config": {"games_per_set": 4, "sets_to_win": 2},
-    })
+    }, headers=court_headers(court))
     assert replay.status_code == 200, replay.get_data(as_text=True)
     assert replay.get_json()["status"] == "finished"
     assert replay.get_json()["id"] == created["id"]
@@ -549,7 +549,7 @@ def test_finish_after_a_replay_replaces_the_upload_time_with_an_earlier_tablet_e
 
     finished = client.post(f"/api/matches/{match['id']}/finish", json={
         "finish_reason": "normal", "ended_at": tablet_end, "duration_seconds": 2400,
-    })
+    }, headers=court_headers(court))
     assert finished.status_code == 200
     stored = _match(match["id"])
     assert stored["finished_at"] == tablet_end
@@ -584,11 +584,11 @@ def test_a_later_ended_at_does_not_move_the_stored_end(umpire_app):
     match = _winning_replay(client, court, "replay-later", int((now - timedelta(minutes=50)).timestamp() * 1000))
     client.post(f"/api/matches/{match['id']}/finish", json={
         "finish_reason": "normal", "ended_at": tablet_end, "duration_seconds": 2400,
-    })
+    }, headers=court_headers(court))
 
     again = client.post(f"/api/matches/{match['id']}/finish", json={
         "finish_reason": "normal", "ended_at": later, "duration_seconds": 1000,
-    })
+    }, headers=court_headers(court))
     assert again.status_code == 200
     assert _match(match["id"])["finished_at"] == tablet_end
     assert _match(match["id"])["duration_seconds"] == 2400

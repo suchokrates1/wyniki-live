@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, UTC
 from flask import g, jsonify, request
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
-from ..config import logger, settings
+from ..config import settings
 
 OFFICE_STREAM_COOKIE_PREFIX = "office_stream_"
 
@@ -105,12 +105,8 @@ def court_id_from_bearer() -> str | None:
     return court_id or None
 
 
-def _in_court_grace_period() -> bool:
-    return datetime.now(UTC) < settings.court_auth_grace_until
-
-
 def require_court_access(kort_id: str | None):
-    """Validate a token bound to the selected court or allow legacy clients temporarily."""
+    """Validate a token bound to the selected court."""
     normalized = str(kort_id or "").strip()
     token = _bearer_token()
     if token:
@@ -124,16 +120,6 @@ def require_court_access(kort_id: str | None):
             return jsonify({"error": "Invalid court session"}), 401
         if str(payload.get("kort_id") or "") != normalized:
             return jsonify({"error": "Court session does not match this court"}), 403
-        return None
-    if _in_court_grace_period():
-        logger.warning(
-            "legacy_unauthed_umpire_request",
-            endpoint=request.endpoint,
-            method=request.method,
-            kort_id=normalized,
-            app_code=request.headers.get("X-TennisReferee-App-Code"),
-            client_ip=request.headers.get("CF-Connecting-IP") or request.remote_addr,
-        )
         return None
     return jsonify({"error": "Court authorization required"}), 401
 
