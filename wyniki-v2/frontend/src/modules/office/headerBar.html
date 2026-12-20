@@ -1,0 +1,81 @@
+      <header class="office-topbar">
+        <div class="office-topbar__brand">
+          <div class="office-kicker office-topbar__kicker">
+            <span x-text="tournamentMeta?.name || dashboard?.tournament?.name || ot('hero.defaultTitle')"></span>
+          </div>
+          <h1 class="office-title" x-text="officeViewTitle()"></h1>
+        </div>
+
+        <div id="office-stats" class="office-topbar__stats">
+          <div class="office-progress">
+            <div class="office-progress__row">
+              <span x-text="ot('stats.progress')"></span>
+              <span class="office-mono" x-text="`${officeProgressPercent()}%`"></span>
+            </div>
+            <div class="office-progress__bar" aria-hidden="true"><div :style="`width: ${officeProgressPercent()}%`"></div></div>
+          </div>
+          <div class="office-stat">
+            <div class="office-stat__label" x-text="ot('stats.finishedMatches')"></div>
+            <div class="office-stat__value" x-text="dashboard?.progress?.finished_matches || 0"></div>
+          </div>
+          <div class="office-stat">
+            <div class="office-stat__label" x-text="ot('stats.remaining')"></div>
+            <div class="office-stat__value" x-text="dashboard?.progress?.remaining_matches || 0"></div>
+          </div>
+          <div class="office-stat">
+            <div class="office-stat__label" x-text="ot('stats.bracket')"></div>
+            <div class="office-stat__value" x-text="`${officeKnockout.finished_matches || 0}/${officeKnockout.expected_matches || 0}`"></div>
+          </div>
+        </div>
+
+        <span class="office-live" x-show="officeLiveScheduleCount()" x-cloak>
+          <span class="office-live__dot" aria-hidden="true"></span>
+          <span x-text="`${officeLiveScheduleCount()} · ${ot('status.inProgress')}`"></span>
+        </span>
+        <span class="office-refreshing" role="status" aria-live="polite" x-show="loading" x-text="ot('tabs.refreshing')"></span>
+
+        <div class="office-topbar__actions">
+          <button type="button" class="office-btn office-btn--ghost" @click="loadDashboard(); if (officeViewUsesPlanningData()) loadOfficePlanningData()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"></path></svg>
+            <span x-text="ot('hero.refresh')"></span>
+          </button>
+          <button type="button" class="office-btn office-btn--primary" @click="openAddMatchModal()" x-text="ot('hero.addResult')"></button>
+        </div>
+      </header>
+
+      <template x-if="officeKnockoutStale">
+        <div class="office-stale" role="alert" data-knockout-stale>
+          <span x-text="ot('toast.knockoutStale', { category: officeKnockoutStale })"></span>
+        </div>
+      </template>
+
+      <template x-if="tourOfferVisible()">
+        <div class="office-tour-offer" role="status" data-tour-offer>
+          <div class="office-tour-offer__text">
+            <strong x-text="ot('tour.offerTitle')"></strong>
+            <span x-text="ot('tour.offerText')"></span>
+          </div>
+          <button type="button" class="office-btn office-btn--primary" data-tour-offer-start @click="startTour(0)" x-text="ot('tour.offerStart')"></button>
+          <button type="button" class="office-btn office-btn--ghost" @click="dismissTourOffer()" x-text="ot('tour.offerLater')"></button>
+        </div>
+      </template>
+
+      <template x-if="officePathVisible()">
+        <div class="office-next" :class="{'is-finished': officePathNext()?.finished}" role="status" data-office-next>
+          <span class="office-next__tag" x-text="officePathNext()?.finished ? ot('path.tagDone') : ot('path.tagNext')"></span>
+          <div class="office-next__text">
+            <span x-text="officePathNext()?.text"></span>
+            <div class="office-next__chips" x-show="(officePathNext()?.chips || []).length">
+              <template x-for="chip in (officePathNext()?.chips || [])" :key="'office_next_chip_'+chip">
+                <span class="office-next__chip" x-text="chip"></span>
+              </template>
+            </div>
+          </div>
+          <button type="button" class="office-btn office-btn--primary office-next__cta"
+                  x-show="officePathNext()?.action || (officePathNext()?.view && officePathNext()?.view !== activeTab)"
+                  :disabled="drawSaving"
+                  @click="runOfficePathNext()"
+                  x-text="officePathNext()?.action ? officePathNext()?.actionLabel : officePathNext()?.cta"></button>
+          <button type="button" class="office-next__dismiss" @click="dismissOfficePath()" :aria-label="ot('path.dismiss')" :title="ot('path.dismiss')">✕</button>
+        </div>
+      </template>
