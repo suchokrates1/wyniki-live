@@ -1,7 +1,7 @@
       <header class="office-topbar">
         <div class="office-topbar__brand">
           <div class="office-kicker office-topbar__kicker">
-            <span x-text="tournamentMeta?.name || dashboard?.tournament?.name || ot('hero.defaultTitle')"></span>
+            <span x-text="officeTournamentDisplayName()"></span>
           </div>
           <h1 class="office-title" x-text="officeViewTitle()"></h1>
         </div>
@@ -35,7 +35,7 @@
         <span class="office-refreshing" role="status" aria-live="polite" x-show="loading" x-text="ot('tabs.refreshing')"></span>
 
         <div class="office-topbar__actions">
-          <button type="button" class="office-btn office-btn--ghost" @click="loadDashboard(); if (officeViewUsesPlanningData()) loadOfficePlanningData()">
+          <button type="button" class="office-btn office-btn--ghost" @click="refreshOfficeDashboard()">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"></path></svg>
             <span x-text="ot('hero.refresh')"></span>
           </button>
@@ -65,14 +65,14 @@
           <span class="office-next__tag" x-text="officePathNext()?.finished ? ot('path.tagDone') : ot('path.tagNext')"></span>
           <div class="office-next__text">
             <span x-text="officePathNext()?.text"></span>
-            <div class="office-next__chips" x-show="(officePathNext()?.chips || []).length">
-              <template x-for="chip in (officePathNext()?.chips || [])" :key="'office_next_chip_'+chip">
+            <div class="office-next__chips" x-show="officePathNextChips().length">
+              <template x-for="chip in officePathNextChips()" :key="'office_next_chip_'+chip">
                 <span class="office-next__chip" x-text="chip"></span>
               </template>
             </div>
           </div>
           <button type="button" class="office-btn office-btn--primary office-next__cta"
-                  x-show="officePathNext()?.action || (officePathNext()?.view && officePathNext()?.view !== activeTab)"
+                  x-show="officePathNextShowsCta()"
                   :disabled="drawSaving"
                   @click="runOfficePathNext()"
                   x-text="officePathNext()?.action ? officePathNext()?.actionLabel : officePathNext()?.cta"></button>

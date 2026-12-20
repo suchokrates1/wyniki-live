@@ -24,7 +24,7 @@
               <span class="px-4 min-w-10 text-center font-semibold tabular-nums" x-text="planningGroupCount"></span>
               <button type="button" class="px-3 py-1.5 text-lg font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40" @click="planningSetGroupCount(1)" :disabled="planningGroupCount >= 8">+</button>
             </div>
-            <button type="button" class="btn btn-sm btn-outline bg-white/80" @click="autoAssignPlanningGroups()" x-text="planningSelectedCategoryIsDoubles() ? (Number(planningGroupCount || 1) === 1 ? ot('planning.assignAllTeams') : ot('planning.autoAssignTeams')) : (Number(planningGroupCount || 1) === 1 ? ot('planning.assignAll') : ot('planning.autoAssign'))"></button>
+            <button type="button" class="btn btn-sm btn-outline bg-white/80" @click="autoAssignPlanningGroups()" x-text="planningAssignGroupsLabel()"></button>
             <button type="button" class="btn btn-sm btn-ghost" @click="clearPlanningDivisionAssignments()" x-text="ot('planning.clear')"></button>
             <button type="button"
               class="btn btn-sm office-btn-primary"
@@ -45,12 +45,12 @@
                        role="group">
                     <button type="button"
                       class="px-2.5 py-1"
-                      :class="planningCategoryFilterEnabled ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'"
+                      :class="planningCategoryFilterOnClass()"
                       @click="planningCategoryFilterEnabled = true"
                       x-text="ot('planning.poolFilter')"></button>
                     <button type="button"
                       class="px-2.5 py-1"
-                      :class="!planningCategoryFilterEnabled ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'"
+                      :class="planningCategoryFilterOffClass()"
                       @click="planningCategoryFilterEnabled = false"
                       x-text="ot('planning.poolFilterAll')"></button>
                   </div>

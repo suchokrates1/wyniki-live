@@ -92,9 +92,7 @@
           </label>
 
           <div class="office-notes__summary" role="status" aria-live="polite" data-notes-summary>
-            <span x-show="scheduleNotesPreview" x-text="scheduleNotesPreview?.count
-              ? (scheduleNotesPreview.with_notes ? ot('scheduleNotes.summaryWithNotes', { count: scheduleNotesPreview.count, notes: scheduleNotesPreview.with_notes }) : ot('scheduleNotes.summary', { count: scheduleNotesPreview.count }))
-              : ot('scheduleNotes.summaryNone')"></span>
+            <span x-show="scheduleNotesPreview" x-text="scheduleNotesSummaryText()"></span>
             <button type="button" class="office-btn office-btn--ghost office-btn--sm" x-show="scheduleNotesPreview?.count" @click="scheduleNotesListOpen = !scheduleNotesListOpen"
                     x-text="scheduleNotesListOpen ? ot('scheduleNotes.hideMatches') : ot('scheduleNotes.showMatches')"></button>
           </div>

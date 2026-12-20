@@ -18,7 +18,7 @@
                     </div>
                   </div>
                 </template>
-                <template x-for="tick in autoGridTicks().filter((item) => item.label)" :key="'gridt_'+tick.time">
+                <template x-for="tick in autoLabeledGridTicks()" :key="'gridt_'+tick.time">
                   <div class="office-timetable__time" :class="{'is-hour': tick.hour}" :style="`grid-column: 1; grid-row: ${tick.row} / span 2;`" x-text="tick.time"></div>
                 </template>
                 <template x-for="cell in autoGridCells()" :key="cell.key">
@@ -29,7 +29,7 @@
                        :class="{'is-hour': cell.hour, 'is-half': cell.half, 'is-drop': planningDropCell === cell.key}"
                        @dragover.prevent
                        @dragenter.prevent="if (autoDragId) planningDropCell = cell.key"
-                       @drop.prevent="planningDropCell = null; onAutoDropAt(cell.courtId, cell.time)"></div>
+                       @drop.prevent="dropPlanningOnCell(cell)"></div>
                 </template>
                 <template x-for="block in autoBoardBlocks()" :key="'block_'+autoEntryId(block.entry)+'_'+autoDayDate+'_'+block.courtId+'_'+block.time">
                   <div class="office-block"
@@ -37,7 +37,7 @@
                        :data-minutes="block.minutes"
                        @dragover.prevent
                        @dragenter.prevent="if (autoDragId) planningDropCell = block.courtId + '|' + block.time"
-                       @drop.prevent.stop="planningDropCell = null; onAutoDropAt(block.courtId, block.time)"
+                       @drop.prevent.stop="dropPlanningOnBlock(block)"
                              data-schedule-entry
                              :data-schedule-id="autoEntryId(block.entry)"
                              :class="[
@@ -48,7 +48,7 @@
                              :draggable="!autoLoading && !autoKeptInPreview(block.entry)"
                              :data-kept="autoKeptInPreview(block.entry) ? '' : null"
                              @dragstart="onAutoDragStart(block.entry, $event)"
-                             @dragend="autoDragId = null; planningDropCell = null"
+                             @dragend="endPlanningDrag()"
                              tabindex="0"
                              aria-haspopup="dialog"
                              @click="selectPlanningCard(block.entry)"
@@ -66,7 +66,7 @@
                           <div class="competitor-name office-block__name" x-text="formatCompetitorName(block.entry.player1_name || '—')"></div>
                           <span class="sr-only" x-text="ot('versus')"></span>
                           <div class="competitor-name office-block__name office-block__name--b" x-text="formatCompetitorName(block.entry.player2_name || '—')"></div>
-                          <div class="office-block__remark" x-show="String(block.entry.notes_public || '').trim()" :title="block.entry.notes_public" x-text="ot('planning.notesOnCard', { text: String(block.entry.notes_public || '').trim() })"></div>
+                          <div class="office-block__remark" x-show="planningBlockNotes(block)" :title="block.entry.notes_public" x-text="ot('planning.notesOnCard', { text: planningBlockNotes(block) })"></div>
                           <div class="office-block__note" x-text="officeScheduleHasResult(block.entry) ? officeScheduleResultLabel(block.entry) : officeScheduleStatusLabel(block.entry.status)"></div>
                         </div>
                 </template>
@@ -76,7 +76,7 @@
           </div>
 
           <section class="office-drawer" data-tour="drawer"
-                   :class="{'is-collapsed': planningDrawerCollapsed, 'is-dropzone': autoDragId && !autoIsUnplacedEntry(planningDraggedEntry())}"
+                   :class="{'is-collapsed': planningDrawerCollapsed, 'is-dropzone': planningDrawerDropzone()}"
                    aria-labelledby="office-drawer-title"
                    @dragover.prevent
                    @drop.prevent="onDrawerDrop()">
@@ -85,8 +85,8 @@
                       class="office-drawer__toggle"
                       :aria-expanded="!planningDrawerCollapsed"
                       aria-controls="office-drawer-body"
-                      :aria-label="planningDrawerCollapsed ? ot('planning.drawerExpand') : ot('planning.collapse')"
-                      :title="planningDrawerCollapsed ? ot('planning.drawerExpand') : ot('planning.collapse')"
+                      :aria-label="planningDrawerToggleLabel()"
+                      :title="planningDrawerToggleLabel()"
                       @click="planningDrawerCollapsed = !planningDrawerCollapsed">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
               </button>
@@ -104,8 +104,8 @@
                 <button type="button"
                         role="tab"
                         class="office-drawer__tab"
-                        :class="{'is-active': planningDrawerCategoryKey() === tab.key}"
-                        :aria-selected="planningDrawerCategoryKey() === tab.key"
+                        :class="{'is-active': planningDrawerTabSelected(tab)}"
+                        :aria-selected="planningDrawerTabSelected(tab)"
                         @click="planningDrawerCategory = tab.key">
                   <span x-text="tab.label"></span>
                   <span class="office-drawer__count" x-text="tab.count"></span>
@@ -113,7 +113,7 @@
               </template>
             </div>
             <div class="office-drawer__body" id="office-drawer-body" x-show="!planningDrawerCollapsed">
-              <p class="office-drawer__hint" x-show="autoDragId && !autoIsUnplacedEntry(planningDraggedEntry())" x-text="ot('planning.drawerDrop')"></p>
+              <p class="office-drawer__hint" x-show="planningDrawerDropzone()" x-text="ot('planning.drawerDrop')"></p>
               <p class="office-hint office-drawer__empty" x-show="!autoUnplacedCount()" x-text="ot('planning.drawerEmpty')"></p>
                 <div class="office-drawer__cards" role="tabpanel" x-show="autoUnplacedCount()">
                   <template x-for="entry in autoUnplacedForDrawer()" :key="'autounp_'+(entry.schedule_id || entry.id)">
@@ -123,7 +123,7 @@
                          :class="{'is-selected': planningOpenCardId === autoEntryId(entry)}"
                          :draggable="!autoLoading"
                          @dragstart="onAutoDragStart(entry, $event)"
-                         @dragend="autoDragId = null; planningDropCell = null"
+                         @dragend="endPlanningDrag()"
                          tabindex="0"
                          aria-haspopup="dialog"
                          @click="selectPlanningCard(entry)"
@@ -164,7 +164,7 @@
                  :style="planningPopoverStyle"
                  x-show="planningPopoverShown()"
                  x-cloak
-                 x-effect="trackPlanningInspector(planningOpenCardId, $el); void planningSchedule; void autoProposal; $nextTick(() => placePlanningPopover())"
+                 x-effect="syncPlanningInspector($el, $nextTick)"
                  @resize.window="placePlanningPopover()"
                  @click.outside="onPlanningPopoverOutside($event)"
                  @keydown.escape.stop="closePlanningPopover(true)">
@@ -175,7 +175,7 @@
               </button>
             </div>
             <template x-for="entry in planningInspectorEntries()" :key="'insp_'+autoEntryId(entry)">
-              <div class="mt-3 space-y-2 office-inspector__entry" :class="{'is-leaving': !planningOpenCardId}" @input="planningEditRevision++; planningInspectorDirtyId = autoEntryId(entry)" @change="planningEditRevision++; planningInspectorDirtyId = autoEntryId(entry)">
+              <div class="mt-3 space-y-2 office-inspector__entry" :class="{'is-leaving': !planningOpenCardId}" @input="markPlanningInspectorDirty(entry)" @change="markPlanningInspectorDirty(entry)">
                 <div class="text-sm font-semibold leading-tight space-y-0.5">
                   <div class="competitor-name" x-text="formatCompetitorName(entry.player1_name || '—')"></div>
                   <div class="office-block__vs" x-text="ot('versus')"></div>
@@ -206,7 +206,7 @@
                     <select class="select select-bordered select-sm bg-white w-full" x-model="entry.court_id">
                       <option value="" x-text="ot('planning.courtTbd')"></option>
                       <template x-for="c in autoCourts" :key="'insp_court_'+entry.id+'_'+c.kort_id">
-                        <option :value="c.kort_id" :selected="String(c.kort_id) === String(entry.court_id ?? '')" x-text="c.name || c.kort_id"></option>
+                        <option :value="c.kort_id" :selected="String(c.kort_id) === String(entry.court_id ?? '')" x-text="planningCourtLabel(c)"></option>
                       </template>
                     </select>
                   </label>

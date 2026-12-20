@@ -37,6 +37,10 @@ import officeSelectivePlanHtml from './modules/office/selectivePlanModal.html?ra
 import { createOfficeScheduleNotesView } from './modules/office/scheduleNotesView.js';
 import { createOfficeKnockoutBoardView } from './modules/office/knockoutBoardView.js';
 import { createOfficeTourView } from './modules/office/tourView.js';
+import { createOfficeLoginView } from './modules/office/loginView.js';
+import { createOfficeHeaderView } from './modules/office/headerView.js';
+import { createOfficePlanningTemplateView } from './modules/office/planningTemplateView.js';
+import { createOfficeGroupsTemplateView } from './modules/office/groupsTemplateView.js';
 import { registerAnalyticsConsent } from './consent/banner.js';
 import './styles/fonts.css';
 import './main.css';
@@ -87,6 +91,10 @@ if (officeSelectiveSlot) officeSelectiveSlot.outerHTML = officeSelectivePlanHtml
 Alpine.data('officeApp', () => mergeAdminModules(
   createOfficeI18n(),
   createOfficeCoreView(),
+  createOfficeLoginView(),
+  createOfficeHeaderView(),
+  createOfficePlanningTemplateView(),
+  createOfficeGroupsTemplateView(),
   createOfficeSseView(),
   createOfficeNotificationsView(),
   createOfficeQuickInfoView(),

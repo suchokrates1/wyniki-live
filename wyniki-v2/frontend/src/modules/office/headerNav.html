@@ -10,7 +10,7 @@
         </template>
         <span class="office-rail__label office-rail__brandtext">
           <span class="office-kicker" x-text="ot('hero.defaultTitle')"></span>
-          <span class="office-rail__name" x-text="tournamentMeta?.name || dashboard?.tournament?.name || ot('hero.defaultTitle')"></span>
+          <span class="office-rail__name" x-text="officeTournamentDisplayName()"></span>
         </span>
       </div>
 
@@ -19,10 +19,10 @@
         <template x-for="step in officePathSteps()" :key="'office_step_'+step.view">
           <button type="button"
                   class="office-tab office-rail__item office-step"
-                  :class="['is-' + step.state, activeTab === step.view ? 'is-active' : '']"
-                  :aria-current="activeTab === step.view ? 'page' : null"
+                  :class="officeRailStepClass(step)"
+                  :aria-current="officeRailStepCurrent(step)"
                   :data-step-state="step.state"
-                  @click="void openOfficeView(step.view); if ($event.detail > 0) officeRailResting = true">
+                  @click="openOfficeRailView(step.view, $event)">
             <span class="office-rail__icon office-step__num" aria-hidden="true" x-text="step.state === 'done' ? '✓' : step.number"></span>
             <span class="office-rail__label office-step__text">
               <span class="office-step__title" x-text="step.label"></span>
@@ -38,12 +38,12 @@
           </span>
           <span class="office-rail__label" x-text="ot('tour.start')"></span>
         </button>
-        <template x-for="item in officeViewItems().filter((entry) => entry.id === 'history' || entry.id === 'quickinfo' || entry.id === 'streams')" :key="'office_view_'+item.id">
+        <template x-for="item in officeRailToolItems()" :key="'office_view_'+item.id">
           <button type="button"
                   class="office-tab office-rail__item"
-                  :class="{'is-active': activeTab === item.id}"
-                  :aria-current="activeTab === item.id ? 'page' : null"
-                  @click="void openOfficeView(item.id); if ($event.detail > 0) officeRailResting = true">
+                  :class="officeRailToolClass(item)"
+                  :aria-current="officeRailToolCurrent(item)"
+                  @click="openOfficeRailView(item.id, $event)">
             <span class="office-rail__icon" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path :d="item.icon"></path></svg>
             </span>

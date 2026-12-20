@@ -36,6 +36,8 @@ export function createOfficeStreamsView() {
     isStreamCourtOn(kortId) { return isStreamCourtOn(this.courtStreams, kortId); },
     isStreamToday(day) { return isStreamToday(this.courtStreams, day); },
     formatStreamDay(day) { return formatStreamDay(day, this.officeLocale()); },
+    streamCourtLabel(court) { return court.name || court.kort_id; },
+    streamCourtUrlLabel(court, day) { return this.ot('streams.urlLabel') + ' — ' + this.streamCourtLabel(court) + ' — ' + day; },
 
     setStreamUrl(day, kortId, value) {
       setStreamUrl(this.courtStreams, day, kortId, value);

@@ -14,7 +14,7 @@
             <p class="office-hint" x-text="ot('streams.offCourtsHint')"></p>
             <div class="office-notes__chips">
               <template x-for="court in courtStreams.courts" :key="'stream_on_'+court.kort_id">
-                <button type="button" class="office-notes__chip" :aria-pressed="isStreamCourtOn(court.kort_id)" @click="toggleStreamCourtOn(court.kort_id)" x-text="court.name || court.kort_id"></button>
+                <button type="button" class="office-notes__chip" :aria-pressed="isStreamCourtOn(court.kort_id)" @click="toggleStreamCourtOn(court.kort_id)" x-text="streamCourtLabel(court)"></button>
               </template>
             </div>
           </div>
@@ -43,7 +43,7 @@
                 <tr>
                   <th scope="col"></th>
                   <template x-for="court in courtStreams.courts" :key="'stream_head_'+court.kort_id">
-                    <th scope="col" x-text="court.name || court.kort_id"></th>
+                    <th scope="col" x-text="streamCourtLabel(court)"></th>
                   </template>
                 </tr>
               </thead>
@@ -56,7 +56,7 @@
                     </th>
                     <template x-for="court in courtStreams.courts" :key="'stream_cell_'+day+'_'+court.kort_id">
                       <td>
-                        <label class="sr-only" :for="'office-stream-'+day+'-'+court.kort_id" x-text="ot('streams.urlLabel') + ' — ' + (court.name || court.kort_id) + ' — ' + day"></label>
+                        <label class="sr-only" :for="'office-stream-'+day+'-'+court.kort_id" x-text="streamCourtUrlLabel(court, day)"></label>
                         <input
                           :id="'office-stream-'+day+'-'+court.kort_id"
                           type="url"

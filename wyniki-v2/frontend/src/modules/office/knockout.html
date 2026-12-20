@@ -9,8 +9,8 @@
         <div class="office-ko__cats" role="tablist" :aria-label="ot('knockout.categories')" x-show="officeKnockoutMatches.length">
           <template x-for="category in officeKnockoutCategories()" :key="'ko_cat_'+category.name">
             <button type="button" role="tab" class="office-ko__cat" data-knockout-category
-                    :class="{'is-active': officeKnockoutActiveCategory()?.name === category.name, 'is-complete': category.total && category.finished === category.total}"
-                    :aria-selected="officeKnockoutActiveCategory()?.name === category.name ? 'true' : 'false'"
+                    :class="{'is-active': officeKnockoutCategoryIsActive(category), 'is-complete': category.total && category.finished === category.total}"
+                    :aria-selected="officeKnockoutCategoryIsActive(category) ? 'true' : 'false'"
                     @click="selectOfficeKnockoutCategory(category)">
               <span class="office-ko__cat-name" x-text="category.label"></span>
               <span class="office-ko__cat-meta" x-text="ot('knockout.categoryProgress', { finished: category.finished, total: category.total })"></span>
@@ -22,7 +22,7 @@
 
         <p class="office-hint office-ko__swap-hint" role="status" x-show="officeKnockoutSwapFrom" x-text="ot('knockout.swapHint', { name: officeKnockoutSwapFrom?.name || '' })"></p>
 
-        <template x-for="category in [officeKnockoutActiveCategory()].filter(Boolean)" :key="'ko_board_'+category.name">
+        <template x-for="category in officeKnockoutActiveCategories()" :key="'ko_board_'+category.name">
           <div class="office-ko__board">
             <template x-for="(tree, treeIndex) in category.trees" :key="'ko_tree_'+category.name+'_'+treeIndex">
               <section class="office-ko__tree" :aria-label="officeKnockoutTreeTitle(tree)">

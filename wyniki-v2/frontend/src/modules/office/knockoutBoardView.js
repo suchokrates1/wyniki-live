@@ -43,6 +43,14 @@ export function createOfficeKnockoutBoardView() {
         || null;
     },
 
+    officeKnockoutCategoryIsActive(category) {
+      return this.officeKnockoutActiveCategory()?.name === category.name;
+    },
+
+    officeKnockoutActiveCategories() {
+      return [this.officeKnockoutActiveCategory()].filter(Boolean);
+    },
+
     selectOfficeKnockoutCategory(category) {
       this.officeKnockoutCategoryName = category?.name || '';
       this.cancelOfficeKnockoutSwap?.();

@@ -47,7 +47,7 @@
                 <div class="mt-1 text-sm text-slate-500" x-text="(tournamentMeta.start_date || ot('login.noDate')) + (tournamentMeta.end_date ? ' - ' + tournamentMeta.end_date : '')"></div>
               </div>
               <div class="flex gap-2 flex-wrap">
-                <span class="office-chip" :class="tournamentMeta.active ? 'office-chip-group' : 'office-chip-neutral'" x-text="tournamentMeta.active ? ot('login.activeTournament') : ot('login.inactivePreview')"></span>
+                <span class="office-chip" :class="officeTournamentActiveChipClass()" x-text="officeTournamentActiveLabel()"></span>
                 <span class="office-chip office-chip-knockout" x-show="tournamentMeta.is_simulation" x-text="ot('login.simulation')"></span>
               </div>
             </div>
