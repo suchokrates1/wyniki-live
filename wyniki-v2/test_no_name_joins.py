@@ -29,7 +29,7 @@ ALLOW: dict[tuple[str, str], str] = {
         "presence: a slot is a candidate when both display names are filled, and undecided when winner_name is empty. Which slot is chosen by entrant id in knockout_slot_for.",
     ("wyniki/database/entrants.py", "delete_junk_matches"):
         "fingerprint: one known junk match, together with its id and the microsecond it was created. The marker makes the delete a no-op on any other database.",
-    ("wyniki/database/brackets.py", "swap_knockout_players"):
+    ("wyniki/database/knockout_correct.py", "swap_knockout_players"):
         "presence: winner_name IS NOT NULL means the slot was decided. Who played it is the entrant id. A slot with no id does not block the swap.",
     ("wyniki/database/entrant_office.py", "finished_group_pair"):
         "typed: the office named two group members. player_name IN resolves those exact names to entrant ids, and the match is then read by those ids.",
@@ -38,7 +38,7 @@ ALLOW: dict[tuple[str, str], str] = {
 }
 
 NEEDS_ID = {
-    ("wyniki/database/brackets.py", "swap_knockout_players"),
+    ("wyniki/database/knockout_correct.py", "swap_knockout_players"),
     ("wyniki/database/entrant_office.py", "finished_group_pair"),
 }
 

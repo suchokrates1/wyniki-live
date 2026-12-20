@@ -124,7 +124,7 @@ def _decided_semifinal(conn):
 
 
 def test_a_correction_finds_its_slot_by_id_and_swaps_the_finalist(conn):
-    from wyniki.database.brackets import correct_knockout_result, knockout_correction_blocker
+    from wyniki.database.knockout_correct import correct_knockout_result, knockout_correction_blocker
 
     jan, _, semi, mid = _decided_semifinal(conn)
     assert knockout_correction_blocker(50, "J. Nowak", "A. Lis", "B2 — Półfinał", "J. Nowak", mid) is None
@@ -136,7 +136,7 @@ def test_a_correction_finds_its_slot_by_id_and_swaps_the_finalist(conn):
 
 
 def test_a_played_final_blocks_the_correction_whatever_the_spelling(conn):
-    from wyniki.database.brackets import knockout_correction_blocker
+    from wyniki.database.knockout_correct import knockout_correction_blocker
 
     _, _, _, mid = _decided_semifinal(conn)
     conn.execute("UPDATE bracket_knockout SET player2_name = 'Ola Mak', winner_name = 'Adam Lis' WHERE phase = 'B2 — Finał'")
@@ -146,7 +146,7 @@ def test_a_played_final_blocks_the_correction_whatever_the_spelling(conn):
 
 
 def test_a_correction_decided_by_sets_alone_still_swaps_the_finalist(conn):
-    from wyniki.database.brackets import correct_knockout_result
+    from wyniki.database.knockout_correct import correct_knockout_result
 
     jan, _, semi, mid = _decided_semifinal(conn)
     # the office saves the sets and no winner name: the trigger clears the winner's id

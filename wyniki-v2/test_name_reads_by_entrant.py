@@ -81,7 +81,7 @@ def test_the_phase_is_the_entrants_row_not_the_later_namesake(conn):
 
 
 def test_a_namesake_who_already_played_does_not_block_the_swap(conn):
-    from wyniki.database.brackets import swap_knockout_players
+    from wyniki.database.knockout_correct import swap_knockout_players
 
     _, anna = _person(conn, ANNA)
     _, ewa = _person(conn, EWA)
@@ -106,7 +106,7 @@ def test_a_namesake_who_already_played_does_not_block_the_swap(conn):
 
 
 def test_a_decided_slot_without_ids_does_not_block_the_swap(conn):
-    from wyniki.database.brackets import swap_knockout_players
+    from wyniki.database.knockout_correct import swap_knockout_players
 
     _, anna = _person(conn, ANNA)
     _, ewa = _person(conn, EWA)
