@@ -127,15 +127,22 @@ def register(blueprint) -> None:
     @blueprint.route('/umpire/commands/<command_id>/ack', methods=['POST'])
     def ack_director_command(command_id: str):
         """Drop a director command after the tablet applied it."""
-        raw = request.get_json(silent=True) or {}
-        body_ok = isinstance(raw, dict)
-        session_court_id = court_id_from_bearer() or normalize_kort_id(
-            (raw.get("court_id") if body_ok else None) or request.args.get("court_id")
-        )
+        # A bearer that already names the court never reads the body, matching
+        # ``court_id_from_bearer() or …get("court_id")`` on the previous handler.
+        session_court_id = court_id_from_bearer()
+        if not session_court_id:
+            raw = request.get_json(silent=True) or {}
+            if not isinstance(raw, dict):
+                session_court_id = normalize_kort_id(request.args.get("court_id"))
+                access_error = require_court_access(session_court_id)
+                if access_error:
+                    return access_error
+                return jsonify({"error": "Invalid payload"}), 400
+            session_court_id = normalize_kort_id(
+                raw.get("court_id") or request.args.get("court_id")
+            )
         access_error = require_court_access(session_court_id)
         if access_error:
             return access_error
-        if not body_ok:
-            return jsonify({"error": "Invalid payload"}), 400
         acked = director_command_broker.ack(command_id, court_id=session_court_id or None)
         return jsonify({"ok": True, "acked": acked}), 200

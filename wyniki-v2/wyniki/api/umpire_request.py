@@ -80,8 +80,14 @@ def user_facing_value_error(exc: BaseException) -> str:
 
 def create_payload_error(data: dict) -> str | None:
     """Refuse create bodies that currently raise before a match can be stored."""
-    for key in ("court_id", "player1_name", "player2_name"):
-        if key not in data or data.get(key) is None or sqlite_bind_fails(data.get(key)):
+    if "court_id" not in data or data.get("court_id") is None or sqlite_bind_fails(data.get("court_id")):
+        return "Invalid payload"
+    for key in ("player1_name", "player2_name"):
+        value = data.get(key)
+        # SQLite stores ±inf in a TEXT name as 'Inf' / '-Inf' and answers 201.
+        if key not in data or value is None or (
+            sqlite_bind_fails(value) and not (isinstance(value, float) and math.isinf(value))
+        ):
             return "Invalid payload"
     score = data.get("score", {})
     if not isinstance(score, dict):
@@ -89,10 +95,8 @@ def create_payload_error(data: dict) -> str | None:
     for key in _SCORE_COUNTERS:
         if key in score and (isinstance(score[key], (dict, list)) or sqlite_int_overflow(score[key])):
             return "Invalid payload"
-    if "sets_history" in score and score.get("sets_history") != "":
-        history = score.get("sets_history")
-        if not isinstance(history, list) or any(not isinstance(item, dict) for item in history):
-            return "Invalid payload"
+    # sets_history is written with json.dumps and only read after the row is committed.
+    # A string, number, or list of non-objects is stored today and then answers 500.
     status = data.get("status")
     if "status" in data and status not in (None, "") and sqlite_bind_fails(status):
         if not (isinstance(status, float) and math.isnan(status)):
@@ -115,9 +119,9 @@ def update_payload_error(data: dict) -> str | None:
 
 
 def statistics_payload_error(data: dict) -> str | None:
-    match_id = data.get("match_id")
-    if isinstance(match_id, dict) or sqlite_int_overflow(match_id):
-        return "Invalid payload"
+    bad_id = statistics_match_id_error(data)
+    if bad_id:
+        return bad_id
     for side in ("player1_stats", "player2_stats"):
         stats = data.get(side, {})
         if not isinstance(stats, dict):
@@ -140,10 +144,26 @@ def statistics_payload_error(data: dict) -> str | None:
     return None
 
 
-def event_payload_error(data: dict) -> str | None:
+def event_match_id_error(data: dict) -> str | None:
+    match_id = data.get("match_id")
+    # Empty dict is falsy, so the old handler skipped the lookup and used the court match.
+    # A non-empty dict made session.get raise and answered 500.
+    if sqlite_int_overflow(match_id) or (isinstance(match_id, dict) and match_id):
+        return "Invalid payload"
+    return None
+
+
+def statistics_match_id_error(data: dict) -> str | None:
     match_id = data.get("match_id")
     if isinstance(match_id, dict) or sqlite_int_overflow(match_id):
         return "Invalid payload"
+    return None
+
+
+def event_payload_error(data: dict) -> str | None:
+    bad_id = event_match_id_error(data)
+    if bad_id:
+        return bad_id
     score = data.get("score") or {}
     if not isinstance(score, dict):
         return None
@@ -177,10 +197,8 @@ def event_payload_error(data: dict) -> str | None:
 
 
 def court_lookup_error(kort_id: Any) -> bool:
-    # A list or NaN used to miss the court row and answer 404. Keep that.
-    return isinstance(kort_id, dict) or sqlite_int_overflow(kort_id) or (
-        isinstance(kort_id, float) and math.isinf(kort_id)
-    )
+    # A list, NaN, or ±inf used to miss the court row and answer 404. Keep that.
+    return isinstance(kort_id, dict) or sqlite_int_overflow(kort_id)
 
 
 def query_int(raw: str | None) -> int | None:

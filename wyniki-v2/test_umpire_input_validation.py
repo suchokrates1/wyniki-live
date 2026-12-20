@@ -1,6 +1,7 @@
 """Bad umpire input answers 400 and leaves the database and live courts unchanged."""
 from __future__ import annotations
 
+import json
 from copy import deepcopy
 from datetime import datetime, UTC
 
@@ -321,3 +322,145 @@ def test_pwa_and_android_payloads_still_store(umpire_env):
     assert heartbeat.status_code == 200
     reconcile = client.post("/api/umpire/matches/reconcile", json={"matches": []})
     assert reconcile.status_code == 200
+    missing_court = client.post("/api/players", json={
+        "kort_id": float("inf"), "pin": "0000", "surname": "Nowak", "name": "Pat",
+    })
+    assert missing_court.status_code == 404
+    assert missing_court.get_json()["error"] == "court-not-found"
+
+
+def _other_court(env):
+    from wyniki.database import fetch_courts_for_tournament, get_tournament_id_for_court
+
+    with env["app"].app_context():
+        tournament_id = get_tournament_id_for_court(env["court_id"])
+        courts = [row["kort_id"] for row in fetch_courts_for_tournament(tournament_id)]
+    return next(court for court in courts if court != env["court_id"])
+
+
+def _match_count():
+    from wyniki.database import db_conn
+
+    with db_conn() as conn:
+        return conn.execute("SELECT count(*) FROM matches").fetchone()[0]
+
+
+def test_stale_or_finished_event_ignores_bad_score(umpire_env):
+    client = umpire_env["client"]
+    home = umpire_env["court_id"]
+    other = _other_court(umpire_env)
+    other_token = {"Authorization": f"Bearer {issue_court_token(other)}"}
+    created = client.post("/api/matches", headers=other_token, json={
+        "court_id": other, "player1_name": "Side C", "player2_name": "Side D",
+        "client_match_uuid": "other-1", "score": ZERO, "status": "in_progress",
+    })
+    assert created.status_code == 201
+    other_match = created.get_json()["id"]
+    stale = client.post("/api/match-events", headers=umpire_env["token"], json={
+        "court_id": home, "match_id": other_match, "event_type": "point",
+        "player1": {"name": "Side C"}, "player2": {"name": "Side D"},
+        "score": {**ZERO, "player1_sets": None},
+    })
+    assert stale.status_code == 200
+    assert stale.get_json()["stale_court"] is True
+
+    finished = client.post(f"/api/matches/{umpire_env['match_id']}/finish", json={
+        "finish_reason": "normal",
+    })
+    assert finished.status_code == 200
+    ignored = client.post("/api/match-events", json={
+        "court_id": home, "match_id": umpire_env["match_id"], "event_type": "point",
+        "player1": {"name": "Side A"}, "player2": {"name": "Side B"},
+        "score": {**ZERO, "player1_games": "abc"},
+    })
+    assert ignored.status_code == 200
+    assert ignored.get_json()["match_finished"] is True
+
+    unnamed = client.post("/api/match-events", json={
+        "court_id": home, "match_id": {}, "event_type": "point",
+        "player1": {"name": "Side A"}, "player2": {"name": "Side B"},
+        "score": dict(ZERO),
+    })
+    assert unnamed.status_code == 200
+    nested = client.post("/api/match-events", json={
+        "court_id": home, "match_id": {"nested": True}, "event_type": "point",
+        "player1": {"name": "Side A"}, "player2": {"name": "Side B"},
+        "score": dict(ZERO),
+    })
+    assert nested.status_code == 400
+
+
+def test_statistics_lookup_and_stale_run_before_validation(umpire_env):
+    client = umpire_env["client"]
+    unknown = client.post("/api/match-statistics", json={
+        "match_id": 999999, "player1_stats": None, "player2_stats": {},
+    })
+    assert unknown.status_code == 404
+    assert unknown.get_json()["error"] == "Match not found"
+
+    other = _other_court(umpire_env)
+    other_token = {"Authorization": f"Bearer {issue_court_token(other)}"}
+    created = client.post("/api/matches", headers=other_token, json={
+        "court_id": other, "player1_name": "Side C", "player2_name": "Side D",
+        "client_match_uuid": "other-stats", "score": ZERO, "status": "in_progress",
+    })
+    match_id = created.get_json()["id"]
+    finished = client.post(f"/api/matches/{match_id}/finish", headers=other_token, json={
+        "finish_reason": "normal",
+    })
+    assert finished.status_code == 200
+    stale = client.post("/api/match-statistics", headers=umpire_env["token"], json={
+        "match_id": match_id, "player1_stats": None, "player2_stats": {},
+    })
+    assert stale.status_code == 200
+    assert stale.get_json()["message"] == "Statistics ignored (stale outbox)"
+
+
+def test_ack_with_bearer_keeps_200_for_non_object_body(umpire_env):
+    client = umpire_env["client"]
+    token = umpire_env["token"]
+    for body in ([1, 2], "hello", 7):
+        response = client.post(
+            "/api/umpire/commands/none/ack",
+            headers={**token, "Content-Type": "application/json"},
+            data=json.dumps(body),
+        )
+        assert response.status_code == 200, response.get_data(as_text=True)
+        assert response.get_json()["ok"] is True
+
+
+def test_create_keeps_numeric_and_boolean_names_and_stored_history_rows(umpire_env):
+    client = umpire_env["client"]
+    court = umpire_env["court_id"]
+    numbered = client.post("/api/matches", json={
+        "court_id": court, "player1_name": 7, "player2_name": True,
+        "client_match_uuid": "loose-names", "score": dict(ZERO), "status": "in_progress",
+    })
+    assert numbered.status_code == 201
+    row = client.get(f"/api/matches/{numbered.get_json()['id']}").get_json()
+    assert row["player1_name"] == "7"
+    assert row["player2_name"] == "1"
+    infinite = client.post("/api/matches", json={
+        "court_id": court, "player1_name": float("inf"), "player2_name": "Side G",
+        "client_match_uuid": "inf-name", "score": dict(ZERO), "status": "in_progress",
+    })
+    assert infinite.status_code == 201
+    assert infinite.get_json()["player1_name"] == "Inf"
+
+    before = _match_count()
+    broken = client.post("/api/matches", json={
+        "court_id": court, "player1_name": "Side E", "player2_name": "Side F",
+        "client_match_uuid": "loose-history",
+        "score": {**ZERO, "sets_history": "abc"},
+        "status": "in_progress",
+    })
+    assert broken.status_code == 500
+    assert _match_count() == before + 1
+    from wyniki.database import db_conn
+    with db_conn() as conn:
+        history = conn.execute(
+            "SELECT player1_name, player2_name, sets_history FROM matches WHERE client_match_uuid=?",
+            ("loose-history",),
+        ).fetchone()
+    assert history is not None
+    assert tuple(history) == ("Side E", "Side F", '"abc"')
