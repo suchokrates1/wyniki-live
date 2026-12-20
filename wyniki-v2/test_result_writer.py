@@ -184,7 +184,7 @@ def _payload(kind: str, group_id: int | None, slot: dict | None) -> dict:
 
 
 def _seed_first_round(app, tournament_id: int, group_id: int) -> None:
-    from wyniki.services.office_workflow import _create_office_group_match
+    from wyniki.services.office_result_create import _create_office_group_match
 
     with app.app_context():
         for (left, right), winner in FIRST_ROUND.items():
@@ -249,11 +249,11 @@ def _phase_of(kind: str, slot: dict | None) -> str:
 
 
 def _play(app, kind: str, entry: str) -> tuple[dict, dict]:
-    from wyniki.services.office_workflow import (
+    from wyniki.services.office_result_create import (
         _create_office_group_match,
         _create_office_knockout_match,
-        _update_office_match,
     )
+    from wyniki.services.office_workflow import _update_office_match
 
     tournament_id, group_id, slot, payload = _prepare(app, kind)
     players = (payload["player1_name"], payload["player2_name"])

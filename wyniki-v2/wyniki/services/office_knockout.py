@@ -8,12 +8,9 @@ from ..database import (
     swap_knockout_players,
 )
 from .office_dashboard import _build_office_dashboard
+from .office_result_create import _create_office_group_match, _create_office_knockout_match
 from .office_values import OfficeWorkflowError
-from .office_workflow import (
-    _create_office_group_match,
-    _create_office_knockout_match,
-    _update_office_match,
-)
+from .office_workflow import _update_office_match
 
 
 def knockout_formats_payload(tournament_id: int) -> dict:

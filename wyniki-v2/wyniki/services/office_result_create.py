@@ -1,0 +1,292 @@
+"""Create finished group and knockout results from the office."""
+from __future__ import annotations
+
+from typing import Any
+
+from .phase_codes import is_group_play
+from ..database import (
+    GROUP_PHASE,
+    fetch_bracket_groups,
+    fetch_bracket_knockout,
+    fetch_tournament_schedule,
+    finished_pair_match,
+    first_row_where,
+    is_group_stage_phase,
+    is_knockout_stage_phase,
+    normalize_group_stage_phase,
+    _is_knockout_placeholder_name,
+)
+from ..database.entrant_office import finished_group_pair
+from ..db_models import Match, TournamentSchedule, utc_now_iso
+from ..services.match_result import winner_by_sets
+from .office_dashboard import (
+    _build_office_dashboard,
+    _group_players_index,
+    _office_match_payload,
+)
+from .office_result_input import (
+    _normalize_office_sets,
+    _required_winner,
+    office_result_outcome,
+)
+from .office_values import (
+    OfficeWorkflowError,
+    _knockout_stale_fields,
+    _normalize_int,
+    _recorded_at,
+    _saved_entrant_ids,
+)
+from .result_writer import correct_result
+
+
+def _resolve_office_knockout_slot(
+    tournament_id: int,
+    data: dict[str, Any],
+) -> tuple[dict[str, Any], TournamentSchedule | None]:
+    schedule_id = _normalize_int(data.get('schedule_id'), 0)
+    slot_id = _normalize_int(data.get('knockout_slot_id') or data.get('slot_id') or data.get('source_ref_id'), 0)
+    schedule_entry = None
+
+    if schedule_id:
+        schedule_entry = first_row_where(
+            TournamentSchedule,
+            id=schedule_id,
+            tournament_id=tournament_id,
+        )
+        if not schedule_entry:
+            raise OfficeWorkflowError('Schedule entry not found', 404)
+        if schedule_entry.match_id:
+            raise OfficeWorkflowError(
+                'This schedule slot already has a linked match. Edit the existing result instead.',
+                409,
+            )
+        phase = str(schedule_entry.phase or data.get('phase') or '').strip()
+        if is_group_stage_phase(phase):
+            raise OfficeWorkflowError('Use the group result form for group-stage matches')
+        slot_id = int(schedule_entry.source_ref_id or 0) or slot_id
+        if not slot_id:
+            return {
+                'id': None,
+                'phase': phase or 'Pucharowa',
+                'player1_name': schedule_entry.player1_name,
+                'player2_name': schedule_entry.player2_name,
+                'entrant1_id': schedule_entry.entrant1_id,
+                'entrant2_id': schedule_entry.entrant2_id,
+                'position': 0,
+            }, schedule_entry
+
+    if slot_id:
+        slot = next(
+            (item for item in fetch_bracket_knockout(tournament_id) if int(item.get('id') or 0) == slot_id),
+            None,
+        )
+        if not slot:
+            raise OfficeWorkflowError('Knockout slot not found', 404)
+        if slot.get('winner_name'):
+            raise OfficeWorkflowError(
+                'This knockout slot already has a result. Edit the existing result instead.',
+                409,
+            )
+        if not schedule_entry:
+            schedule_entry = first_row_where(
+                TournamentSchedule,
+                tournament_id=tournament_id,
+                source_type='knockout',
+                source_ref_id=slot_id,
+            )
+            if not schedule_entry and schedule_id:
+                schedule_entry = first_row_where(
+                    TournamentSchedule,
+                    id=schedule_id,
+                    tournament_id=tournament_id,
+                )
+        return slot, schedule_entry
+
+    phase = str(data.get('phase') or '').strip()
+    player1_name = str(data.get('player1_name') or '').strip()
+    player2_name = str(data.get('player2_name') or '').strip()
+    if phase and player1_name and player2_name and is_knockout_stage_phase(phase):
+        return {
+            'id': None,
+            'phase': phase,
+            'player1_name': player1_name,
+            'player2_name': player2_name,
+            'position': 0,
+        }, schedule_entry
+
+    raise OfficeWorkflowError('Knockout phase, players, schedule entry, or bracket slot is required')
+
+
+def _create_office_knockout_match(tournament_id: int, data: dict[str, Any]) -> tuple[dict[str, Any], int]:
+    slot, schedule_entry = _resolve_office_knockout_slot(tournament_id, data)
+    player1_name = (slot.get('player1_name') or '').strip()
+    player2_name = (slot.get('player2_name') or '').strip()
+    if (
+        not player1_name
+        or not player2_name
+        or _is_knockout_placeholder_name(player1_name)
+        or _is_knockout_placeholder_name(player2_name)
+    ):
+        raise OfficeWorkflowError('Knockout slot does not have two confirmed players yet')
+
+    requested_player1 = (data.get('player1_name') or player1_name).strip()
+    requested_player2 = (data.get('player2_name') or player2_name).strip()
+    if slot.get('id') and {requested_player1, requested_player2} != {player1_name, player2_name}:
+        raise OfficeWorkflowError('Players must match the generated knockout slot')
+    player1_name = requested_player1 or player1_name
+    player2_name = requested_player2 or player2_name
+    match_phase = str(slot.get('phase') or data.get('phase') or 'Pucharowa').strip()
+    entrant1_id = slot.get('entrant1_id') or (getattr(schedule_entry, 'entrant1_id', None) if schedule_entry else None)
+    entrant2_id = slot.get('entrant2_id') or (getattr(schedule_entry, 'entrant2_id', None) if schedule_entry else None)
+    existing_match = finished_pair_match(
+        tournament_id, match_phase, player1_name, player2_name,
+        entrant1_id=entrant1_id, entrant2_id=entrant2_id,
+    )
+    if existing_match:
+        raise OfficeWorkflowError('This knockout match already has a result. Edit the existing result instead.', 409)
+
+    try:
+        sets_history, player1_sets, player2_sets = _normalize_office_sets(data, player1_name, player2_name)
+    except ValueError as exc:
+        raise OfficeWorkflowError(str(exc)) from exc
+
+    try:
+        outcome = office_result_outcome(data, player1_name, player2_name)
+    except ValueError as exc:
+        raise OfficeWorkflowError(str(exc)) from exc
+    winner_name = outcome["winner_name"] or ''
+    if not winner_name:
+        winner_name = _required_winner(player1_name, player2_name, player1_sets, player2_sets)
+
+    now = utc_now_iso()
+    side1, side2, winner_id = _saved_entrant_ids(
+        player1_name, player2_name, entrant1_id, entrant2_id, winner_name,
+    )
+    match = Match(
+        court_id=(data.get('court_id') or (schedule_entry.court_id if schedule_entry else '') or f"office-{tournament_id}"),
+        player1_name=player1_name,
+        player2_name=player2_name,
+        entrant1_id=side1,
+        entrant2_id=side2,
+        winner_entrant_id=winner_id,
+        tournament_id=tournament_id,
+        phase=match_phase,
+        created_at=_recorded_at(data, now),
+    )
+    correct_result(
+        match,
+        outcome={**outcome, "winner_name": winner_name},
+        sets_history=sets_history,
+        player1_sets=player1_sets,
+        player2_sets=player2_sets,
+        updated_at=now,
+        code_phase=False,
+        schedule_id=int(schedule_entry.id) if schedule_entry else None,
+        effect="advance",
+    )
+
+    groups = fetch_bracket_groups(tournament_id)
+    group_lookup, player_groups = _group_players_index(tournament_id, groups)
+    return {
+        "message": "Knockout match added",
+        "match": _office_match_payload(match, group_lookup, player_groups),
+        "knockout_generation": None,
+        "dashboard": _build_office_dashboard(tournament_id, groups=groups),
+    }, 201
+
+
+def _create_office_group_match(tournament_id: int, data: dict[str, Any]) -> tuple[dict[str, Any], int]:
+    """Create a finished group-stage match and link the schedule entry."""
+    schedule_id = _normalize_int(data.get('schedule_id'), 0) or None
+    group_id = _normalize_int(data.get('group_id'), 0)
+    player1_name = (data.get('player1_name') or '').strip()
+    player2_name = (data.get('player2_name') or '').strip()
+
+    schedule_entry = None
+    if schedule_id:
+        schedule_entry = next(
+            (entry for entry in fetch_tournament_schedule(tournament_id) if int(entry["id"]) == int(schedule_id)),
+            None,
+        )
+        if not schedule_entry:
+            raise OfficeWorkflowError('Schedule entry not found', 404)
+        if schedule_entry.get("match_id"):
+            raise OfficeWorkflowError(
+                'This schedule slot already has a linked match. Edit the existing result instead.',
+                409,
+            )
+        player1_name = player1_name or str(schedule_entry.get("player1_name") or "").strip()
+        player2_name = player2_name or str(schedule_entry.get("player2_name") or "").strip()
+        if not group_id and schedule_entry.get("bracket_group_id"):
+            group_id = int(schedule_entry["bracket_group_id"])
+
+    if not group_id or not player1_name or not player2_name or player1_name == player2_name:
+        raise OfficeWorkflowError('Group and two different players are required')
+
+    groups = fetch_bracket_groups(tournament_id)
+    group = next((item for item in groups if int(item['id']) == group_id), None)
+    if not group:
+        raise OfficeWorkflowError('Group not found', 404)
+    group_player_names = {player['name'] for player in group.get('players', [])}
+    if player1_name not in group_player_names or player2_name not in group_player_names:
+        raise OfficeWorkflowError('Both players must belong to the selected group')
+
+    _, player_groups = _group_players_index(tournament_id, groups)
+    raw_phase = (data.get('phase') or (schedule_entry or {}).get('phase') or GROUP_PHASE).strip()
+    if not is_group_stage_phase(raw_phase):
+        raise OfficeWorkflowError('Unsupported group-stage phase')
+    phase = normalize_group_stage_phase(raw_phase)
+
+    entrant1_id = (schedule_entry or {}).get("entrant1_id")
+    entrant2_id = (schedule_entry or {}).get("entrant2_id")
+    existing_match = finished_group_pair(
+        tournament_id, phase, group_id, player1_name, player2_name,
+        entrant1_id=entrant1_id, entrant2_id=entrant2_id,
+    )
+    if existing_match:
+        raise OfficeWorkflowError(
+            'This group match already has a result. Edit the existing result instead.',
+            409,
+        )
+
+    try:
+        sets_history, player1_sets, player2_sets = _normalize_office_sets(data, player1_name, player2_name)
+        outcome = office_result_outcome(data, player1_name, player2_name)
+    except ValueError as exc:
+        raise OfficeWorkflowError(str(exc)) from exc
+
+    now = utc_now_iso()
+    group_winner = outcome["winner_name"] or winner_by_sets(player1_name, player2_name, player1_sets, player2_sets)
+    side1, side2, winner_id = _saved_entrant_ids(
+        player1_name, player2_name, entrant1_id, entrant2_id, group_winner,
+    )
+    match = Match(
+        court_id=(data.get('court_id') or (schedule_entry or {}).get('court_id') or f"office-{tournament_id}"),
+        player1_name=player1_name,
+        player2_name=player2_name,
+        entrant1_id=side1,
+        entrant2_id=side2,
+        winner_entrant_id=winner_id,
+        tournament_id=tournament_id,
+        bracket_group_id=group_id,
+        phase=phase,
+        created_at=_recorded_at(data, now),
+    )
+    generation = correct_result(
+        match,
+        outcome=outcome,
+        sets_history=sets_history,
+        player1_sets=player1_sets,
+        player2_sets=player2_sets,
+        updated_at=now,
+        schedule_id=schedule_id,
+        link_group_id=group_id,
+        effect="generate" if is_group_play(phase) else "pending",
+    )
+    return {
+        "message": "Group match added",
+        "match": _office_match_payload(match, {group_id: str(group.get('name') or '')}, player_groups),
+        "knockout_generation": generation,
+        **_knockout_stale_fields(generation),
+        "dashboard": _build_office_dashboard(tournament_id, groups=groups),
+    }, 201

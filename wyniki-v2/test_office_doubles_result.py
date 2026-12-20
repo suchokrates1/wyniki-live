@@ -2,9 +2,9 @@ import json
 
 import pytest
 
+from wyniki.services.office_result_create import _create_office_group_match
 from wyniki.services.office_result_input import _normalize_office_sets
 from wyniki.services.office_values import OfficeWorkflowError
-from wyniki.services.office_workflow import _create_office_group_match
 from wyniki.services.teams import is_team_display_name
 
 
@@ -288,7 +288,7 @@ def test_office_doubles_knockout_walkover_uses_team_names(full_app_with_temp_db)
         ]
         assert schedule
 
-        from wyniki.services.office_workflow import _create_office_knockout_match
+        from wyniki.services.office_result_create import _create_office_knockout_match
 
         created, status = _create_office_knockout_match(
             tournament_id,
