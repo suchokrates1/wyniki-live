@@ -98,7 +98,7 @@ def test_the_public_page_keeps_a_finished_tournament_for_the_grace_days():
 
 
 def test_the_tablet_suggestion_reads_a_utc_time_on_the_venue_clock():
-    from wyniki.database.schedule import _parse_schedule_reference_datetime
+    from wyniki.database.schedule_read import _parse_schedule_reference_datetime
 
     assert _parse_schedule_reference_datetime("2026-09-26T17:00:00Z", PERTH) == datetime(2026, 9, 27, 1, 0)
     assert _parse_schedule_reference_datetime("2026-09-26T10:15:00", PERTH) == datetime(2026, 9, 26, 10, 15)

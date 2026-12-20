@@ -146,13 +146,15 @@ def test_a_setting_and_a_court_write_raise(locked):
 def test_a_read_that_a_write_is_built_on_raises(locked, monkeypatch):
     """Empty is safe on a page and dangerous before a save: the office would generate
     fixtures over an unread plan, and a new StreamDeck key would replace the old one."""
-    from wyniki.database import connection, knockout_units, schedule
+    from wyniki.database import connection, knockout_units, schedule, schedule_read
     from wyniki.services import overlay_settings
 
-    locked(schedule)
-    assert schedule.fetch_tournament_schedule(1, public_only=True) == []  # the public page
+    locked(schedule_read)
+    assert schedule_read.fetch_tournament_schedule(1, public_only=True) == []  # the public page
     with pytest.raises(StorageError):
-        schedule.fetch_tournament_schedule(1)
+        schedule_read.fetch_tournament_schedule(1)
+
+    locked(schedule)
 
     locked(connection)
     assert connection.fetch_app_settings(["panic_enabled"]) == {}  # a page showing a setting

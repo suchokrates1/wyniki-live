@@ -3,7 +3,7 @@ from typing import Any
 
 from ..config import logger
 from .connection import _utc_now, db_conn
-from .schedule import fetch_tournament_schedule
+from .schedule_read import fetch_tournament_schedule
 
 SCHEDULE_NOTE_MODES = ("replace", "append", "clear")
 
