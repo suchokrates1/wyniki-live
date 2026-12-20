@@ -4,7 +4,7 @@ from __future__ import annotations
 from flask import g, jsonify, request
 
 from ..services import office_autoschedule as autoschedule
-from ..services.office_workflow import _normalize_int
+from ..services.office_values import _normalize_int
 from ..utils import json_no_cache as _json_no_cache
 
 

@@ -28,7 +28,7 @@ from ..database import (
 from ..database.table_order import set_tournament_table_order
 from ..database.tournament_titles import save_tournament_title
 from ..db_models import Tournament
-from .office_workflow import _normalize_bool, _normalize_int
+from .office_values import _normalize_bool, _normalize_int
 
 Result = tuple[dict[str, Any], int]
 

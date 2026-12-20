@@ -146,7 +146,7 @@ def test_the_end_time_stays_when_the_result_is_corrected_later(full_app_with_tem
     assert after["finished_at"] == "2026-06-01T10:00:00+00:00"
     assert after["updated_at"] == "2026-06-20T18:00:00+00:00"
     with full_app_with_temp_db.app_context():
-        from wyniki.services.office_workflow import _update_office_match
+        from wyniki.services.office_result_edit import _update_office_match
 
         _update_office_match(tournament_id, early, {
             "sets": [

@@ -388,7 +388,7 @@ def test_finished_group_pair_returns_the_entrants_match(conn):
 
 def test_an_office_knockout_result_keeps_the_slots_entrants(full_app_with_temp_db):
     from wyniki import database
-    from wyniki.services.office_workflow import _create_office_knockout_match
+    from wyniki.services.office_result_create import _create_office_knockout_match
 
     app = full_app_with_temp_db
     with app.app_context():

@@ -25,7 +25,7 @@ def app(tmp_path, monkeypatch):
 def test_a_rematch_correction_uses_the_match_group(app):
     from wyniki import database
     from wyniki.db_models import Match, db
-    from wyniki.services.office_workflow import _update_office_match
+    from wyniki.services.office_result_edit import _update_office_match
     from wyniki.services.phase_codes import GROUP_REMATCH_PHASE
 
     tournament_id = database.insert_tournament("Rematch Cup", "2026-06-01", "2026-06-02", active=True)
@@ -78,7 +78,7 @@ def test_a_rematch_correction_uses_the_match_group(app):
 def test_a_foreign_match_id_does_not_lend_its_group(app):
     from wyniki import database
     from wyniki.db_models import Match, db
-    from wyniki.services.office_workflow import _update_office_match
+    from wyniki.services.office_result_edit import _update_office_match
     from wyniki.services.phase_codes import GROUP_REMATCH_PHASE
 
     tournament_id = database.insert_tournament("Foreign Cup", "2026-06-01", "2026-06-02", active=True)
@@ -125,7 +125,7 @@ def test_a_foreign_match_id_does_not_lend_its_group(app):
         conn.commit()
 
     with app.app_context():
-        from wyniki.services.office_workflow import OfficeWorkflowError
+        from wyniki.services.office_values import OfficeWorkflowError
         with pytest.raises(OfficeWorkflowError) as blocked:
             _update_office_match(tournament_id, foreign_id, {
                 "source": "history",

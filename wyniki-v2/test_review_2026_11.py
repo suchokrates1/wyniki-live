@@ -270,7 +270,7 @@ def test_a_doubles_final_advances_when_the_tablet_names_the_partners_the_other_w
 
 
 def test_an_office_result_time_must_be_a_real_timestamp():
-    from wyniki.services.office_workflow import OfficeWorkflowError, _recorded_at
+    from wyniki.services.office_values import OfficeWorkflowError, _recorded_at
 
     assert _recorded_at({}, "2026-11-12T00:00:00+00:00") == "2026-11-12T00:00:00+00:00"
     assert _recorded_at({"ended_at": ""}, "now") == "now"
@@ -282,7 +282,7 @@ def test_an_office_result_time_must_be_a_real_timestamp():
 
 
 def test_an_office_result_with_an_unreadable_set_is_refused_not_shortened():
-    from wyniki.services.office_workflow import _normalize_office_sets
+    from wyniki.services.office_result_input import _normalize_office_sets
 
     good = [{"player1_games": 4, "player2_games": 1}, {"player1_games": "4", "player2_games": "2"}]
     sets, s1, s2 = _normalize_office_sets({"sets": [*good, {"player1_games": "", "player2_games": None}]}, "A", "B")
@@ -419,7 +419,7 @@ def test_office_reads_do_not_write_and_dashboard_connection_count_stays_constant
     from werkzeug.security import generate_password_hash
     from wyniki import database
     from wyniki.database import connection as conn_mod
-    from wyniki.services.office_workflow import _build_office_dashboard
+    from wyniki.services.office_dashboard import _build_office_dashboard
 
     with app.app_context():
         tid = database.insert_tournament(
