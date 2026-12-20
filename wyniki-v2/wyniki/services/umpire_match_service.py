@@ -24,6 +24,7 @@ from .match_timer import apply_match_start_from_payload
 from .office_event_broker import emit_office_invalidation
 from .umpire_client_meta import _clean_client_text, _clean_int, _match_client_audit
 from .umpire_create_replay import replay_create_for_uuid
+from .umpire_end_time import apply_tablet_finish_clock
 from .umpire_match_finalize import (
     FINISH_REASON_NORMAL,
     FINISH_REASON_RETIREMENT,
@@ -203,9 +204,7 @@ def update_umpire_match(match: Match, data: dict) -> dict:
         _finalize_match_record(match, data)
         became_finished = True
     elif not already_finished and match_score_satisfies_format(match):
-        _finalize_match_record(
-            match, {"finish_reason": FINISH_REASON_NORMAL, "winner_name": data.get("winner_name")}
-        )
+        _finalize_match_record(match, {**data, "finish_reason": FINISH_REASON_NORMAL})
         became_finished = True
     elif not already_finished:
         requested = str(data.get("status") or "in_progress")
@@ -249,8 +248,10 @@ def update_umpire_match(match: Match, data: dict) -> dict:
 
 
 def finish_umpire_match(match: Match, data: dict) -> dict:
-    """Mark match as finished idempotently and publish completion."""
+    """Finish once. A later call can only pull the end back to an earlier tablet time."""
     if match.status == "finished":
+        if apply_tablet_finish_clock(match, data):
+            commit_writes()
         return match.to_dict()
     _finalize_match_record(match, data)
     commit_writes()

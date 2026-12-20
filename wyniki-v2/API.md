@@ -388,6 +388,7 @@ The umpire app's calls are explained in more detail in [UMPIRE_API.md](UMPIRE_AP
 | POST | `/api/umpire-heartbeat` | Receive periodic heartbeat from umpire tablet (battery, online status). |
 | GET | `/api/umpire/commands` | Long-poll pending director commands for the authorized tablet session. |
 | POST | `/api/umpire/commands/<command_id>/ack` | Drop a director command after the tablet applied it. |
+| POST | `/api/umpire/matches/reconcile` | Apply each tablet's final match state. One bad item does not fail the others. |
 
 ## umpire_devices_admin
 

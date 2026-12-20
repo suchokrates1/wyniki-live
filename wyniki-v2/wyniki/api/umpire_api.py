@@ -25,6 +25,7 @@ from ..services.umpire_match_service import (
     save_umpire_statistics,
     update_umpire_match,
 )
+from ..services.umpire_reconcile import ReconcileUnauthorized, reconcile_batch
 from ..services.umpire_overlay_sync import (
     _apply_umpire_put_sets as _apply_umpire_put_sets,
     _sync_court_match_timer_from_match as _sync_court_match_timer_from_match,
@@ -117,6 +118,39 @@ def finish_match(match_id: int):
     except Exception as e:
         rollback_writes()
         logger.error("match_finish_failed", error=str(e), exc_info=True)
+        return jsonify({"error": INTERNAL_ERROR}), 500
+
+
+def _reconcile_session():
+    """The same court-session gate as POST /matches, before any item is read."""
+    bound = court_id_from_bearer()
+    if bound:
+        return require_court_access(bound)
+    if request.headers.get("Authorization"):
+        return require_court_access("\x00")
+    return require_court_access("")
+
+
+@blueprint.route('/umpire/matches/reconcile', methods=['POST'])
+def reconcile_matches():
+    """Apply each tablet's final match state. One bad item does not fail the others."""
+    try:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or not isinstance(data.get("matches"), list):
+            return jsonify({"error": "Invalid payload"}), 400
+        items = data["matches"]
+        if len(items) > 50:
+            return jsonify({"error": "At most 50 matches"}), 400
+        gate = _reconcile_session()
+        if gate is not None:
+            return gate
+        return jsonify({"results": reconcile_batch(items)}), 200
+    except ReconcileUnauthorized as exc:
+        rollback_writes()
+        return exc.response
+    except Exception as e:
+        rollback_writes()
+        logger.error("reconcile_failed", error=str(e), exc_info=True)
         return jsonify({"error": INTERNAL_ERROR}), 500
 
 
