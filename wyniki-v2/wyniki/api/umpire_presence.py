@@ -1,5 +1,6 @@
 """Heartbeat and director-command delivery for the umpire tablet."""
 from flask import jsonify, request
+from werkzeug.exceptions import BadRequest
 
 from ..config import logger
 from ..db_models import utc_now_iso
@@ -20,7 +21,12 @@ def register(blueprint) -> None:
         Sent every ~2 min regardless of match state, so we always know
         tablet battery level even during breaks between matches.
         """
-        data = request.get_json() or {}
+        try:
+            data = request.get_json() or {}
+        except BadRequest:
+            return jsonify({"error": "Invalid payload"}), 400
+        if not isinstance(data, dict):
+            return jsonify({"error": "Invalid payload"}), 400
         kort_id = normalize_kort_id(data.get('court_id', ''))
         battery_level = data.get('battery_level')
         is_charging = data.get('is_charging')
@@ -121,9 +127,20 @@ def register(blueprint) -> None:
     @blueprint.route('/umpire/commands/<command_id>/ack', methods=['POST'])
     def ack_director_command(command_id: str):
         """Drop a director command after the tablet applied it."""
-        session_court_id = court_id_from_bearer() or normalize_kort_id(
-            (request.get_json(silent=True) or {}).get("court_id") or request.args.get("court_id")
-        )
+        # A bearer that already names the court never reads the body, matching
+        # ``court_id_from_bearer() or …get("court_id")`` on the previous handler.
+        session_court_id = court_id_from_bearer()
+        if not session_court_id:
+            raw = request.get_json(silent=True) or {}
+            if not isinstance(raw, dict):
+                session_court_id = normalize_kort_id(request.args.get("court_id"))
+                access_error = require_court_access(session_court_id)
+                if access_error:
+                    return access_error
+                return jsonify({"error": "Invalid payload"}), 400
+            session_court_id = normalize_kort_id(
+                raw.get("court_id") or request.args.get("court_id")
+            )
         access_error = require_court_access(session_court_id)
         if access_error:
             return access_error

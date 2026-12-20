@@ -22,6 +22,12 @@ def put_device(android_id: str):
     if denied:
         return denied
     payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        # A list or string has no field names, so the old handler treated it as a no-op update.
+        if isinstance(payload, (list, str)):
+            payload = {}
+        else:
+            return jsonify({"error": "Invalid payload"}), 400
     name = payload.get("name") if "name" in payload else None
     clear_alert = False
     alert = None

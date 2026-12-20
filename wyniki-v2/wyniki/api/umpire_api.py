@@ -36,6 +36,15 @@ from ..services.umpire_roster import (
     _flag_fields_from_person_payload as _flag_fields_from_person_payload,
     _mobile_player_payload_for_name as _mobile_player_payload_for_name,
 )
+from .umpire_request import (
+    create_payload_error,
+    event_match_id_error,
+    read_json_object,
+    statistics_match_id_error,
+    statistics_payload_error,
+    update_payload_error,
+    user_facing_value_error,
+)
 
 blueprint = Blueprint('umpire_api', __name__, url_prefix='/api')
 
@@ -48,12 +57,17 @@ INTERNAL_ERROR = "Internal error"
 def create_match():
     """Create new match on server."""
     try:
-        data = request.get_json(silent=True)
+        data, error = read_json_object()
+        if error:
+            return error
         if not data:
             return jsonify({"error": "Invalid payload"}), 400
         access_error = require_court_access(data.get("court_id"))
         if access_error:
             return access_error
+        bad = create_payload_error(data)
+        if bad:
+            return jsonify({"error": bad}), 400
         payload, status = create_umpire_match(data)
         return jsonify(payload), status
     except Exception as e:
@@ -87,10 +101,14 @@ def update_match(match_id: int):
             return access_error
         if not isinstance(data, dict) or not isinstance(data.get("score", {}), dict):
             return jsonify({"error": "Invalid payload"}), 400
+        bad = update_payload_error(data)
+        if bad:
+            return jsonify({"error": bad}), 400
         return jsonify(update_umpire_match(match, data)), 200
     except ValueError as e:
         rollback_writes()
-        return jsonify({"error": str(e)}), 400
+        logger.error("match_update_rejected", error=str(e), exc_info=True)
+        return jsonify({"error": user_facing_value_error(e)}), 400
     except Exception as e:
         rollback_writes()
         logger.error("match_update_failed", error=str(e), exc_info=True)
@@ -101,7 +119,8 @@ def update_match(match_id: int):
 def finish_match(match_id: int):
     """Mark match as finished."""
     try:
-        data = request.get_json(silent=True) or {}
+        raw = request.get_json(silent=True)
+        data = raw or {}
         match = get_row(Match, match_id)
         if not match:
             return jsonify({"error": "Match not found"}), 404
@@ -111,10 +130,13 @@ def finish_match(match_id: int):
                 logger.info("stale_finish_ack", match_id=match_id, match_court=match.court_id)
                 return jsonify(match.to_dict()), 200
             return access_error
+        if not isinstance(data, dict):
+            return jsonify({"error": "Invalid payload"}), 400
         return jsonify(finish_umpire_match(match, data)), 200
     except ValueError as e:
         rollback_writes()
-        return jsonify({"error": str(e)}), 400
+        logger.error("match_finish_rejected", error=str(e), exc_info=True)
+        return jsonify({"error": user_facing_value_error(e)}), 400
     except Exception as e:
         rollback_writes()
         logger.error("match_finish_failed", error=str(e), exc_info=True)
@@ -164,6 +186,9 @@ def receive_statistics():
         match_id = data.get("match_id")
         if not match_id:
             return jsonify({"error": "match_id required"}), 400
+        bad_id = statistics_match_id_error(data)
+        if bad_id:
+            return jsonify({"error": bad_id}), 400
         match = get_row(Match, match_id)
         if not match:
             return jsonify({"error": "Match not found"}), 404
@@ -173,6 +198,9 @@ def receive_statistics():
                 logger.info("stale_statistics_ack", match_id=match_id, match_court=match.court_id)
                 return jsonify({"message": "Statistics ignored (stale outbox)"}), 200
             return access_error
+        bad = statistics_payload_error(data)
+        if bad:
+            return jsonify({"error": bad}), 400
         payload, status = save_umpire_statistics(match, data)
         return jsonify(payload), status
     except Exception as e:
@@ -193,7 +221,15 @@ def log_match_event():
         return access_error
     if not kort_id:
         return jsonify({"error": "court_id required"}), 400
-    payload, status = process_umpire_match_event(kort_id, data)
+    bad_id = event_match_id_error(data)
+    if bad_id:
+        return jsonify({"error": bad_id}), 400
+    try:
+        payload, status = process_umpire_match_event(kort_id, data)
+    except Exception as e:
+        rollback_writes()
+        logger.error("match_event_failed", error=str(e), exc_info=True)
+        return jsonify({"error": INTERNAL_ERROR}), 500
     return jsonify(payload), status
 
 

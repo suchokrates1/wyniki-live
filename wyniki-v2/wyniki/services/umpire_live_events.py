@@ -11,6 +11,7 @@ from ..database import (
     latest_match_with_uuid,
     rollback_writes,
 )
+from ..api.umpire_request import event_payload_error
 from ..db_models import Match, utc_now_iso
 from .court_manager import STATE_LOCK, ensure_court_state
 from .device_alerts import battery_percent
@@ -113,6 +114,11 @@ def process_umpire_match_event(kort_id: str, data: dict) -> tuple[dict, int]:
             kort=kort_id,
         )
         return {"success": True, "match_finished": True}, 200
+
+    # Score fields below are unused when the event is ignored as stale or finished.
+    bad = event_payload_error(data)
+    if bad:
+        return {"error": bad}, 400
 
     court_state = ensure_court_state(kort_id)
     with STATE_LOCK:
