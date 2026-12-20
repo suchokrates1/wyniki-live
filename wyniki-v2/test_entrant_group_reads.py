@@ -41,7 +41,7 @@ def _played(conn, p1, p2, winner, sets=(2, 0), **ids):
 
 
 def _table(group_id):
-    from wyniki.database.brackets import get_full_bracket
+    from wyniki.database.bracket_read import get_full_bracket
 
     group = next(g for g in get_full_bracket(50)["groups"] if g["id"] == group_id)
     return [(row["name"], row["wins"], row["played"]) for row in group["standings"]]

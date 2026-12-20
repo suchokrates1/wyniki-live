@@ -134,7 +134,7 @@ def test_a_decided_slot_without_ids_does_not_block_the_swap(conn):
 
 
 def test_knockout_sets_come_from_the_entrants_match(conn):
-    from wyniki.database.brackets import get_full_bracket
+    from wyniki.database.bracket_read import get_full_bracket
 
     _, anna = _person(conn, ANNA)
     _, ewa = _person(conn, EWA)

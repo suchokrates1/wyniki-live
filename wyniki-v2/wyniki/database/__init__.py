@@ -120,9 +120,11 @@ from .brackets import (
     correct_knockout_result,
     knockout_correction_blocker,
     swap_knockout_players,
+    generate_knockout_from_standings,
+)
+from .bracket_read import (
     _detect_knockout_result,
     get_full_bracket,
-    generate_knockout_from_standings,
 )
 
 from .categories import (
