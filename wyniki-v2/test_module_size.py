@@ -21,7 +21,7 @@ NEW_MODULE_LIMIT = 300
 
 # Frozen on 2026-10-02. Not a target.
 RECORDED_LINES = {
-    "wyniki/database/brackets.py": 2027,
+    "wyniki/database/brackets.py": 1775,
     "wyniki/database/schedule.py": 1839,
     "frontend/index.html": 1062,
     "frontend/office.html": 1702,
