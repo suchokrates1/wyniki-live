@@ -94,6 +94,7 @@ def test_request_handlers_do_not_hold_the_orm_session():
         PACKAGE / "services" / "office_result_input.py",
         PACKAGE / "services" / "office_dashboard.py",
         PACKAGE / "services" / "office_result_create.py",
+        PACKAGE / "services" / "office_result_edit.py",
     ]:
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
             if SESSION.search(line):

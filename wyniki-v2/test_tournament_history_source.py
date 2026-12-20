@@ -2,7 +2,7 @@
 import json
 
 from wyniki.services.office_result_create import _create_office_group_match
-from wyniki.services.office_workflow import _update_office_match
+from wyniki.services.office_result_edit import _update_office_match
 
 CORRECTED = [
     {"set_number": 1, "player1_games": 4, "player2_games": 1},

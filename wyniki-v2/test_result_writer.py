@@ -253,7 +253,7 @@ def _play(app, kind: str, entry: str) -> tuple[dict, dict]:
         _create_office_group_match,
         _create_office_knockout_match,
     )
-    from wyniki.services.office_workflow import _update_office_match
+    from wyniki.services.office_result_edit import _update_office_match
 
     tournament_id, group_id, slot, payload = _prepare(app, kind)
     players = (payload["player1_name"], payload["player2_name"])

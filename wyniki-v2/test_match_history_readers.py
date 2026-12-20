@@ -106,7 +106,7 @@ def test_an_office_correction_updates_the_match(full_app_with_temp_db):
     """Correcting a finished match updates that match."""
     from wyniki import database
     from wyniki.db_models import Match, db
-    from wyniki.services.office_workflow import _update_office_match
+    from wyniki.services.office_result_edit import _update_office_match
 
     tournament_id = _cup(database, "Correction Cup")
     group_id = _group(database, tournament_id, MAJA, HANIA, ZOSIA)
