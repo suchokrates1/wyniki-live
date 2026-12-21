@@ -182,7 +182,7 @@
                   <div class="competitor-name" x-text="formatCompetitorName(entry.player2_name || '—')"></div>
                 </div>
                 <p class="office-hint office-inspector__preview" x-show="autoIsPreview()" x-text="ot('planning.inspectorPreviewHint')"></p>
-                <dl class="office-inspector__forecast text-xs text-slate-600 grid grid-cols-[auto,1fr] gap-x-2 gap-y-0.5" x-show="planningPredictedLabel(entry) || planningForecastLabel(entry)">
+                <dl class="office-inspector__forecast text-xs text-slate-600 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5" x-show="planningPredictedLabel(entry) || planningForecastLabel(entry)">
                   <template x-if="planningPredictedLabel(entry)">
                     <div class="contents">
                       <dt class="font-semibold" x-text="ot('planning.predictedDuration')"></dt>

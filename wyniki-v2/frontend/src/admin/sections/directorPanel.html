@@ -58,7 +58,7 @@
                         x-text="directorForm[side.key] && directorForm[side.key] !== '-' ? directorForm[side.key] : 'Wybierz z listy zawodników'"></span>
                       <span class="opacity-40 text-xs">▾</span>
                     </button>
-                    <div x-show="directorPlayerPicker === side.n" x-cloak class="absolute left-0 right-0 z-[60] mt-1 overflow-hidden rounded-lg border border-base-300 bg-base-100 shadow-xl">
+                    <div x-show="directorPlayerPicker === side.n" x-cloak class="absolute left-0 right-0 z-60 mt-1 overflow-hidden rounded-lg border border-base-300 bg-base-100 shadow-xl">
                       <div class="border-b border-base-300 p-2">
                         <input type="search" :data-director-player-search="side.n" autocomplete="off" placeholder="Szukaj nazwiska…"
                           class="input input-sm input-bordered w-full"

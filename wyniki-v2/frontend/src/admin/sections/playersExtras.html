@@ -26,7 +26,7 @@
                       <p class="text-sm mb-2" x-show="item.decision" x-text="classReviewDecisionText(item)"></p>
                       <template x-if="!item.decision && classReviewDraft[item.global_player_id]">
                         <div class="flex flex-wrap gap-x-6 gap-y-2 items-center">
-                          <label class="flex items-center gap-2 min-h-[2.25rem] cursor-pointer">
+                          <label class="flex items-center gap-2 min-h-9 cursor-pointer">
                             <input type="radio" class="radio radio-sm" :name="'class_decision_'+item.global_player_id" value="reclassify" x-model="classReviewDraft[item.global_player_id].decision">
                             <span>Zmiana kategorii na</span>
                           </label>
@@ -35,11 +35,11 @@
                                   :disabled="classReviewDraft[item.global_player_id].decision !== 'reclassify'">
                             <option value="B1">B1</option><option value="B2">B2</option><option value="B3">B3</option><option value="B4">B4</option>
                           </select>
-                          <label class="flex items-center gap-2 min-h-[2.25rem] cursor-pointer" x-show="item.hint !== 'reclassification_required'">
+                          <label class="flex items-center gap-2 min-h-9 cursor-pointer" x-show="item.hint !== 'reclassification_required'">
                             <input type="radio" class="radio radio-sm" :name="'class_decision_'+item.global_player_id" value="play_up" x-model="classReviewDraft[item.global_player_id].decision">
                             <span>Gra w wy&#380;szej kategorii (kategoria zawodnika bez zmian)</span>
                           </label>
-                          <label class="flex items-center gap-2 min-h-[2.25rem] cursor-pointer">
+                          <label class="flex items-center gap-2 min-h-9 cursor-pointer">
                             <input type="radio" class="radio radio-sm" :name="'class_decision_'+item.global_player_id" value="skip" x-model="classReviewDraft[item.global_player_id].decision">
                             <span>Pomi&#324;</span>
                           </label>
