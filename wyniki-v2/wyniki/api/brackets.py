@@ -19,7 +19,7 @@ from wyniki.database import (
 )
 from wyniki.utils import json_no_cache as _json_no_cache
 from .public_tournament import active_public_tournament_id, public_tournament_or_404, resolve_requested_stage
-from .request_series import current_series_id
+from .request_series import current_series_id, series_on_this_host
 
 # Public API
 bracket_public_bp = Blueprint('bracket_public', __name__, url_prefix='/api/tournament')
@@ -123,7 +123,7 @@ def public_tournament_list():
         d = dict(tournament)
         d.pop('access_key', None)
         d['player_count'] = len(fetch_players(tournament['id']))
-        d['series'] = series_by_tournament.get(int(tournament['id']), [])
+        d['series'] = series_on_this_host(series_by_tournament.get(int(tournament['id']), []))
         result.append(d)
     return _json_no_cache(result)
 

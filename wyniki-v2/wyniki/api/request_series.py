@@ -29,6 +29,14 @@ def tournament_on_this_host(tournament_id: int) -> bool:
     return tournament_in_series(int(tournament_id), [series_id])
 
 
+def series_on_this_host(series: list[dict]) -> list[dict]:
+    """On a series host, keep only that series. Any other host leaves the list as it is."""
+    series_id = current_series_id()
+    if series_id is None:
+        return series
+    return [item for item in series if int(item.get("id") or 0) == int(series_id)]
+
+
 class SeriesCourtGate:
     """Courts of one series, refreshed every few seconds so a live stream can see attachments."""
 

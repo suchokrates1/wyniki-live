@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import date, timedelta
 
 import pytest
 
@@ -392,7 +393,13 @@ def test_an_office_knockout_result_keeps_the_slots_entrants(full_app_with_temp_d
 
     app = full_app_with_temp_db
     with app.app_context():
-        tournament_id = database.insert_tournament("Namesake Cup", "2026-12-01", "2026-12-20", active=True)
+        today = date.today()
+        tournament_id = database.insert_tournament(
+            "Namesake Cup",
+            (today - timedelta(days=1)).isoformat(),
+            (today + timedelta(days=1)).isoformat(),
+            active=True,
+        )
 
         def person(name):
             player_id = database.insert_player(tournament_id, name, "B1", "PL")

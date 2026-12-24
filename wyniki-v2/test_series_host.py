@@ -363,6 +363,75 @@ def test_players_and_profiles_stay_inside_the_series(world):
     assert _get(client, f"/api/players/{world['shared_north']}/profile", HOST).status_code == 200
 
 
+def test_the_main_site_and_a_name_without_a_dot_are_rejected(world, monkeypatch):
+    from wyniki.config import settings
+
+    monkeypatch.setattr(settings, "mail_base_url", "https://main.example")
+    client = world["client"]
+    north = world["north"]
+    for host in ("main.example", "www.main.example", "https://main.example", "localhost"):
+        refused = client.put(f"/admin/api/series/{north}", json={"host": host})
+        assert refused.status_code == 400, host
+    listed = next(item for item in client.get("/admin/api/series").get_json() if item["id"] == north)
+    assert listed["host"] == HOST
+
+
+def test_a_www_host_is_stored_without_www(world):
+    client = world["client"]
+    north, south = world["north"], world["south"]
+    stored = client.put(f"/admin/api/series/{north}", json={"host": f"www.{HOST}"})
+    assert stored.status_code == 200
+    assert stored.get_json()["host"] == HOST
+    taken = client.patch(f"/admin/api/series/{south}", json={"host": f"www.{HOST}"})
+    assert taken.status_code == 409
+    taken_bare = client.patch(f"/admin/api/series/{south}", json={"host": HOST})
+    assert taken_bare.status_code == 409
+    assert _ids(_get(client, "/api/tournament/list", HOST).get_json()) == {world["north_tid"]}
+    assert _ids(_get(client, "/api/tournament/list", f"www.{HOST}").get_json()) == {world["north_tid"]}
+
+
+def test_a_tournament_in_two_series_shows_only_this_host_series(world):
+    database = world["database"]
+    from wyniki.database import series as series_db
+
+    both_tid = database.insert_tournament("Shared Open", "2026-06-07", "2026-06-08", active=True, city="Shared")
+    series_db.attach_tournament(world["north"], both_tid)
+    series_db.attach_tournament(world["south"], both_tid)
+    with database.db_conn() as conn:
+        conn.execute("UPDATE series SET logo_path = 'north.png' WHERE id = ?", (world["north"],))
+        conn.execute("UPDATE series SET logo_path = 'south.png' WHERE id = ?", (world["south"],))
+        conn.commit()
+    database.set_tournament_active_state(world["north_tid"], False)
+    database.set_tournament_active_state(world["south_tid"], False)
+    database.create_tournament_courts(both_tid, 1)
+
+    client = world["client"]
+    listed = next(row for row in _get(client, "/api/tournament/list", HOST).get_json() if int(row["id"]) == both_tid)
+    assert [item["id"] for item in listed["series"]] == [world["north"]]
+    assert [item["name"] for item in listed["series"]] == ["North Tour"]
+    assert [item["logo_path"] for item in listed["series"]] == ["north.png"]
+    assert "South Tour" not in {item["name"] for item in listed["series"]}
+    assert "south.png" not in {item["logo_path"] for item in listed["series"]}
+
+    open_list = next(row for row in client.get("/api/tournament/list").get_json() if int(row["id"]) == both_tid)
+    unknown = next(
+        row for row in _get(client, "/api/tournament/list", "unknown.example").get_json() if int(row["id"]) == both_tid
+    )
+    assert {item["id"] for item in open_list["series"]} == {world["north"], world["south"]}
+    assert unknown["series"] == open_list["series"]
+    assert {item["name"] for item in open_list["series"]} == {"North Tour", "South Tour"}
+    assert {item["logo_path"] for item in open_list["series"]} == {"north.png", "south.png"}
+
+    scoped = _get(client, "/api/snapshot", HOST).get_json()
+    today = client.get("/api/snapshot").get_json()
+    unknown_snap = _get(client, "/api/snapshot", "unknown.example").get_json()
+    assert [item["id"] for item in scoped["tournament_series"]] == [world["north"]]
+    assert [item["name"] for item in scoped["tournament_series"]] == ["North Tour"]
+    assert [item["logo_path"] for item in scoped["tournament_series"]] == ["north.png"]
+    assert unknown_snap == today
+    assert {item["id"] for item in today["tournament_series"]} == {world["north"], world["south"]}
+
+
 def test_host_validation_duplicate_clear_www_and_port(world):
     client = world["client"]
     north, south = world["north"], world["south"]

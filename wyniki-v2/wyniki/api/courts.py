@@ -6,7 +6,7 @@ from ..database import first_row_where, get_row
 from ..db_models import Match, MatchStatistics, Player, Tournament
 from ..config import logger
 from ..utils import json_no_cache as _json_no_cache
-from .request_series import current_series_id
+from .request_series import current_series_id, series_on_this_host
 
 blueprint = Blueprint('courts', __name__, url_prefix='/api')
 
@@ -45,9 +45,7 @@ def snapshot():
             tournament_names[0] if len(tournament_names) == 1
             else get_active_tournament_name(public_only=True, series_id=series_id)
         )
-        series = _active_series(series_id)
-        if series_id is not None:
-            series = [item for item in series if int(item.get("id") or 0) == int(series_id)]
+        series = series_on_this_host(_active_series(series_id))
         return _json_no_cache({
             "courts": courts_data,
             "tournament_name": tournament_name,

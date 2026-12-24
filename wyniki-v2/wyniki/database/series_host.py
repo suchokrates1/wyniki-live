@@ -1,9 +1,10 @@
 """The hostname a series owns, and the lookups that turn a host into that series.
 
-Stored hosts are lower case, with no scheme, port, path or trailing dot. An empty
-host means the series is not bound to a name. Lookup uses the host as given: a
-leading www. is tried as well, so www.tour.example finds the series stored as
-tour.example. A failed lookup raises; callers must not treat that as "no series".
+Stored hosts are lower case, with no scheme, port, path, trailing dot or leading
+www. An empty host means the series is not bound to a name. Lookup strips a
+leading www. as well, so www.tour.example finds the series stored as tour.example.
+The main site's own address is not a series host. A failed lookup raises; callers
+must not treat that as "no series".
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ class HostTaken(ValueError):
 
 
 def normalize_series_host(value: Any) -> str:
-    """Lower case, no scheme, no port, no path, no trailing dot. Empty stays empty."""
+    """Lower case, no scheme, no port, no path, no trailing dot, no leading www. Empty stays empty."""
     text = str(value or "").strip().lower()
     if not text:
         return ""
@@ -39,7 +40,17 @@ def normalize_series_host(value: Any) -> str:
         host, port = text.rsplit(":", 1)
         if port.isdigit():
             text = host
-    return text.rstrip(".")
+    host = text.rstrip(".")
+    if host.startswith("www.") and len(host) > 4:
+        host = host[4:]
+    return host
+
+
+def _main_site_host() -> str:
+    """The host of the main site, from settings. Empty when that address is unset."""
+    from ..config import settings
+
+    return normalize_series_host(settings.mail_base_url)
 
 
 def validate_series_host(value: Any) -> str:
@@ -49,16 +60,19 @@ def validate_series_host(value: Any) -> str:
         if str(value or "").strip() == "":
             return ""
         raise InvalidHost(value)
-    if len(host) > 253 or " " in host or ":" in host:
+    if len(host) > 253 or " " in host or ":" in host or "." not in host:
         raise InvalidHost(host)
     labels = host.split(".")
     if not labels or any(not _LABEL.fullmatch(label) for label in labels):
+        raise InvalidHost(host)
+    main = _main_site_host()
+    if main and host == main:
         raise InvalidHost(host)
     return host
 
 
 def host_without_port(request_host: str) -> str:
-    """Flask's request.host, lower case, without the port or a trailing dot."""
+    """Flask's request.host, lower case, without the port, a trailing dot or a leading www."""
     return normalize_series_host(request_host)
 
 
