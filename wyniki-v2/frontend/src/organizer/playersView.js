@@ -4,6 +4,11 @@
  * pasting a whole entry list. Messages are text keys; the app translates them with t().
  */
 import { call, CallError } from './api.js';
+import {
+  importPreviewOffersAi,
+  mergeImportPreviewPlayers,
+  snapshotImportPlayers,
+} from '../shared/playerImportAi.js';
 
 export const CLASSES = ['B1', 'B2', 'B3', 'B4'];
 export const GENDERS = [{ value: 'M', key: 'genderM' }, { value: 'K', key: 'genderK' }];
@@ -27,6 +32,9 @@ export function createPlayersView() {
     editing: null,
     importText: '',
     importPreview: null,
+    importPreviewBaseline: [],
+    importAiBusy: false,
+    importAiStatus: null,
     playersMessage: null,
     playersError: null,
     _searchTimer: null,
@@ -34,6 +42,7 @@ export function createPlayersView() {
     classes() { return CLASSES; },
     genders() { return GENDERS; },
     person(row) { return personLine(row, (key) => this.ot(key)); },
+    importPreviewOffersAi() { return importPreviewOffersAi(this.importPreview); },
 
     async _players(work, success = null) {
       this.playersError = null;
@@ -129,15 +138,45 @@ export function createPlayersView() {
         this.playersError = note('pasteList');
         return;
       }
+      this.importAiStatus = null;
       await this._players(async () => {
         this.importPreview = await call(`/organizer/api/tournaments/${this.t.id}/players/parse-import`, 'POST', { text: this.importText });
+        this.importPreviewBaseline = snapshotImportPlayers(this.importPreview.players);
       });
+    },
+
+    async improveImportWithAi() {
+      if (!this.importText.trim() || !this.importPreview || this.importAiBusy) return;
+      this.importAiBusy = true;
+      this.importAiStatus = note('importAiWorking');
+      this.playersError = null;
+      try {
+        const payload = await call(`/organizer/api/tournaments/${this.t.id}/players/parse-import`, 'POST', {
+          text: this.importText,
+          use_ai: true,
+          players: this.importPreview.players,
+        });
+        if (payload.ai_error) {
+          this.importAiStatus = note('importAiFailed');
+          return;
+        }
+        const players = mergeImportPreviewPlayers(this.importPreview.players, payload.players, this.importPreviewBaseline);
+        this.importPreview = { ...payload, players, count: players.length };
+        this.importAiStatus = note('importAiDone');
+      } catch (error) {
+        this.importAiStatus = note('importAiFailed');
+        this.playersError = error instanceof CallError ? note(error.key, error.vars) : note('genericError');
+      } finally {
+        this.importAiBusy = false;
+      }
     },
 
     async confirmImport() {
       await this._players(async () => {
         const body = await call(`/organizer/api/tournaments/${this.t.id}/players/bulk`, 'POST', { players: this.importPreview.players });
         this.importPreview = null;
+        this.importPreviewBaseline = [];
+        this.importAiStatus = null;
         this.importText = '';
         await this.loadEntries();
         return note('imported', { n: body.count });

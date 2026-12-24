@@ -100,9 +100,14 @@
               <div class="adm-row__meta" x-text="person(row) + ((row.warnings || []).length ? ' · ' + ot('checkThis', { list: row.warnings.join(', ') }) : '')"></div></div></li>
           </template>
         </ul>
+        <div class="adm-card__footer" x-show="importPreviewOffersAi()">
+          <button type="button" class="adm-btn" @click="improveImportWithAi()" :disabled="importAiBusy" x-text="ot('importAiFix')"></button>
+        </div>
+        <p class="adm-card__hint" x-show="importPreviewOffersAi()" x-text="ot('importAiHint')"></p>
+        <p class="org-note" role="status" aria-live="polite" x-show="importAiStatus" x-text="say(importAiStatus)"></p>
         <div class="adm-card__footer">
           <button type="button" class="adm-btn adm-btn--primary" @click="confirmImport()" x-text="ot('addAll')"></button>
-          <button type="button" class="adm-btn adm-btn--quiet" @click="importPreview = null" x-text="ot('cancel')"></button>
+          <button type="button" class="adm-btn adm-btn--quiet" @click="importPreview = null; importAiStatus = null" x-text="ot('cancel')"></button>
         </div>
       </div>
     </template>

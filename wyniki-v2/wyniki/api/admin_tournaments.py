@@ -249,7 +249,7 @@ def delete_player_route(tournament_id: int, player_id: int):
 
 @blueprint.route('/<int:tournament_id>/players/parse-import', methods=['POST'])
 def parse_import_players(tournament_id: int):
-    """Parse free-form tournament player import text and return preview data."""
+    """Parse player import text locally; use_ai true asks Gemini only about unclear names."""
     _, error = _require_tournament(tournament_id, active_only=True)
     if error:
         return error

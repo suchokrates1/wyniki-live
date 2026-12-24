@@ -1,4 +1,3 @@
-import json
 from lifecycle_helpers import app_with_temp_db  # noqa: F401
 
 
@@ -190,79 +189,31 @@ def test_player_import_preview_splits_b34_by_gender_without_mixed_config(app_wit
     }
 
 
-def test_player_import_preview_uses_ai_to_fill_missing_country(app_with_temp_db, monkeypatch):
+def test_player_import_preview_does_not_guess_a_missing_country(app_with_temp_db, monkeypatch):
     from wyniki import database
     from wyniki.api import admin_tournaments
+    from wyniki.api import player_import_ai
 
     tournament_id = database.insert_tournament("Import AI Cup", "2026-05-22", "2026-05-24", active=True)
 
     monkeypatch.setattr(admin_tournaments.settings, 'import_players_ai_api_key', 'test-key')
-    monkeypatch.setattr(admin_tournaments.settings, 'import_players_ai_model', 'gemini-2.5-flash')
-    monkeypatch.setattr(admin_tournaments.settings, 'import_players_ai_timeout_seconds', 5)
+    calls = []
 
-    class FakeResponse:
-        def raise_for_status(self):
-            return None
+    def fake_post(*_args, **_kwargs):
+        calls.append(True)
+        raise AssertionError('default preview must not call Gemini')
 
-        def json(self):
-            return {
-                "candidates": [
-                    {
-                        "content": {
-                            "parts": [
-                                {
-                                    "text": json.dumps(
-                                        {
-                                            "players": [
-                                                {
-                                                    "line_number": 1,
-                                                    "first_name": "Jan",
-                                                    "last_name": "Kowalski",
-                                                    "category": "B1",
-                                                    "gender": "M",
-                                                    "country": "PL",
-                                                    "notes": "Likely Polish player",
-                                                },
-                                                {
-                                                    "line_number": 2,
-                                                    "first_name": "Anna",
-                                                    "last_name": "Nowak",
-                                                    "category": "B1",
-                                                    "gender": "K",
-                                                    "country": "PL",
-                                                    "notes": "Likely Polish player",
-                                                },
-                                            ]
-                                        }
-                                    )
-                                }
-                            ]
-                        }
-                    }
-                ]
-            }
-
-    def fake_post(url, json=None, timeout=None, headers=None):
-        assert 'gemini-2.5-flash:generateContent' in url
-        # the key goes in a header; in the address it would reach the logs with every error
-        assert 'test-key' not in url
-        assert headers == {'x-goog-api-key': 'test-key'}
-        assert json['generationConfig']['responseMimeType'] == 'application/json'
-        assert timeout == 5
-        return FakeResponse()
-
-    from wyniki.api import player_import
-
-    monkeypatch.setattr(player_import.requests, 'post', fake_post)
+    monkeypatch.setattr(player_import_ai.requests, 'post', fake_post)
 
     response = app_with_temp_db.test_client().post(
         f"/admin/api/tournaments/{tournament_id}/players/parse-import",
-        json={"text": "Jan Kowalski B1M\nAnna Nowak B1K"},
+        json={"text": "Mira Ostrowska B1M\nEwa Nowak B1K"},
     )
 
     assert response.status_code == 200
     payload = response.get_json()
     assert payload['count'] == 2
-    assert [player['country'] for player in payload['players']] == ['PL', 'PL']
-    assert all(player['ai_assisted'] is True for player in payload['players'])
-    assert all(player['warnings'] == [] for player in payload['players'])
+    assert [player['country'] for player in payload['players']] == ['', '']
+    assert calls == []
+    assert payload['ai_available'] is True
+    assert payload['ai_offered'] is False

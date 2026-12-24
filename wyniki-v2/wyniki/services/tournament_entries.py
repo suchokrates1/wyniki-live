@@ -13,9 +13,9 @@ from ..api.player_import import (
     _normalize_import_category,
     _normalize_import_country,
     _normalize_import_gender,
-    _parse_import_players_with_ai,
     _summarize_import_players,
 )
+from ..api.player_import_ai import import_ai_available, parse_import_players, parse_use_ai_flag
 from ..config import logger
 from ..database import (
     add_row,
@@ -74,15 +74,30 @@ def parse_import(tournament_id: int, data: dict[str, Any]) -> Result:
     text = data.get('text', '')
     if not text:
         return {"error": "No text provided"}, 400
-    players_data = _parse_import_players_with_ai(text, get_planning_mixed_bands(tournament_id))
+    use_ai, flag_error = parse_use_ai_flag(data)
+    if flag_error:
+        return flag_error, 400
+    mixed = get_planning_mixed_bands(tournament_id)
+    players_data, ai_error = parse_import_players(
+        text,
+        mixed,
+        use_ai=use_ai,
+        preview_players=data.get('players') if use_ai else None,
+    )
     if not players_data:
         return {"error": "No valid players found"}, 400
+    unclear = sum(1 for player in players_data if player.get('needs_ai'))
+    ai_available = import_ai_available()
     return {
         'players': players_data,
         'tournament_categories': fetch_tournament_categories(tournament_id),
         'summary': _summarize_import_players(players_data),
         'needs_attention_count': sum(1 for player in players_data if player.get('warnings')),
         'count': len(players_data),
+        'ai_available': ai_available,
+        'ai_offered': bool(ai_available and unclear),
+        'ai_unclear_count': unclear,
+        'ai_error': ai_error,
     }, 200
 
 

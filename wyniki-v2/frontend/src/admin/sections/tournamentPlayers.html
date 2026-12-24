@@ -88,7 +88,12 @@
     <dialog x-ref="importPreviewModal" class="modal">
       <div class="modal-box max-w-6xl">
         <h3 class="font-bold text-lg">Podsumowanie importu graczy</h3>
-        <p class="text-sm opacity-70 mt-2">Podzia&#322; dotyczy grup startowych typu <span class="font-mono">B1K</span>, <span class="font-mono">B1M</span>, <span class="font-mono">B2K</span>. Gemini mo&#380;e uzupe&#322;ni&#263; brakuj&#261;ce dane, a przed zatwierdzeniem mo&#380;esz poprawi&#263; ka&#380;dy wpis albo usun&#261;&#263; b&#322;&#281;dny wiersz.</p>
+        <p class="text-sm opacity-70 mt-2">Podzia&#322; dotyczy grup startowych typu <span class="font-mono">B1K</span>, <span class="font-mono">B1M</span>, <span class="font-mono">B2K</span>. Przed zatwierdzeniem mo&#380;esz poprawi&#263; ka&#380;dy wpis albo usun&#261;&#263; b&#322;&#281;dny wiersz.</p>
+        <div class="mt-3" x-show="importPreviewOffersAi()">
+          <button type="button" class="btn btn-sm" @click="improveImportWithAi()" :disabled="importAiBusy">Popraw z pomocą AI</button>
+          <p class="text-sm mt-2">Do Google zostaną wysłane tylko niejasne wiersze, bez kategorii B1–B4.</p>
+        </div>
+        <p class="text-sm mt-2" role="status" aria-live="polite" x-text="importAiStatus"></p>
 
         <div class="stats stats-vertical lg:stats-horizontal shadow-sm mt-4 w-full">
           <div class="stat">
