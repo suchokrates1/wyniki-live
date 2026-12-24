@@ -32,13 +32,23 @@ def _html_page(filename: str):
 @blueprint.route('/')
 def index():
     """Serve main page."""
+    from .series_web import branded_index, vary_host
+
     response = _html_page('index.html')
+    response.direct_passthrough = False
+    html = response.get_data(as_text=True)
+    branded = branded_index(STATIC_DIR, html)
+    if branded is not None:
+        html = branded.get_data(as_text=True)
+        response = branded
     features = public_feature_list()
     if features:
-        response.direct_passthrough = False
-        html = response.get_data(as_text=True)
         meta = f'<meta name="bt-features" content="{" ".join(features)}">'
-        response.set_data(html.replace('</head>', f'{meta}\n</head>', 1))
+        html = html.replace('</head>', f'{meta}\n</head>', 1)
+        response.set_data(html)
+    elif branded is not None:
+        response.set_data(html)
+    vary_host(response)
     return response
 
 
@@ -115,10 +125,15 @@ def umpire_icons(filename):
 
 @blueprint.route('/site.webmanifest')
 def site_manifest():
+    from .series_web import branded_manifest, vary_host
+
+    branded = branded_manifest(STATIC_DIR)
+    if branded is not None:
+        return branded
     response = send_from_directory(STATIC_DIR, 'site.webmanifest')
     response.headers['Content-Type'] = 'application/manifest+json'
     response.headers['Cache-Control'] = 'no-cache'
-    return response
+    return vary_host(response)
 
 
 @blueprint.route('/site-sw.js')
@@ -133,9 +148,14 @@ def site_service_worker():
 
 @blueprint.route('/site-icons/<path:filename>')
 def site_icons(filename):
-    response = send_from_directory(STATIC_DIR / 'site-icons', filename)
-    response.headers['Cache-Control'] = 'public, max-age=300, must-revalidate'
-    return response
+    from .series_web import branded_icon
+
+    def built():
+        response = send_from_directory(STATIC_DIR / 'site-icons', filename)
+        response.headers['Cache-Control'] = 'public, max-age=300, must-revalidate'
+        return response
+
+    return branded_icon(STATIC_DIR, filename, built)
 
 
 @blueprint.route('/privacy')
@@ -182,10 +202,15 @@ def overlay_page(overlay_id, tournament_slot=None):
 
 @blueprint.route('/favicon.svg')
 def favicon():
-    response = send_from_directory(STATIC_DIR / 'brand', 'favicon.svg')
-    response.headers['Content-Type'] = 'image/svg+xml'
-    response.headers['Cache-Control'] = 'public, max-age=86400'
-    return response
+    from .series_web import branded_icon
+
+    def built():
+        response = send_from_directory(STATIC_DIR / 'brand', 'favicon.svg')
+        response.headers['Content-Type'] = 'image/svg+xml'
+        response.headers['Cache-Control'] = 'public, max-age=86400'
+        return response
+
+    return branded_icon(STATIC_DIR, 'favicon.svg', built)
 
 
 @blueprint.route('/brand/<path:filename>')
@@ -197,7 +222,7 @@ def brand_assets(filename):
 
 # Pictures uploaded through the panels live next to the database; only these folders are public
 # (player photos are shown on the public profile).
-PUBLIC_DATA_FOLDERS = frozenset({'series-logos', 'tournament-logos', 'photos'})
+PUBLIC_DATA_FOLDERS = frozenset({'series-logos', 'series-icons', 'tournament-logos', 'photos'})
 
 
 @blueprint.route('/data/name-audio/<int:global_id>.mp3')

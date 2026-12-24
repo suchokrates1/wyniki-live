@@ -20,6 +20,10 @@ _LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 class InvalidHost(ValueError):
     """The value cannot be stored as a series host."""
 
+    def __init__(self, value: Any, reason: str = "Invalid host"):
+        super().__init__(value)
+        self.reason = reason
+
 
 class HostTaken(ValueError):
     """Another series already owns this host."""
@@ -67,7 +71,7 @@ def validate_series_host(value: Any) -> str:
         raise InvalidHost(host)
     main = _main_site_host()
     if main and host == main:
-        raise InvalidHost(host)
+        raise InvalidHost(host, "Host is the main site")
     return host
 
 

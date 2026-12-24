@@ -1,4 +1,4 @@
-const CACHE = 'site-pwa-v1';
+const CACHE = 'site-pwa-v2';
 // Only ever drop our own caches. The umpire PWA lives on the same origin with its
 // own worker and its own `umpire-pwa-*` cache; wiping everything took its offline
 // shell down whenever someone opened the public page in the same browser.

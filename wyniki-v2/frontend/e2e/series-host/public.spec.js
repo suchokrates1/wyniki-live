@@ -1,0 +1,44 @@
+/**
+ * The public page on a series host wears that series' brand, and axe finds no
+ * WCAG A/AA violations on desktop and phone, light and dark.
+ */
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+import { ANALYTICS_CONSENT_KEY } from '../../src/consent/analytics.js';
+import { STORAGE_KEY as INSTALL_HINT_KEY } from '../../src/modules/iosInstallHint.js';
+
+async function open(page, theme) {
+  await page.addInitScript(({ consentKey, hintKey }) => {
+    try {
+      localStorage.setItem('lang', 'pl');
+      localStorage.setItem(consentKey, 'rejected');
+      localStorage.setItem(hintKey, '1');
+    } catch { /* private mode */ }
+  }, { consentKey: ANALYTICS_CONSENT_KEY, hintKey: INSTALL_HINT_KEY });
+  await page.emulateMedia({ colorScheme: theme });
+  await page.goto('/?lang=pl');
+  await expect(page.locator('.tab-bar')).toBeVisible();
+}
+
+test('the series host shows North Tour, not the main-site brand', async ({ page }, testInfo) => {
+  const theme = testInfo.project.name.includes('dark') ? 'dark' : 'light';
+  await open(page, theme);
+  await expect(page).toHaveTitle(/North Tour/);
+  await expect(page.locator('h1.header-title')).toContainText('North Tour');
+  await expect(page.locator('h1.header-title')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Dla organizatorów' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Polityka prywatności' })).toBeVisible();
+  await expect(page.locator('.vm-footer__powered')).toContainText('Technologia');
+  await expect(page.getByRole('link', { name: /Vest Media/ })).toBeVisible();
+  const manifest = await page.evaluate(async () => (await fetch('/site.webmanifest')).json());
+  expect(manifest).toMatchObject({ name: 'North Tour', short_name: 'North' });
+});
+
+test('the series-host public page passes axe', async ({ page }, testInfo) => {
+  const theme = testInfo.project.name.includes('dark') ? 'dark' : 'light';
+  await open(page, theme);
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+});

@@ -58,9 +58,59 @@
           <label class="adm-field__label" :for="'adm-series-courts-' + item.id">Korty w turnieju (0 = bez limitu)</label>
           <input class="adm-input" type="number" min="0" :id="'adm-series-courts-' + item.id" x-model.number="item.max_courts">
         </div>
+        <div class="adm-field">
+          <label class="adm-field__label" :for="'adm-series-host-' + item.id">Domena strony serii</label>
+          <input class="adm-input" :id="'adm-series-host-' + item.id" x-model="item.host" placeholder="tour.example" autocomplete="off">
+        </div>
+        <div class="adm-field">
+          <label class="adm-field__label" :for="'adm-series-short-' + item.id">Krótka nazwa</label>
+          <input class="adm-input" :id="'adm-series-short-' + item.id" x-model="item.short_name" maxlength="30">
+        </div>
+        <div class="adm-field">
+          <label class="adm-field__label" :for="'adm-series-tagline-' + item.id">Opis strony</label>
+          <input class="adm-input" :id="'adm-series-tagline-' + item.id" x-model="item.tagline" maxlength="200">
+        </div>
+        <div class="adm-field">
+          <label class="adm-field__label" :for="'adm-series-color-light-' + item.id">Kolor jasnego motywu</label>
+          <div class="adm-colour">
+            <input class="adm-input" :id="'adm-series-color-light-' + item.id" x-model="item.color_light" placeholder="#0a5fd0" spellcheck="false">
+            <span class="adm-colour__preview" :style="'background:' + seriesColourPreview(item.color_light)" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div class="adm-field">
+          <label class="adm-field__label" :for="'adm-series-color-dark-' + item.id">Kolor ciemnego motywu</label>
+          <div class="adm-colour">
+            <input class="adm-input" :id="'adm-series-color-dark-' + item.id" x-model="item.color_dark" placeholder="#9ad1ff" spellcheck="false">
+            <span class="adm-colour__preview" :style="'background:' + seriesColourPreview(item.color_dark)" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div class="adm-field">
+          <label class="adm-field__label" :for="'adm-series-color-header-' + item.id">Kolor nagłówka</label>
+          <div class="adm-colour">
+            <input class="adm-input" :id="'adm-series-color-header-' + item.id" x-model="item.color_header" placeholder="#1b2430" spellcheck="false">
+            <span class="adm-colour__preview" :style="'background:' + seriesColourPreview(item.color_header)" aria-hidden="true"></span>
+          </div>
+        </div>
       </div>
+      <p class="adm-card__hint" x-show="item.host">
+        <a :href="seriesSiteHref(item)" target="_blank" rel="noopener noreferrer" x-text="'Otwórz stronę serii: ' + item.host"></a>
+      </p>
       <div class="adm-card__footer">
         <button type="button" class="adm-btn adm-btn--primary" @click="saveSeries(item)">Zapisz serię</button>
+      </div>
+
+      <h3 class="adm-subhead">Ikona strony serii</h3>
+      <p class="adm-card__hint">Kwadratowy PNG, co najmniej 512×512. Puste pole zostawia dzisiejszą ikonę.</p>
+      <div class="adm-series-logo">
+        <div class="adm-series-logo__frame adm-series-logo__frame--light">
+          <img x-show="item.icon_path" :src="item.icon_path || ''" :alt="'Ikona: ' + item.name">
+          <span x-show="!item.icon_path" class="adm-series-logo__none">brak</span>
+        </div>
+        <div class="adm-series-logo__pick">
+          <label class="adm-field__label" :for="'adm-series-icon-' + item.id">Ikona strony serii</label>
+          <input class="adm-input" type="file" accept="image/png" :id="'adm-series-icon-' + item.id" @change="uploadSeriesIcon(item, $event)">
+        </div>
+        <button type="button" class="adm-btn" x-show="item.icon_path" @click="removeSeriesIcon(item)">Usuń<span class="sr-only" x-text="' ikonę: ' + item.name"></span></button>
       </div>
 
       <h3 class="adm-subhead">Logo serii</h3>

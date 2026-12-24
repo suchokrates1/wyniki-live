@@ -53,7 +53,7 @@
                     <!-- A tournament played elsewhere: its final results in place of a draw -->
                     <section class="final-results" x-show="finalPlacings.length" aria-labelledby="final-results-title">
                         <h3 id="final-results-title" class="final-results__title" x-text="tr().finalResults?.title || 'Wyniki końcowe'"></h3>
-                        <p class="final-results__note" x-text="tr().finalResults?.note || ''"></p>
+                        <p class="final-results__note" x-text="finalResultsNote()"></p>
                         <template x-for="group in finalPlacings" :key="'fr-' + group.category">
                             <div class="final-results__group">
                                 <h4 class="final-results__category" x-text="translateCategory(group.category)"></h4>
