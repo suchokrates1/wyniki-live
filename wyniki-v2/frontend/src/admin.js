@@ -33,6 +33,8 @@ import playersBaseHtml from './admin/sections/playersBase.html?raw';
 import playersExtrasHtml from './admin/sections/playersExtras.html?raw';
 import playerCreateHtml from './admin/sections/playerCreate.html?raw';
 import { createPlayersView } from './admin/playersView.js';
+import { createPlayerRestrictAdmin } from './admin/playerRestrict.js';
+import playerRestrictHtml from './admin/sections/playerRestrict.html?raw';
 import { createCourtPinsView } from './admin/courtPins.js';
 import courtPinsHtml from './admin/sections/courtPins.html?raw';
 import courtsListHtml from './admin/sections/courtsList.html?raw';
@@ -75,6 +77,7 @@ mountAdminPartial('admin-tournament-create', tournamentCreateHtml);
 mountAdminPartial('admin-players-base', playersBaseHtml);
 mountAdminPartial('admin-players-extras', playersExtrasHtml);
 mountAdminPartial('admin-player-create', playerCreateHtml);
+mountAdminPartial('admin-player-restrict', playerRestrictHtml);
 mountAdminPartial('admin-court-pins', courtPinsHtml);
 mountAdminPartial('admin-courts-list', courtsListHtml);
 mountAdminPartial('admin-devices-list', devicesListHtml);
@@ -145,6 +148,7 @@ Alpine.data('adminApp', () => mergeAdminModules(
   createTournamentSettingsView(),
   createTournamentCreateView(),
   createPlayersView(),
+  createPlayerRestrictAdmin(),
   createCourtPinsView(),
   createCourtsListView(),
   createDevicesListView(),

@@ -71,6 +71,13 @@ The umpire app's calls are explained in more detail in [UMPIRE_API.md](UMPIRE_AP
 |---|---|---|
 | GET, PUT | `/admin/api/tournaments/<int:tournament_id>/placings` |  |
 
+## admin_player_restrictions
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/admin/api/global-players/<int:gp_id>/restrictions` | Current restriction flags and what setting them would affect. |
+| POST, PUT | `/admin/api/global-players/<int:gp_id>/restrictions` | Set restriction flags. Omitted flags stay unchanged. Only booleans are accepted. |
+
 ## admin_player_reviews
 
 | Method | Path | What it does |

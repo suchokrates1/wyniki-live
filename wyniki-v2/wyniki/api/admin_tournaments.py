@@ -323,10 +323,10 @@ def get_all_players():
     """
     from wyniki.db_models import GlobalPlayer, Player
     from wyniki.services.categories import normalize_player_classification
-
+    from wyniki.database.player_restrictions import hidden_ids
     from .request_series import current_series_id
 
-    series_id = current_series_id()
+    hidden, series_id = hidden_ids(), current_series_id()
     players = entries_in_counting_tournaments(series_id=series_id)
 
     def _dedup_key(player: Player) -> str:
@@ -392,7 +392,7 @@ def get_all_players():
             'last_name': canonical.last_name or '',
             'gender': _resolve_gender(canonical, global_player),
             'category': _resolve_category(canonical, global_player),
-            'country': _resolve_country(canonical, global_player),
+            'country': _resolve_country(canonical, global_player), 'profile_hidden': gid in hidden,
             'tournament_id': canonical.tournament_id,
             'tournament_name': canonical.tournament.name if canonical.tournament else '',
             'matches_played': match_count,

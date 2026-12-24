@@ -142,6 +142,17 @@ class PlayerReview(db.Model):
     decided_at = db.Column(db.Text)
 
 
+class PlayerDataRestriction(db.Model):
+    __tablename__ = "player_data_restrictions"
+    global_player_id = db.Column(
+        db.Integer, db.ForeignKey("global_players.id", ondelete="CASCADE"), primary_key=True, nullable=True
+    )
+    birth_date = int_column(required=True, default=0, expression="0")
+    photo = int_column(required=True, default=0, expression="0")
+    country = int_column(required=True, default=0, expression="0")
+    profile_hidden = int_column(required=True, default=0, expression="0")
+
+
 class PushSubscription(db.Model):
     __tablename__ = "push_subscriptions"
     __table_args__ = (db.Index("idx_push_subscriptions_court", "court_id"), AI)

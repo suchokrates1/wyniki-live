@@ -8,7 +8,7 @@ import sqlite3
 
 import pytest
 
-from wyniki.database import categories, courts, players, teams, tournaments
+from wyniki.database import categories, courts, players, players_read, teams, tournaments
 from wyniki.database.errors import StorageError
 
 
@@ -84,7 +84,7 @@ def test_reads_still_come_back_empty_rather_than_blowing_up(locked):
     assert tournaments.fetch_tournaments() == []
     assert tournaments.fetch_tournament(1) is None
     assert tournaments.get_active_tournament_id() is None
-    locked(players)
+    locked(players_read)
     assert players.fetch_players(1) == []
 
 

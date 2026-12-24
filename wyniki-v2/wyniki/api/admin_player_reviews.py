@@ -30,7 +30,12 @@ def revert(review_id: int):
     review = get_player_review(review_id)
     if not review or review["status"] != "pending":
         return jsonify({"error": "Review not found or already decided"}), 404
-    old = {key: value or "" for key, value in review["before"].items()}
+    from ..services.player_restrictions import strip_restricted_global_fields
+
+    old = strip_restricted_global_fields(
+        review["global_player_id"],
+        {key: value or "" for key, value in review["before"].items()},
+    )
     if "category" in old:
         old["classification_note"] = f"cofnięta zmiana od {review['account_email']}"
     body, status = tournament_entries.update_global_player(review["global_player_id"], old)

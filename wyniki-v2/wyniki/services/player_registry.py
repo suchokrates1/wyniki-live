@@ -71,9 +71,12 @@ def find_or_create_global_player(
     ).first()
 
     if global_player:
+        from ..database.player_restrictions import flags_of
+
+        restricted = flags_of(global_player.id)
         if not (global_player.gender or "").strip() and gender:
             global_player.gender = gender
-        if not (global_player.country or "").strip() and country:
+        if not restricted["country"] and not (global_player.country or "").strip() and country:
             global_player.country = country
         if not (global_player.category or "").strip() and category:
             global_player.category = category
@@ -121,6 +124,12 @@ def create_tournament_player(
             gender=gender,
         )
 
+    stored_country = country or (global_player.country if global_player else "")
+    if global_player:
+        from ..database.player_restrictions import flags_of
+
+        if flags_of(global_player.id)["country"]:
+            stored_country = ""
     player = Player(
         tournament_id=tournament_id,
         global_player_id=global_player.id if global_player else None,
@@ -129,7 +138,7 @@ def create_tournament_player(
         last_name=last_name,
         gender=gender or (global_player.gender if global_player else ""),
         category=category or (global_player.category if global_player else ""),
-        country=country or (global_player.country if global_player else ""),
+        country=stored_country,
     )
     session.add(player)
     return player

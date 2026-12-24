@@ -18,7 +18,7 @@ def _counts(connection: sqlite3.Connection) -> dict[str, int]:
     return {
         table: connection.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]
         for table in tables
-        if table not in {"match_history", "schema_migrations"}
+        if table not in {"match_history", "schema_migrations", "player_data_restrictions"}
     }
 
 
@@ -54,7 +54,9 @@ def test_stats_mode_moves_and_the_copy_goes(tmp_path):
     connection.commit()
     before = _counts(connection)
 
-    assert migrate(connection, MIGRATIONS) == ["drop_match_history", "add_series_host", "add_series_brand"]
+    assert migrate(connection, MIGRATIONS) == [
+        "drop_match_history", "add_series_host", "add_series_brand", "player_data_restrictions",
+    ]
 
     assert connection.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'match_history'"

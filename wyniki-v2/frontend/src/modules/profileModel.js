@@ -21,14 +21,14 @@ function setsOf(score = []) {
   return [won, lost];
 }
 
-function profileHrefFor(id) {
-  return id ? `#players/global/${id}` : '';
+function profileHrefFor(id, hidden = false) {
+  return id && !hidden ? `#players/global/${id}` : '';
 }
 
 function card(selfName, match) {
   const opponent = String(match?.opponent || '').trim();
   const players = {
-    [opponent]: { global_player_id: match?.opponent_global_id || null, country: match?.opponent_country || '' },
+    [opponent]: { global_player_id: match?.opponent_global_id || null, country: match?.opponent_country || '', profile_hidden: !!match?.opponent_profile_hidden },
   };
   const built = matchCard({ a: selfName, b: opponent, sets: match?.score || [], winner: match?.won ? selfName : opponent }, {
     players, tagMode: 'country', useShort: false,
@@ -75,7 +75,7 @@ export function rivalsOf(profile, limit = 8) {
     const entry = byKey.get(key) || { name, wins: 0, losses: 0, href: '', country: '' };
     if (match.won) entry.wins += 1;
     else entry.losses += 1;
-    entry.href = entry.href || profileHrefFor(match.opponent_global_id);
+    entry.href = entry.href || profileHrefFor(match.opponent_global_id, match.opponent_profile_hidden);
     entry.country = entry.country || match.opponent_country || '';
     byKey.set(key, entry);
   }));

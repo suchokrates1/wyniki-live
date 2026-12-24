@@ -64,7 +64,8 @@ def list_global_players():
         d['tournaments_count'] = tournament_counts.get(gp.id, 0)
         result.append(d)
 
-    return jsonify(result)
+    from ..services.player_restrictions import attach_flags
+    return jsonify(attach_flags(result))
 
 
 @blueprint.route('', methods=['POST'])
@@ -84,6 +85,8 @@ def get_global_player(gp_id: int):
         return jsonify({'error': 'Player not found'}), 404
 
     d = gp.to_dict()
+    from ..services.player_restrictions import attach_flags
+    attach_flags([d])
 
     # Tournament entries
     entries = entries_of_global_player(gp_id)
@@ -160,6 +163,10 @@ def upload_photo(gp_id: int):
     gp = get_row(GlobalPlayer, gp_id)
     if not gp:
         return jsonify({'error': 'Player not found'}), 404
+    from ..services.player_restrictions import photo_blocked
+    blocked = photo_blocked(gp_id)
+    if blocked:
+        return jsonify({'error': blocked}), 409
 
     if 'photo' not in request.files:
         return jsonify({'error': 'No photo file provided'}), 400

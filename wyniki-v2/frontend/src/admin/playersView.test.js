@@ -36,6 +36,13 @@ test('the meta line carries country, class and age', () => {
   assert.equal(playerMeta({ country: 'LT' }), 'LT');
 });
 
+test('restricted fields are named in the meta line, not only by colour', () => {
+  assert.match(
+    playerMeta({ country: '', category: 'B2', restrictions: { birth_date: true, photo: true, country: true, profile_hidden: true } }),
+    /data urodzenia ograniczona/,
+  );
+});
+
 test('rows say who is already entered and who can be added', () => {
   const view = Object.assign({
     globalPlayers: [ciborowski, praskeviciene],

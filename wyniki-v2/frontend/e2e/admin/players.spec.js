@@ -68,6 +68,22 @@ test('"Dodaj zawodnika" asks for a last name and nothing else', async ({ page })
   await expect.poll(() => calls.filter((call) => call.method === 'POST' && call.url.endsWith('/global-players')).length).toBe(1);
 });
 
+test('Ogranicz dane zawodnika opens a labelled dialog and Escape returns focus', async ({ page }) => {
+  await openPlayers(page);
+  const button = page.locator('#admin-players-base .adm-row').first().getByRole('button', { name: /Ogranicz dane zawodnika/ });
+  await button.click();
+  const dialog = page.getByRole('dialog', { name: 'Ogranicz dane zawodnika' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Data urodzenia i wiek')).toBeChecked();
+  await expect(dialog.getByLabel('Zdjęcie')).toBeChecked();
+  await expect(dialog.getByLabel('Kraj')).not.toBeChecked();
+  await expect(dialog.getByLabel('Ukryj publiczny profil')).not.toBeChecked();
+  await expect(dialog).toContainText('Imię, nazwisko i wyniki zostają');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(button).toBeFocused();
+});
+
 test('the empty state explains itself when filters match nobody', async ({ page }) => {
   await openAdmin(page, { players: [] });
   await page.locator('.adm-rail__item', { hasText: 'Zawodnicy' }).click();
