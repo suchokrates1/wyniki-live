@@ -101,6 +101,13 @@ def _drop_match_history(cursor: sqlite3.Cursor) -> Any:
     return drop_match_history(cursor)
 
 
+def _add_series_host(cursor: sqlite3.Cursor) -> Any:
+    """A series may own one public hostname. Empty means the series has no host of its own."""
+    added = add_column(cursor, "series", "host", "TEXT NOT NULL DEFAULT ''")
+    cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_series_host ON series(host) WHERE host <> ''")
+    return "added" if added else "present"
+
+
 def _phase_columns(step: str) -> Callable[[sqlite3.Cursor], Any]:
     def run(cursor: sqlite3.Cursor) -> Any:
         from . import phase_columns
@@ -138,6 +145,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(16, "fill_phase_columns", _phase_columns("fill_phase_columns")),
     Migration(17, "match_finish_columns", _match_finish_columns),
     Migration(18, "drop_match_history", _drop_match_history),
+    Migration(19, "add_series_host", _add_series_host),
 )
 
 

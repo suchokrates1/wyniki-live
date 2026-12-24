@@ -10,6 +10,18 @@ from __future__ import annotations
 from sqlalchemy import func
 
 from ..db_models import GlobalPlayer, Match, Player, Tournament, db
+from ..orm_tables import SeriesTournament
+
+
+def _series_filters(series_id: int | None) -> tuple:
+    """Tournaments of one series. None means every tournament, which is today's public site."""
+    if series_id is None:
+        return ()
+    return (
+        Tournament.id.in_(
+            db.session.query(SeriesTournament.tournament_id).filter(SeriesTournament.series_id == int(series_id))
+        ),
+    )
 
 
 def website_tournament_filter():
@@ -55,47 +67,47 @@ def _counting_finished():
     )
 
 
-def entries_in_counting_tournaments() -> list[Player]:
+def entries_in_counting_tournaments(series_id: int | None = None) -> list[Player]:
     """Every entry of every counting tournament, newest tournament first."""
     return (
         db.session.query(Player)
         .join(Tournament)
-        .filter(website_stats_filter())
+        .filter(website_stats_filter(), *_series_filters(series_id))
         .order_by(Tournament.start_date.desc(), Tournament.id.desc(), Player.id.desc())
         .all()
     )
 
 
-def counting_entries_of_global_player(global_player_id: int) -> list[Player]:
+def counting_entries_of_global_player(global_player_id: int, series_id: int | None = None) -> list[Player]:
     return (
         db.session.query(Player)
         .join(Tournament)
-        .filter(Player.global_player_id == global_player_id, website_stats_filter())
+        .filter(Player.global_player_id == global_player_id, website_stats_filter(), *_series_filters(series_id))
         .all()
     )
 
 
-def counting_entries_named(first_name: str | None, last_name: str) -> list[Player]:
+def counting_entries_named(first_name: str | None, last_name: str, series_id: int | None = None) -> list[Player]:
     """Entries of someone who was never linked to the shared base."""
     return (
         db.session.query(Player)
         .join(Tournament)
-        .filter(Player.last_name == last_name, Player.first_name == first_name, website_stats_filter())
+        .filter(
+            Player.last_name == last_name, Player.first_name == first_name, website_stats_filter(), *_series_filters(series_id)
+        )
         .all()
     )
 
 
-def counting_matches_of(match_ids) -> list[ProfileMatch]:
+def counting_matches_of(match_ids, series_id: int | None = None) -> list[ProfileMatch]:
     """The counting finished matches among these ids, newest end first."""
     ids = sorted({int(mid) for mid in match_ids if mid})
     if not ids:
         return []
-    rows = (
-        _counting_finished()
-        .filter(Match.id.in_(ids))
-        .order_by(func.coalesce(Match.finished_at, Match.updated_at).desc())
-        .all()
-    )
+    query = _counting_finished().filter(Match.id.in_(ids))
+    if series_id is not None:
+        query = query.filter(Match.tournament_id.isnot(None), *_series_filters(series_id))
+    rows = query.order_by(func.coalesce(Match.finished_at, Match.updated_at).desc()).all()
     return [ProfileMatch(row) for row in rows]
 
 
@@ -110,9 +122,9 @@ def phases_of_matches(match_ids) -> dict[int, str]:
     }
 
 
-def counting_tournament_ids() -> set[int]:
+def counting_tournament_ids(series_id: int | None = None) -> set[int]:
     """Tournaments the public may be shown at all."""
-    return {row.id for row in db.session.query(Tournament).filter(website_stats_filter()).all()}
+    return {row.id for row in db.session.query(Tournament).filter(website_stats_filter(), *_series_filters(series_id)).all()}
 
 
 def global_player_matching(first_name: str | None, last_name: str | None) -> GlobalPlayer | None:

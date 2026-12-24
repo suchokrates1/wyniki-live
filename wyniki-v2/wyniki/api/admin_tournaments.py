@@ -324,7 +324,10 @@ def get_all_players():
     from wyniki.db_models import GlobalPlayer, Player
     from wyniki.services.categories import normalize_player_classification
 
-    players = entries_in_counting_tournaments()
+    from .request_series import current_series_id
+
+    series_id = current_series_id()
+    players = entries_in_counting_tournaments(series_id=series_id)
 
     def _dedup_key(player: Player) -> str:
         if player.global_player_id:
@@ -366,7 +369,7 @@ def get_all_players():
         full_name = canonical.full_name
 
         sides = own_match_sides([player.id for player in group])
-        counting_matches = counting_matches_of(sides)
+        counting_matches = counting_matches_of(sides, series_id=series_id)
         match_count = len(counting_matches)
 
         def _winner_entrant(match) -> int | None:
@@ -404,7 +407,11 @@ def get_all_players():
 @players_public_bp.route('/<int:player_id>/profile', methods=['GET'])
 def get_player_profile(player_id: int):
     """A player's public profile, by tournament entry id or, with ?global=1, by global player id."""
-    profile = build_player_profile(player_id, is_global=request.args.get('global', '0') == '1')
+    from .request_series import current_series_id
+
+    profile = build_player_profile(
+        player_id, is_global=request.args.get('global', '0') == '1', series_id=current_series_id()
+    )
     if profile is None:
         return jsonify({'error': 'Player not found'}), 404
     return jsonify(profile)

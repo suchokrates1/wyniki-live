@@ -28,12 +28,12 @@ from .profile_subject import ProfileSubject, subject_from_entry, subject_from_gl
 MEDALS = ('gold', 'silver', 'bronze')
 
 
-def _career_results(subject: ProfileSubject) -> tuple[list, dict[int, int]]:
+def _career_results(subject: ProfileSubject, series_id: int | None = None) -> tuple[list, dict[int, int]]:
     """Their counting results, and which entrant of theirs played each match.
 
     A result is a finished match of one of their entrants."""
     sides = own_match_sides([e.id for e in subject.entries])
-    return counting_matches_of(sides), sides
+    return counting_matches_of(sides, series_id=series_id), sides
 
 
 def _group_placement(bracket: dict, subject: ProfileSubject) -> tuple[str | None, int | None, int | None]:
@@ -98,10 +98,10 @@ def _match_rows(
     return rows
 
 
-def _doubles_results(subject: ProfileSubject) -> tuple[list, dict[int, int]]:
+def _doubles_results(subject: ProfileSubject, series_id: int | None = None) -> tuple[list, dict[int, int]]:
     """Their counting doubles results: the finished matches of the pairs they played in."""
     sides = pair_match_sides([e.id for e in subject.entries])
-    return counting_matches_of(sides), sides
+    return counting_matches_of(sides, series_id=series_id), sides
 
 
 def _tournament_rows(
@@ -193,10 +193,10 @@ def _career(tournaments: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _class_history(global_id: int | None) -> list[dict[str, Any]]:
+def _class_history(global_id: int | None, series_id: int | None = None) -> list[dict[str, Any]]:
     if not global_id:
         return []
-    public_ids = counting_tournament_ids()
+    public_ids = counting_tournament_ids(series_id=series_id)
     history = []
     for row in classification_db.fetch_classification_history(global_id):
         public = row.get('tournament_id') in public_ids
@@ -212,12 +212,16 @@ def _class_history(global_id: int | None) -> list[dict[str, Any]]:
     return history
 
 
-def build_player_profile(player_id: int, *, is_global: bool) -> dict[str, Any] | None:
+def build_player_profile(player_id: int, *, is_global: bool, series_id: int | None = None) -> dict[str, Any] | None:
     """The profile behind /api/players/<id>/profile, or None when the public may not see one."""
-    subject = subject_from_global_player(player_id) if is_global else subject_from_entry(player_id)
+    subject = (
+        subject_from_global_player(player_id, series_id=series_id)
+        if is_global
+        else subject_from_entry(player_id, series_id=series_id)
+    )
     if not subject or not subject.entries:
         return None
-    tournaments = _tournament_rows(subject, *_career_results(subject), _doubles_results(subject))
+    tournaments = _tournament_rows(subject, *_career_results(subject, series_id), _doubles_results(subject, series_id))
     return {
         'player': {
             'id': subject.id,
@@ -234,6 +238,6 @@ def build_player_profile(player_id: int, *, is_global: bool) -> dict[str, Any] |
             'name_audio_url': name_audio_url(subject.global_id),
         },
         'career': _career(tournaments),
-        'classification_history': _class_history(subject.global_id),
+        'classification_history': _class_history(subject.global_id, series_id=series_id),
         'tournaments': sorted(tournaments, key=lambda t: t.get('start_date', ''), reverse=True),
     }

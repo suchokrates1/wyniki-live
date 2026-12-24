@@ -4,9 +4,6 @@ from wyniki.services.office_event_broker import emit_office_invalidation
 from wyniki.api.courts import history_page_args
 
 from wyniki.database import (
-    get_active_tournament_id,
-    fetch_tournaments,
-    fetch_tournament,
     fetch_bracket_groups,
     save_bracket_groups,
     get_full_bracket,
@@ -15,11 +12,14 @@ from wyniki.database import (
     fetch_bracket_knockout,
     fetch_court_history,
     fetch_players,
+    fetch_tournaments,
     build_public_schedule_payload,
     get_public_tournament_quick_info,
     fetch_player_directory,
 )
 from wyniki.utils import json_no_cache as _json_no_cache
+from .public_tournament import active_public_tournament_id, public_tournament_or_404, resolve_requested_stage
+from .request_series import current_series_id
 
 # Public API
 bracket_public_bp = Blueprint('bracket_public', __name__, url_prefix='/api/tournament')
@@ -37,69 +37,20 @@ def _emit_bracket_admin_invalidation(response):
     return response
 
 
-def _public_tournament_or_404(tid: int):
-    tournament = fetch_tournament(tid)
-    if not tournament:
-        return None, (jsonify({"error": "Tournament not found"}), 404)
-    if int(tournament.get("is_public") or 0) == 1 and int(tournament.get("is_simulation") or 0) != 1:
-        return tournament, None
-    expected_key = str(tournament.get("access_key") or "").strip()
-    provided_key = str(request.args.get("access_key") or request.args.get("key") or "").strip()
-    if expected_key and provided_key == expected_key:
-        return tournament, None
-    return None, (jsonify({"error": "Tournament not found"}), 404)
-
-
-def _requested_stage() -> int | None:
-    raw = request.args.get("etap") or request.args.get("stage")
-    if raw is None:
-        return None
-    text = str(raw).strip().lower().replace("etap", "").replace("stage", "")
-    if not text:
-        return None
-    try:
-        stage = int(text)
-    except ValueError:
-        return None
-    return stage if 1 <= stage <= 4 else None
-
-
-def _simulation_base_name(name: str) -> str:
-    lowered = name.lower()
-    for marker in (" — etap ", " - etap "):
-        index = lowered.rfind(marker)
-        if index > -1 and lowered[index + len(marker):].strip().isdigit():
-            return name[:index]
-    return name
-
-
-def _resolve_requested_stage(tournament: dict):
-    stage = _requested_stage()
-    if not stage or stage == 1 or int(tournament.get("is_simulation") or 0) != 1:
-        return tournament, None
-
-    base_name = _simulation_base_name(str(tournament.get("name") or ""))
-    expected_name = f"{base_name} — etap {stage}"
-    for candidate in fetch_tournaments():
-        if candidate.get("name") == expected_name:
-            return candidate, None
-    return None, (jsonify({"error": "Tournament stage not found"}), 404)
-
-
 # ==================== PUBLIC ====================
 
 @bracket_public_bp.route('/bracket')
 def public_bracket():
     """Full bracket for a requested tournament or the first active one."""
     requested_tid = request.args.get('tournament_id', type=int)
-    tid = requested_tid or get_active_tournament_id(public_only=True)
+    tid = requested_tid or active_public_tournament_id()
     if not tid:
         return jsonify({"error": "No active tournament"}), 404
     if requested_tid:
-        tournament, error = _public_tournament_or_404(tid)
+        tournament, error = public_tournament_or_404(tid)
         if error:
             return error
-        tournament, error = _resolve_requested_stage(tournament)
+        tournament, error = resolve_requested_stage(tournament)
         if error:
             return error
         tid = tournament["id"]
@@ -110,14 +61,14 @@ def public_bracket():
 def public_schedule():
     """Public schedule for a requested tournament or the first active one."""
     requested_tid = request.args.get('tournament_id', type=int)
-    tid = requested_tid or get_active_tournament_id(public_only=True)
+    tid = requested_tid or active_public_tournament_id()
     if not tid:
         return jsonify({"error": "No active tournament"}), 404
     if requested_tid:
-        tournament, error = _public_tournament_or_404(tid)
+        tournament, error = public_tournament_or_404(tid)
         if error:
             return error
-        tournament, error = _resolve_requested_stage(tournament)
+        tournament, error = resolve_requested_stage(tournament)
         if error:
             return error
         tid = tournament["id"]
@@ -128,14 +79,14 @@ def public_schedule():
 def public_quick_info():
     """Quick info banner for the active tournament."""
     requested_tid = request.args.get('tournament_id', type=int)
-    tid = requested_tid or get_active_tournament_id(public_only=True)
+    tid = requested_tid or active_public_tournament_id()
     if not tid:
         return jsonify({"error": "No active tournament"}), 404
     if requested_tid:
-        tournament, error = _public_tournament_or_404(tid)
+        tournament, error = public_tournament_or_404(tid)
         if error:
             return error
-        tournament, error = _resolve_requested_stage(tournament)
+        tournament, error = resolve_requested_stage(tournament)
         if error:
             return error
         tid = tournament["id"]
@@ -148,10 +99,10 @@ def public_quick_info():
 @bracket_public_bp.route('/<int:tid>/info')
 def public_tournament_quick_info(tid: int):
     """Quick info banner for a specific tournament."""
-    tournament, error = _public_tournament_or_404(tid)
+    tournament, error = public_tournament_or_404(tid)
     if error:
         return error
-    tournament, error = _resolve_requested_stage(tournament)
+    tournament, error = resolve_requested_stage(tournament)
     if error:
         return error
     info = get_public_tournament_quick_info(tournament["id"])
@@ -165,7 +116,7 @@ def public_tournament_list():
     """List all tournaments for public tournament browsing."""
     from ..database.series import public_series_of
 
-    tournaments = fetch_tournaments(public_only=True)
+    tournaments = fetch_tournaments(public_only=True, series_id=current_series_id())
     series_by_tournament = public_series_of([t['id'] for t in tournaments])
     result = []
     for tournament in tournaments:
@@ -180,10 +131,10 @@ def public_tournament_list():
 @bracket_public_bp.route('/<int:tid>/bracket')
 def public_tournament_bracket(tid: int):
     """Full bracket for a specific tournament."""
-    tournament, error = _public_tournament_or_404(tid)
+    tournament, error = public_tournament_or_404(tid)
     if error:
         return error
-    tournament, error = _resolve_requested_stage(tournament)
+    tournament, error = resolve_requested_stage(tournament)
     if error:
         return error
     return jsonify(get_full_bracket(tournament["id"]))
@@ -192,10 +143,10 @@ def public_tournament_bracket(tid: int):
 @bracket_public_bp.route('/<int:tid>/history')
 def public_tournament_history(tid: int):
     """Match history for a specific tournament."""
-    tournament, error = _public_tournament_or_404(tid)
+    tournament, error = public_tournament_or_404(tid)
     if error:
         return error
-    tournament, error = _resolve_requested_stage(tournament)
+    tournament, error = resolve_requested_stage(tournament)
     if error:
         return error
     authorized_private = int(tournament.get("is_public") or 0) != 1
@@ -212,10 +163,10 @@ def public_tournament_history(tid: int):
 @bracket_public_bp.route('/<int:tid>/schedule')
 def public_tournament_schedule(tid: int):
     """Public schedule for a specific tournament."""
-    tournament, error = _public_tournament_or_404(tid)
+    tournament, error = public_tournament_or_404(tid)
     if error:
         return error
-    tournament, error = _resolve_requested_stage(tournament)
+    tournament, error = resolve_requested_stage(tournament)
     if error:
         return error
     return _json_no_cache(build_public_schedule_payload(tournament["id"]))
@@ -224,7 +175,7 @@ def public_tournament_schedule(tid: int):
 @bracket_public_bp.route('/players')
 def public_player_directory():
     """Name -> player_id, global_player_id and country for the active tournament, to link names to profiles."""
-    tid = get_active_tournament_id(public_only=True)
+    tid = active_public_tournament_id()
     if not tid:
         return jsonify({"error": "No active tournament"}), 404
     return jsonify({"players": fetch_player_directory(tid)})
@@ -233,10 +184,10 @@ def public_player_directory():
 @bracket_public_bp.route('/<int:tid>/players')
 def public_tournament_player_directory(tid: int):
     """Name -> player_id, global_player_id and country for a specific tournament."""
-    tournament, error = _public_tournament_or_404(tid)
+    tournament, error = public_tournament_or_404(tid)
     if error:
         return error
-    tournament, error = _resolve_requested_stage(tournament)
+    tournament, error = resolve_requested_stage(tournament)
     if error:
         return error
     return jsonify({"players": fetch_player_directory(tournament["id"])})
