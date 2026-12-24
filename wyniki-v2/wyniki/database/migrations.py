@@ -108,6 +108,19 @@ def _add_series_host(cursor: sqlite3.Cursor) -> Any:
     return "added" if added else "present"
 
 
+def _add_series_brand(cursor: sqlite3.Cursor) -> Any:
+    """Public-site brand of a series. Empty means that part keeps the site's normal look."""
+    added = [
+        add_column(cursor, "series", "short_name", "TEXT NOT NULL DEFAULT ''"),
+        add_column(cursor, "series", "tagline", "TEXT NOT NULL DEFAULT ''"),
+        add_column(cursor, "series", "color_light", "TEXT NOT NULL DEFAULT ''"),
+        add_column(cursor, "series", "color_dark", "TEXT NOT NULL DEFAULT ''"),
+        add_column(cursor, "series", "color_header", "TEXT NOT NULL DEFAULT ''"),
+        add_column(cursor, "series", "icon_path", "TEXT NOT NULL DEFAULT ''"),
+    ]
+    return "added" if any(added) else "present"
+
+
 def _phase_columns(step: str) -> Callable[[sqlite3.Cursor], Any]:
     def run(cursor: sqlite3.Cursor) -> Any:
         from . import phase_columns
@@ -146,6 +159,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(17, "match_finish_columns", _match_finish_columns),
     Migration(18, "drop_match_history", _drop_match_history),
     Migration(19, "add_series_host", _add_series_host),
+    Migration(20, "add_series_brand", _add_series_brand),
 )
 
 

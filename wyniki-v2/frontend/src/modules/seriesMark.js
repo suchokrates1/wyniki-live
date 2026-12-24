@@ -3,6 +3,7 @@
 
 import { tierLabel } from '../organizer/route.js';
 import { pickSeriesLogo } from '../shared/seriesLogo.js';
+import { createSeriesBrandView } from './seriesBrand.js';
 
 /** The first series a tournament belongs to, or null. */
 export function seriesOf(tournament) {
@@ -19,6 +20,7 @@ export function seriesLine(series) {
 
 export function createSeriesMarkView() {
   return {
+    ...createSeriesBrandView(),
     tournamentSeries: [],
     seriesOf,
     seriesLine,
@@ -33,6 +35,7 @@ export function createSeriesMarkView() {
     },
     /** The logo version that reads on the page's theme now. */
     markLogo(series) {
+      if (this.hideSeriesMarkLogo(series)) return null;
       return pickSeriesLogo(series, this.darkMode);
     },
     tournamentCardAria(tournament) {

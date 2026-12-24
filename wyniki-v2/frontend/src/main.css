@@ -145,6 +145,12 @@ body {
   height: 52px;
   width: auto;
 }
+.header-name {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--header-fg);
+  line-height: 1.2;
+}
 @media (max-width: 640px) {
   .header-logo { height: 38px; }
 }

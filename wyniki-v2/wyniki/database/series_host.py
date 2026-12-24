@@ -20,6 +20,10 @@ _LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 class InvalidHost(ValueError):
     """The value cannot be stored as a series host."""
 
+    def __init__(self, value: Any, reason: str = "Invalid host"):
+        super().__init__(value)
+        self.reason = reason
+
 
 class HostTaken(ValueError):
     """Another series already owns this host."""
@@ -67,7 +71,7 @@ def validate_series_host(value: Any) -> str:
         raise InvalidHost(host)
     main = _main_site_host()
     if main and host == main:
-        raise InvalidHost(host)
+        raise InvalidHost(host, "Host is the main site")
     return host
 
 
@@ -95,17 +99,24 @@ def series_id_for_host(host: str) -> int | None:
     return None
 
 
-def set_series_host(series_id: int, value: Any) -> str:
-    """Store the host of one series. '' clears it. Raises InvalidHost or HostTaken."""
+def ensure_host_free(series_id: int, value: Any) -> str:
+    """The normalised host, or '' to clear. Raises InvalidHost or HostTaken. Writes nothing."""
     host = validate_series_host(value)
-    with db_conn() as conn:
-        if host:
+    if host:
+        with db_conn() as conn:
             taken = conn.execute(
                 "SELECT id FROM series WHERE host = ? AND id <> ?",
                 (host, int(series_id)),
             ).fetchone()
             if taken:
                 raise HostTaken(host)
+    return host
+
+
+def set_series_host(series_id: int, value: Any) -> str:
+    """Store the host of one series. '' clears it. Raises InvalidHost or HostTaken."""
+    host = ensure_host_free(series_id, value)
+    with db_conn() as conn:
         try:
             cursor = conn.execute("UPDATE series SET host = ? WHERE id = ?", (host, int(series_id)))
             conn.commit()

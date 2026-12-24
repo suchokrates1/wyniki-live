@@ -11,7 +11,29 @@ import { TIERS, dateRange, tierLabel } from '../organizer/route.js';
 const SERIES_ERRORS = {
   'A valid e-mail is required': 'Podaj poprawny adres e-mail.',
   'PNG, JPEG or WebP only': 'Logo: tylko PNG, JPEG albo WebP.',
-  'File too large': 'Logo: plik większy niż 2 MB.',
+  'File too large': 'Plik większy niż 2 MB.',
+  'Invalid host': 'To nie jest poprawna domena.',
+  'Host is the main site': 'Ta domena należy do strony głównej.',
+  'Host already used': 'Ta domena jest już przypisana do innej serii.',
+  'PNG only': 'Ikona: tylko PNG.',
+  'Icon must be square': 'Ikona musi być kwadratowa.',
+  'Icon must be at least 512x512': 'Ikona musi mieć co najmniej 512×512 pikseli.',
+  'short_name is too long': 'Krótka nazwa jest za długa.',
+  'tagline is too long': 'Opis strony jest za długi.',
+  'color_light must be #rrggbb': 'Kolor jasnego motywu: podaj #rrggbb.',
+  'color_dark must be #rrggbb': 'Kolor ciemnego motywu: podaj #rrggbb.',
+  'color_header must be #rrggbb': 'Kolor nagłówka: podaj #rrggbb.',
+  'color_light fails WCAG AA 4.5:1 against the text on it': 'Kolor jasnego motywu: za słaby kontrast z tekstem na nim.',
+  'color_light fails WCAG AA 4.5:1 as text on the page background': 'Kolor jasnego motywu: za słaby kontrast z tłem strony.',
+  'color_light fails WCAG AA 4.5:1 as text on the card background': 'Kolor jasnego motywu: za słaby kontrast z tłem karty.',
+  'color_light fails WCAG AA 4.5:1 as text on the accent wash over the page': 'Kolor jasnego motywu: za słaby kontrast z własnym tłem na stronie.',
+  'color_light fails WCAG AA 4.5:1 as text on the accent wash over the card': 'Kolor jasnego motywu: za słaby kontrast z własnym tłem na karcie.',
+  'color_dark fails WCAG AA 4.5:1 against the text on it': 'Kolor ciemnego motywu: za słaby kontrast z tekstem na nim.',
+  'color_dark fails WCAG AA 4.5:1 as text on the page background': 'Kolor ciemnego motywu: za słaby kontrast z tłem strony.',
+  'color_dark fails WCAG AA 4.5:1 as text on the card background': 'Kolor ciemnego motywu: za słaby kontrast z tłem karty.',
+  'color_dark fails WCAG AA 4.5:1 as text on the accent wash over the page': 'Kolor ciemnego motywu: za słaby kontrast z własnym tłem na stronie.',
+  'color_dark fails WCAG AA 4.5:1 as text on the accent wash over the card': 'Kolor ciemnego motywu: za słaby kontrast z własnym tłem na karcie.',
+  'color_header fails WCAG AA 4.5:1 against the text on it': 'Kolor nagłówka: za słaby kontrast z tekstem na nim.',
 };
 
 export const ROLE_OPTIONS = [
@@ -119,6 +141,8 @@ export function createSeriesView() {
         await this._seriesCall(`/admin/api/series/${item.id}`, 'PATCH', {
           name: item.name, website: item.website, valid_until: item.valid_until,
           max_tournaments_per_year: item.max_tournaments_per_year, max_courts: item.max_courts,
+          host: item.host, short_name: item.short_name, tagline: item.tagline,
+          color_light: item.color_light, color_dark: item.color_dark, color_header: item.color_header,
         });
         this.showToast('Seria zapisana', 'success');
       } catch { /* message shown */ }
@@ -141,6 +165,32 @@ export function createSeriesView() {
     async removeSeriesLogo(item, v = LOGO_VARIANTS[0]) {
       try {
         Object.assign(item, await this._seriesCall(`/admin/api/series/${item.id}/logo${v.variant ? `?variant=${v.variant}` : ''}`, 'DELETE'));
+      } catch { /* message shown */ }
+    },
+
+    seriesSiteHref(item) {
+      return item?.host ? `https://${item.host}` : '';
+    },
+
+    seriesColourPreview(value) {
+      return /^#[0-9a-fA-F]{6}$/.test(String(value || '').trim()) ? String(value).trim() : 'transparent';
+    },
+
+    async uploadSeriesIcon(item, event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const body = new FormData();
+      body.append('icon', file);
+      try {
+        Object.assign(item, await this._seriesCall(`/admin/api/series/${item.id}/icon`, 'POST', body));
+        this.showToast('Ikona zapisana', 'success');
+      } catch { /* message shown */ }
+      event.target.value = '';
+    },
+
+    async removeSeriesIcon(item) {
+      try {
+        Object.assign(item, await this._seriesCall(`/admin/api/series/${item.id}/icon`, 'DELETE'));
       } catch { /* message shown */ }
     },
 

@@ -54,7 +54,7 @@ def test_stats_mode_moves_and_the_copy_goes(tmp_path):
     connection.commit()
     before = _counts(connection)
 
-    assert migrate(connection, MIGRATIONS) == ["drop_match_history", "add_series_host"]
+    assert migrate(connection, MIGRATIONS) == ["drop_match_history", "add_series_host", "add_series_brand"]
 
     assert connection.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'match_history'"

@@ -229,6 +229,9 @@
 .adm-series-logo__frame img { display: block; max-width: 100%; max-height: 110px; padding: 8px; object-fit: contain; }
 .adm-series-logo__none { font-size: 13px; }
 .adm-series-logo__pick { display: flex; flex-direction: column; gap: 6px; flex: 1 1 260px; }
+.adm-colour { display: flex; align-items: center; gap: 8px; }
+.adm-colour .adm-input { flex: 1 1 auto; }
+.adm-colour__preview { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--adm-line); flex: 0 0 auto; }
 
 /* a tournament organizer's tournaments, under their name */
 .adm-grant { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--adm-line); border-radius: 10px; }

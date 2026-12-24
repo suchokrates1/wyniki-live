@@ -6,7 +6,7 @@ import { TRANSLATIONS_LT, TRANSLATION_PATCHES_LT } from './translationsLt.js';
 export const TRANSLATIONS = {
   pl: {
     htmlLang: 'pl',
-    pageTitle: 'blindtennis.app - live scores',
+    pageTitle: '{site} - live scores',
     navLabel: 'Szybka nawigacja po kortach',
     courtLabel: 'Kort {court}',
     watchCourt: 'Oglądaj {court}',
@@ -74,7 +74,7 @@ export const TRANSLATIONS = {
       
       legendSets: 'sety wygrane do przegranych', legendGames: 'gemy wygrane do przegranych'
     },
-    finalResults: { title: "Wyniki końcowe", note: "Turniej rozegrany poza blindtennis.app – tu tylko wyniki końcowe.", W: "Zwycięzca", F: "Finał", SF: "Półfinał", QF: "Ćwierćfinał", R16: "1/8 finału", R32: "1/16 finału", Q: "Grupa / kwalifikacje" },
+    finalResults: { title: "Wyniki końcowe", note: "Turniej rozegrany poza {site} – tu tylko wyniki końcowe.", W: "Zwycięzca", F: "Finał", SF: "Półfinał", QF: "Ćwierćfinał", R16: "1/8 finału", R32: "1/16 finału", Q: "Grupa / kwalifikacje" },
     tournamentHistory: {
       matchHistory: 'Historia meczów',
       bracket: 'Drabinka',
@@ -85,7 +85,7 @@ export const TRANSLATIONS = {
   },
   de: {
     htmlLang: 'de',
-    pageTitle: 'blindtennis.app - live scores',
+    pageTitle: '{site} - live scores',
     navLabel: 'Schnellnavigation zu den Plätzen',
     courtLabel: 'Platz {court}',
     watchCourt: '{court} ansehen',
@@ -152,7 +152,7 @@ export const TRANSLATIONS = {
       
       legendSets: 'gewonnene zu verlorenen Sätzen', legendGames: 'gewonnene zu verlorenen Spielen'
     },
-    finalResults: { title: "Endergebnisse", note: "Außerhalb von blindtennis.app gespielt – hier nur die Endergebnisse.", W: "Sieger", F: "Finale", SF: "Halbfinale", QF: "Viertelfinale", R16: "Achtelfinale", R32: "Sechzehntelfinale", Q: "Gruppe / Qualifikation" },
+    finalResults: { title: "Endergebnisse", note: "Außerhalb von {site} gespielt – hier nur die Endergebnisse.", W: "Sieger", F: "Finale", SF: "Halbfinale", QF: "Viertelfinale", R16: "Achtelfinale", R32: "Sechzehntelfinale", Q: "Gruppe / Qualifikation" },
     tournamentHistory: {
       matchHistory: 'Spielhistorie',
       bracket: 'Turnierbaum',
@@ -163,7 +163,7 @@ export const TRANSLATIONS = {
   },
   en: {
     htmlLang: 'en',
-    pageTitle: 'blindtennis.app - live scores',
+    pageTitle: '{site} - live scores',
     navLabel: 'Quick court navigation',
     courtLabel: 'Court {court}',
     watchCourt: 'Watch {court}',
@@ -231,7 +231,7 @@ export const TRANSLATIONS = {
       
       legendSets: 'sets won to sets lost', legendGames: 'games won to games lost'
     },
-    finalResults: { title: "Final results", note: "Played outside blindtennis.app – only the final results are here.", W: "Winner", F: "Final", SF: "Semi-final", QF: "Quarter-final", R16: "Round of 16", R32: "Round of 32", Q: "Group / qualifying" },
+    finalResults: { title: "Final results", note: "Played outside {site} – only the final results are here.", W: "Winner", F: "Final", SF: "Semi-final", QF: "Quarter-final", R16: "Round of 16", R32: "Round of 32", Q: "Group / qualifying" },
     tournamentHistory: {
       matchHistory: 'Match history',
       bracket: 'Bracket',
@@ -242,7 +242,7 @@ export const TRANSLATIONS = {
   },
   it: {
     htmlLang: 'it',
-    pageTitle: 'blindtennis.app - live scores',
+    pageTitle: '{site} - live scores',
     navLabel: 'Navigazione rapida dei campi',
     courtLabel: 'Campo {court}',
     watchCourt: 'Guarda {court}',
@@ -309,7 +309,7 @@ export const TRANSLATIONS = {
       
       legendSets: 'set vinti rispetto ai set persi', legendGames: 'game vinti rispetto ai game persi'
     },
-    finalResults: { title: "Risultati finali", note: "Giocato fuori da blindtennis.app: qui solo i risultati finali.", W: "Vincitore", F: "Finale", SF: "Semifinale", QF: "Quarti di finale", R16: "Ottavi di finale", R32: "Sedicesimi di finale", Q: "Girone / qualificazioni" },
+    finalResults: { title: "Risultati finali", note: "Giocato fuori da {site}: qui solo i risultati finali.", W: "Vincitore", F: "Finale", SF: "Semifinale", QF: "Quarti di finale", R16: "Ottavi di finale", R32: "Sedicesimi di finale", Q: "Girone / qualificazioni" },
     tournamentHistory: {
       matchHistory: 'Cronologia partite',
       bracket: 'Tabellone',
@@ -320,7 +320,7 @@ export const TRANSLATIONS = {
   },
   es: {
     htmlLang: 'es',
-    pageTitle: 'blindtennis.app - live scores',
+    pageTitle: '{site} - live scores',
     navLabel: 'Navegación rápida por pistas',
     courtLabel: 'Pista {court}',
     watchCourt: 'Ver {court}',
@@ -387,7 +387,7 @@ export const TRANSLATIONS = {
       
       legendSets: 'sets ganados frente a perdidos', legendGames: 'juegos ganados frente a perdidos'
     },
-    finalResults: { title: "Resultados finales", note: "Jugado fuera de blindtennis.app: aquí solo los resultados finales.", W: "Campeón", F: "Final", SF: "Semifinal", QF: "Cuartos de final", R16: "Octavos de final", R32: "Dieciseisavos de final", Q: "Grupo / clasificación" },
+    finalResults: { title: "Resultados finales", note: "Jugado fuera de {site}: aquí solo los resultados finales.", W: "Campeón", F: "Final", SF: "Semifinal", QF: "Cuartos de final", R16: "Octavos de final", R32: "Dieciseisavos de final", Q: "Grupo / clasificación" },
     tournamentHistory: {
       matchHistory: 'Historial de partidos',
       bracket: 'Cuadro',
@@ -398,7 +398,7 @@ export const TRANSLATIONS = {
   },
   fr: {
     htmlLang: 'fr',
-    pageTitle: 'blindtennis.app - live scores',
+    pageTitle: '{site} - live scores',
     navLabel: 'Navigation rapide des courts',
     courtLabel: 'Court {court}',
     watchCourt: 'Regarder {court}',
@@ -465,7 +465,7 @@ export const TRANSLATIONS = {
       
       legendSets: 'sets gagnés contre sets perdus', legendGames: 'jeux gagnés contre jeux perdus'
     },
-    finalResults: { title: "Résultats finaux", note: "Joué hors de blindtennis.app : seuls les résultats finaux sont ici.", W: "Vainqueur", F: "Finale", SF: "Demi-finale", QF: "Quart de finale", R16: "Huitième de finale", R32: "Seizième de finale", Q: "Poule / qualifications" },
+    finalResults: { title: "Résultats finaux", note: "Joué hors de {site} : seuls les résultats finaux sont ici.", W: "Vainqueur", F: "Finale", SF: "Demi-finale", QF: "Quart de finale", R16: "Huitième de finale", R32: "Seizième de finale", Q: "Poule / qualifications" },
     tournamentHistory: {
       matchHistory: 'Historique des matchs',
       bracket: 'Tableau',

@@ -64,6 +64,16 @@ ssh dell "python3 ~/traefik/generate_peer_forwards.py --force-sync"
 
 First-time only: clone `git@github.com:suchokrates1/wyniki-live.git` into `~/wyniki-live`, copy `.env.test.example` → `.env.test`, fill `SECRET_KEY` and `ADMIN_PASSWORD`.
 
+## A series on its own host
+
+To try a series host here, add the host to the router in `.env.test`, then set the same host on the series in the admin:
+
+```
+TEST_EXTRA_HOST_RULE=" || Host(`tour.blindtennis.app`)"
+```
+
+Any `*.blindtennis.app` name already resolves to the tunnel. Run the deploy commands above, with `generate_peer_forwards.py`, so minipc learns the new host.
+
 ## Admin E2E against this stack
 
 The admin suite normally runs on a local mock server. Point it at the deployed test stack with

@@ -87,6 +87,8 @@ The umpire app's calls are explained in more detail in [UMPIRE_API.md](UMPIRE_AP
 | POST | `/admin/api/series` |  |
 | DELETE | `/admin/api/series/<int:series_id>` |  |
 | PATCH, PUT | `/admin/api/series/<int:series_id>` |  |
+| DELETE | `/admin/api/series/<int:series_id>/icon` | Takes the series site icon away. |
+| POST | `/admin/api/series/<int:series_id>/icon` | Stores the square PNG used as the series site icon. |
 | DELETE | `/admin/api/series/<int:series_id>/logo` |  |
 | POST | `/admin/api/series/<int:series_id>/logo` |  |
 | POST | `/admin/api/series/<int:series_id>/members` |  |

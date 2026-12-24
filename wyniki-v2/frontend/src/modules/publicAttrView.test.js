@@ -37,7 +37,7 @@ test('the document chrome keeps the current title and language fallbacks', () =>
   globalThis.document = { title: '', documentElement: { lang: '' } };
   try {
     view.syncPublicDocumentChrome();
-    assert.equal(document.title, TRANSLATIONS.pl.pageTitle || 'blindtennis.app - live scores');
+    assert.equal(document.title, 'blindtennis.app - live scores');
     assert.equal(document.documentElement.lang, TRANSLATIONS.pl.htmlLang || 'pl');
 
     view.tr = () => ({});

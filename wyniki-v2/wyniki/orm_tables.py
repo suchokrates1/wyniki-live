@@ -70,6 +70,12 @@ class Series(db.Model):
     max_tournaments_per_year = int_column(required=True, default=0, expression="0")
     max_courts = int_column(required=True, default=0, expression="0")
     host = text_column(required=True, default="", expression="''")
+    short_name = text_column(required=True, default="", expression="''")
+    tagline = text_column(required=True, default="", expression="''")
+    color_light = text_column(required=True, default="", expression="''")
+    color_dark = text_column(required=True, default="", expression="''")
+    color_header = text_column(required=True, default="", expression="''")
+    icon_path = text_column(required=True, default="", expression="''")
 
 
 class SeriesMember(db.Model):
