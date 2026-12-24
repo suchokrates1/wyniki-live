@@ -1,4 +1,4 @@
-export const PRIVACY_UPDATED_DATE = '2026-10-06';
+export const PRIVACY_UPDATED_DATE = '2026-12-24';
 
 export const PRIVACY_SECTION_IDS = Object.freeze([
   'controller',
@@ -96,7 +96,7 @@ export const PRIVACY_CONTENT = {
         'Masz prawo dostępu, sprostowania, usunięcia, ograniczenia przetwarzania, przenoszenia danych i sprzeciwu. Zgodę na analitykę możesz wycofać w każdej chwili, odrzucając ją ponownie po wyczyszczeniu danych witryny.',
         'Skargę możesz złożyć do Prezesa Urzędu Ochrony Danych Osobowych (uodo.gov.pl).',
         'Jeśli jesteś zawodnikiem, najpierw skontaktuj się z organizatorem turnieju — to on wprowadza nazwisko i kategorię. Możesz też napisać do nas na contact@blindtennis.app.',
-        'Sprzeciw, poprawka lub usunięcie danych: napisz na contact@blindtennis.app (w każdym profilu jest gotowy przycisk „Napisz w sprawie danych”). Odpowiadamy w ciągu miesiąca. Na żądanie usuwamy zdjęcie, datę urodzenia i wiek oraz profil zawodnika. Wyniki w rozegranych drabinkach anonimizujemy (nazwisko zastępujemy oznaczeniem typu „Zawodnik 1”) zamiast je kasować, żeby nie zniekształcić wyników pozostałych zawodników.',
+        'Sprzeciw, poprawka lub usunięcie danych: napisz na contact@blindtennis.app (w każdym profilu jest gotowy przycisk „Napisz w sprawie danych”). Odpowiadamy w ciągu miesiąca. Na żądanie usuwamy zdjęcie, datę urodzenia i wiek, a na życzenie także kraj, i ukrywamy publiczny profil zawodnika. Imię i nazwisko w wynikach rozegranych turniejów zostaje, bo wyniki są archiwum zawodów i dotyczą też pozostałych zawodników. Jeśli chcesz usunięcia także nazwiska, napisz dlaczego — każdą taką prośbę rozpatrujemy indywidualnie.',
       ]),
       section('analityka', 'Cookies i analityka', [
         'Niezbędne dane w urządzeniu: język, motyw, sesja biura lub administratora. Są potrzebne do działania serwisu, więc nie pytamy o zgodę — informujemy o nich tutaj.',
@@ -170,7 +170,7 @@ export const PRIVACY_CONTENT = {
         'You can ask for access, correction, erasure, restriction, portability, or object to processing. You can withdraw analytics consent at any time by clearing site data and choosing Reject.',
         'You may complain to the President of the Personal Data Protection Office in Poland (uodo.gov.pl) or your local authority.',
         'If you are a player, contact the tournament organiser first — they enter the name and category. You can also write to contact@blindtennis.app.',
-        'To object, correct or erase data, write to contact@blindtennis.app (every profile has a ready “Write about your data” button). We reply within one month. On request we delete the photo, the date of birth and age, and the player profile. Results in completed draws are anonymised (the name is replaced with a label such as “Player 1”) rather than deleted, so other players\' results stay correct.',
+        'To object, correct or erase data, write to contact@blindtennis.app (every profile has a ready “Write about your data” button). We reply within one month. On request we delete the photo, the date of birth and age and, if you wish, the country, and we hide the public player profile. The first and last name stay in the results of completed tournaments, because the results are an archive of the competition and also concern the other players. If you want your name removed as well, tell us why — we consider every such request individually.',
       ]),
       section('analityka', 'Cookies and analytics', [
         'Essential data on your device: language, theme, office or admin session. The site needs these, so we do not ask for consent — we describe them here.',
@@ -244,7 +244,7 @@ export const PRIVACY_CONTENT = {
         'Sie haben Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch. Die Statistik-Einwilligung können Sie jederzeit widerrufen.',
         'Beschwerde können Sie beim Präsidenten des polnischen Datenschutzamts (uodo.gov.pl) oder bei Ihrer Aufsichtsbehörde einlegen.',
         'Als Spieler wenden Sie sich zuerst an den Veranstalter. Sie können uns auch unter contact@blindtennis.app schreiben.',
-        'Widerspruch, Berichtigung oder Löschung: schreib an contact@blindtennis.app (in jedem Profil gibt es den Knopf „Zu deinen Daten schreiben“). Wir antworten innerhalb eines Monats. Auf Wunsch löschen wir Foto, Geburtsdatum und Alter sowie das Spielerprofil. Ergebnisse in gespielten Turnierbäumen anonymisieren wir (der Name wird durch eine Bezeichnung wie „Spieler 1“ ersetzt), statt sie zu löschen, damit die Ergebnisse der anderen Spieler stimmen.',
+        'Widerspruch, Berichtigung oder Löschung: schreib an contact@blindtennis.app (in jedem Profil gibt es den Knopf „Zu deinen Daten schreiben“). Wir antworten innerhalb eines Monats. Auf Wunsch löschen wir Foto, Geburtsdatum und Alter, wenn du möchtest auch das Land, und blenden das öffentliche Spielerprofil aus. Vor- und Nachname bleiben in den Ergebnissen gespielter Turniere stehen, weil die Ergebnisse ein Archiv des Wettbewerbs sind und auch die anderen Spieler betreffen. Wenn auch dein Name entfernt werden soll, schreib uns, warum — wir prüfen jede solche Anfrage einzeln.',
       ]),
       section('analityka', 'Cookies und Statistik', [
         'Erforderlich auf dem Gerät: Sprache, Design, Büro- oder Admin-Sitzung. Dafür brauchen wir keine Einwilligung — wir informieren hier.',
@@ -318,7 +318,7 @@ export const PRIVACY_CONTENT = {
         'Puoi chiedere accesso, rettifica, cancellazione, limitazione, portabilità e opporti al trattamento. Puoi revocare il consenso alle statistiche in qualsiasi momento.',
         'Puoi presentare reclamo al Garante polacco (uodo.gov.pl) o alla tua autorità locale.',
         'Se sei un giocatore, contatta prima l’organizzatore. Puoi anche scrivere a contact@blindtennis.app.',
-        'Per opporti, correggere o cancellare i dati scrivi a contact@blindtennis.app (in ogni profilo c\'è il pulsante «Scrivi per i tuoi dati»). Rispondiamo entro un mese. Su richiesta cancelliamo la foto, la data di nascita e l\'età e il profilo del giocatore. I risultati nei tabelloni giocati vengono resi anonimi (il nome è sostituito da un\'etichetta come «Giocatore 1») invece di essere cancellati, perché i risultati degli altri giocatori restino corretti.',
+        'Per opporti, correggere o cancellare i dati scrivi a contact@blindtennis.app (in ogni profilo c\'è il pulsante «Scrivi per i tuoi dati»). Rispondiamo entro un mese. Su richiesta cancelliamo la foto, la data di nascita e l\'età e, se lo desideri, anche il paese, e nascondiamo il profilo pubblico del giocatore. Nome e cognome restano nei risultati dei tornei disputati, perché i risultati sono un archivio della competizione e riguardano anche gli altri giocatori. Se vuoi che sia rimosso anche il nome, scrivici il motivo — valutiamo ogni richiesta di questo tipo singolarmente.',
       ]),
       section('analityka', 'Cookie e statistiche', [
         'Dati essenziali sul dispositivo: lingua, tema, sessione ufficio o admin. Servono al sito, quindi non chiediamo il consenso — li descriviamo qui.',
@@ -392,7 +392,7 @@ export const PRIVACY_CONTENT = {
         'Puedes pedir acceso, rectificación, supresión, limitación, portabilidad u oponerte al tratamiento. Puedes retirar el consentimiento de analítica en cualquier momento.',
         'Puedes reclamar ante la autoridad polaca (uodo.gov.pl) o la tuya local.',
         'Si eres jugador, contacta primero con el organizador. También puedes escribir a contact@blindtennis.app.',
-        'Para oponerte, rectificar o suprimir datos escribe a contact@blindtennis.app (cada perfil tiene el botón «Escribir sobre tus datos»). Respondemos en un mes. A petición borramos la foto, la fecha de nacimiento y la edad, y el perfil del jugador. Los resultados de los cuadros jugados se anonimizan (el nombre se sustituye por una etiqueta como «Jugador 1») en vez de borrarse, para que los resultados de los demás jugadores sigan siendo correctos.',
+        'Para oponerte, rectificar o suprimir datos escribe a contact@blindtennis.app (cada perfil tiene el botón «Escribir sobre tus datos»). Respondemos en un mes. A petición borramos la foto, la fecha de nacimiento y la edad y, si lo deseas, también el país, y ocultamos el perfil público del jugador. El nombre y los apellidos se mantienen en los resultados de los torneos disputados, porque los resultados son un archivo de la competición y afectan también a los demás jugadores. Si quieres que se elimine también tu nombre, escríbenos el motivo — estudiamos cada solicitud de este tipo de forma individual.',
       ]),
       section('analityka', 'Cookies y analítica', [
         'Datos esenciales en el dispositivo: idioma, tema, sesión de oficina o admin. El sitio los necesita, así que no pedimos consentimiento: los describimos aquí.',
@@ -466,7 +466,7 @@ export const PRIVACY_CONTENT = {
         'Vous pouvez demander l’accès, la rectification, l’effacement, la limitation, la portabilité ou vous opposer. Vous pouvez retirer le consentement analytics à tout moment.',
         'Vous pouvez saisir le président de l’autorité polonaise (uodo.gov.pl) ou votre autorité locale.',
         'Si vous êtes joueur, contactez d’abord l’organisateur. Vous pouvez aussi écrire à contact@blindtennis.app.',
-        'Pour vous opposer, rectifier ou effacer des données, écrivez à contact@blindtennis.app (chaque profil a le bouton « Écrire au sujet de vos données »). Nous répondons dans un délai d\'un mois. Sur demande, nous supprimons la photo, la date de naissance et l\'âge, ainsi que le profil du joueur. Les résultats des tableaux joués sont anonymisés (le nom est remplacé par une mention comme « Joueur 1 ») plutôt que supprimés, afin que les résultats des autres joueurs restent exacts.',
+        'Pour vous opposer, rectifier ou effacer des données, écrivez à contact@blindtennis.app (chaque profil a le bouton « Écrire au sujet de vos données »). Nous répondons dans un délai d\'un mois. Sur demande, nous supprimons la photo, la date de naissance et l\'âge et, si vous le souhaitez, le pays, et nous masquons le profil public du joueur. Le prénom et le nom restent dans les résultats des tournois joués, car les résultats constituent une archive de la compétition et concernent aussi les autres joueurs. Si vous souhaitez que votre nom soit aussi supprimé, écrivez-nous pourquoi — nous examinons chaque demande de ce type individuellement.',
       ]),
       section('analityka', 'Cookies et statistiques', [
         'Données essentielles sur l’appareil : langue, thème, session bureau ou admin. Le site en a besoin : pas de consentement, mais une information ici.',
@@ -540,7 +540,7 @@ export const PRIVACY_CONTENT = {
         'Galite prašyti susipažinti, ištaisyti, ištrinti, apriboti tvarkymą, perkelti duomenis arba nesutikti. Statistikos sutikimą galite atšaukti bet kada.',
         'Galite skųstis Lenkijos duomenų apsaugos tarnybos pirmininkui (uodo.gov.pl) arba savo priežiūros institucijai.',
         'Jei esate žaidėjas, pirmiausia kreipkitės į organizatorių. Taip pat galite rašyti contact@blindtennis.app.',
-        'Norėdami nesutikti, ištaisyti ar ištrinti duomenis, rašykite contact@blindtennis.app (kiekviename profilyje yra mygtukas „Rašyti dėl duomenų“). Atsakome per mėnesį. Paprašius ištriname nuotrauką, gimimo datą ir amžių bei žaidėjo profilį. Sužaistų lentelių rezultatus anonimizuojame (vardas pakeičiamas žyma, pvz., „Žaidėjas 1“), o ne triname, kad kitų žaidėjų rezultatai liktų teisingi.',
+        'Norėdami nesutikti, ištaisyti ar ištrinti duomenis, rašykite contact@blindtennis.app (kiekviename profilyje yra mygtukas „Rašyti dėl duomenų“). Atsakome per mėnesį. Paprašius ištriname nuotrauką, gimimo datą ir amžių, o pageidaujant ir šalį, bei paslepiame viešą žaidėjo profilį. Vardas ir pavardė sužaistų turnyrų rezultatuose lieka, nes rezultatai yra varžybų archyvas ir yra susiję ir su kitais žaidėjais. Jei norite, kad būtų pašalinta ir pavardė, parašykite kodėl — kiekvieną tokį prašymą nagrinėjame individualiai.',
       ]),
       section('analityka', 'Slapukai ir statistika', [
         'Būtini įrenginio duomenys: kalba, tema, biuro arba administratoriaus sesija. Jų svetainei reikia, todėl sutikimo neprašome — aprašome čia.',
