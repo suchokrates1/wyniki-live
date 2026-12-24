@@ -48,3 +48,10 @@ test('cookie section keeps the analityka anchor', () => {
     assert.ok(cookies.paragraphs.some((paragraph) => /stats\.dawidsuchodolski\.pl/i.test(paragraph)), lang);
   }
 });
+
+test('no language promises to replace a player name with a label', () => {
+  for (const lang of SUPPORTED_LANGUAGES) {
+    const rights = getPrivacyContent(lang).sections.find((item) => item.id === 'rights');
+    assert.doesNotMatch(JSON.stringify(rights), /[„“«‘"]\s?\p{L}+ 1\s?["”“»’]/u, lang);
+  }
+});
