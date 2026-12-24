@@ -13,6 +13,7 @@ from ..config import logger, settings
 from ..database.player_restrictions import (
     FLAGS,
     commit_restriction_change,
+    flags_for,
     flags_of,
     player_exists,
     reapply_one,
@@ -89,10 +90,11 @@ def reapply_all(*, dry_run: bool = False) -> dict[str, Any]:
 
 
 def blocked_admin_fields(global_player_id: int, data: dict[str, Any]) -> str | None:
+    """Why this edit is refused. An empty value is fine: forms send every field."""
     flags = flags_of(global_player_id)
-    if flags["birth_date"] and "birth_date" in data:
+    if flags["birth_date"] and str(data.get("birth_date") or "").strip():
         return BIRTH_BLOCKED
-    if flags["country"] and "country" in data:
+    if flags["country"] and str(data.get("country") or "").strip():
         return COUNTRY_BLOCKED
     return None
 
@@ -117,11 +119,13 @@ def profile_hidden(global_player_id: int | None) -> bool:
     return flags_of(int(global_player_id))["profile_hidden"]
 
 
-def attach_flags(payload: dict[str, Any], global_player_id: int | None) -> dict[str, Any]:
-    flags = flags_of(int(global_player_id)) if global_player_id else {name: False for name in FLAGS}
-    payload["restrictions"] = flags
-    payload["profile_hidden"] = flags["profile_hidden"]
-    return payload
+def attach_flags(payloads: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Add the flags to global player payloads, with one query for the whole list."""
+    found = flags_for([payload["id"] for payload in payloads])
+    for payload in payloads:
+        payload["restrictions"] = found[payload["id"]]
+        payload["profile_hidden"] = payload["restrictions"]["profile_hidden"]
+    return payloads
 
 
 def _photo_path(global_player_id: int) -> str:

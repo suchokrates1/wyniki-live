@@ -12,6 +12,8 @@ BIRTH = "1987-03-19"
 COUNTRY = "QZ"
 PARTNER_COUNTRY = "PL"
 SHARED = "pw-" + secrets.token_urlsafe(12)
+OFFICE = "pw-" + secrets.token_urlsafe(12)
+ORGANIZER = "pw-" + secrets.token_urlsafe(12)
 
 
 def _client(app):
@@ -24,7 +26,7 @@ def _seed(app, *, first="Iga", last="Testowa", country=COUNTRY, birth=BIRTH, par
 
     tournament_id = database.insert_tournament(
         "Puchar Testowy", "2026-05-01", "2026-05-02", active=True, country="PL",
-        office_password_hash=generate_password_hash("biuro-test"),
+        office_password_hash=generate_password_hash(OFFICE),
     )
     entry_id = database.insert_player(
         tournament_id, f"{first} {last}", "B2", country, first_name=first, last_name=last, gender="K",
@@ -151,6 +153,20 @@ def test_validation_and_missing_player(seeded):
     assert flags["birth_date"] is False
 
 
+def _organizer(client):
+    """Admin headers, the headers of a new series owner, and the series id."""
+    admin = client.post("/admin/api/auth", json={"password": SHARED}).get_json()["token"]
+    admin_headers = {"Authorization": f"Bearer {admin}"}
+    series_id = client.post("/admin/api/series", json={"name": "Seria Test", "slug": "seria-test"}, headers=admin_headers).get_json()["id"]
+    invited = client.post(
+        f"/admin/api/series/{series_id}/members", json={"email": "org@example.org", "role": "owner"}, headers=admin_headers,
+    ).get_json()
+    token = invited["invite_url"].split("token=")[1]
+    organizer = client.post(f"/organizer/api/invite/{token}", json={"password": ORGANIZER}).get_json()["token"]
+    org_headers = {"Authorization": f"Bearer {organizer}"}
+    return admin_headers, org_headers, series_id
+
+
 def test_auth_refuses_anonymous_office_and_organizer(full_app_with_temp_db, monkeypatch):
     from wyniki.config import settings
     from wyniki.services import admin_mails
@@ -164,20 +180,12 @@ def test_auth_refuses_anonymous_office_and_organizer(full_app_with_temp_db, monk
     assert client.get(path).status_code == 401
     assert client.put(path, json={"photo": True}).status_code == 401
 
-    office = client.post("/api/office/1/auth", json={"password": "biuro-test"}).get_json()["token"]
+    office = client.post("/api/office/1/auth", json={"password": OFFICE}).get_json()["token"]
     office_headers = {"Authorization": f"Bearer {office}"}
     assert client.get(path, headers=office_headers).status_code == 401
     assert client.put(path, json={"photo": True}, headers=office_headers).status_code == 401
 
-    admin = client.post("/admin/api/auth", json={"password": SHARED}).get_json()["token"]
-    admin_headers = {"Authorization": f"Bearer {admin}"}
-    series_id = client.post("/admin/api/series", json={"name": "Seria Test", "slug": "seria-test"}, headers=admin_headers).get_json()["id"]
-    invited = client.post(
-        f"/admin/api/series/{series_id}/members", json={"email": "org@example.org", "role": "owner"}, headers=admin_headers,
-    ).get_json()
-    token = invited["invite_url"].split("token=")[1]
-    organizer = client.post(f"/organizer/api/invite/{token}", json={"password": "organizer-pass-1"}).get_json()["token"]
-    org_headers = {"Authorization": f"Bearer {organizer}"}
+    admin_headers, org_headers, _ = _organizer(client)
     assert client.get(path, headers=org_headers).status_code == 401
     assert client.put(path, json={"photo": True}, headers=org_headers).status_code == 401
     assert client.get(path, headers=admin_headers).status_code == 200
@@ -203,7 +211,7 @@ def test_write_paths_cannot_restore_restricted_fields(full_app_with_temp_db):
     )
     assert photo.status_code == 409
 
-    office = client.post("/api/office/1/auth", json={"password": "biuro-test"}).get_json()["token"]
+    office = client.post("/api/office/1/auth", json={"password": OFFICE}).get_json()["token"]
     headers = {"Authorization": f"Bearer {office}"}
     client.post(
         "/api/office/1/players",
@@ -292,7 +300,7 @@ def test_public_office_and_umpire_reads_hide_unique_values_but_keep_the_name(ful
     seeded = _seed(full_app_with_temp_db, partner=True)
     client, tid = seeded["client"], seeded["tournament_id"]
     assert _restrict(client, seeded["gp_id"], birth_date=True, photo=True, country=True).status_code == 200
-    office = client.post("/api/office/1/auth", json={"password": "biuro-test"}).get_json()["token"]
+    office = client.post("/api/office/1/auth", json={"password": OFFICE}).get_json()["token"]
     headers = {"Authorization": f"Bearer {office}"}
     paths = [
         client.get("/api/players/all").get_json(),
@@ -384,3 +392,42 @@ def test_reapply_script_is_idempotent(seeded):
     second = reapply_all(dry_run=False)
     assert second["count"] == 1
     assert COUNTRY not in json.dumps(second)
+
+
+def test_organizer_can_still_edit_a_restricted_player(full_app_with_temp_db, monkeypatch):
+    """The organizer form always sends the country. The rest of the edit is saved, the country is not."""
+    from wyniki.config import settings
+    from wyniki.services import admin_mails
+
+    seeded = _seed(full_app_with_temp_db)
+    monkeypatch.setattr(settings, "admin_password", SHARED)
+    monkeypatch.setattr(admin_mails, "_send_email", lambda *args, **kwargs: True)
+    full_app_with_temp_db.config["TESTING"] = False
+    client = full_app_with_temp_db.test_client()
+    admin_headers, org_headers, _ = _organizer(client)
+    gp_id = seeded["gp_id"]
+    done = client.put(
+        f"/admin/api/global-players/{gp_id}/restrictions", json={"birth_date": True, "country": True}, headers=admin_headers,
+    )
+    assert done.status_code == 200
+    for country in ("", COUNTRY):
+        body = {"first_name": "Iga", "last_name": f"Nowa{len(country)}", "country": country, "gender": "K", "category": "B2"}
+        saved = client.put(f"/organizer/api/players/{gp_id}", json=body, headers=org_headers)
+        assert saved.status_code == 200, saved.get_json()
+        assert saved.get_json()["last_name"] == body["last_name"]
+        assert saved.get_json()["country"] == ""
+    only = client.put(f"/organizer/api/players/{gp_id}", json={"country": COUNTRY}, headers=org_headers)
+    assert only.status_code == 200
+    assert only.get_json()["country"] == ""
+
+
+def test_a_refused_admin_edit_changes_nothing_and_an_empty_field_is_accepted(seeded):
+    client, gp_id = seeded["client"], seeded["gp_id"]
+    _restrict(client, gp_id, birth_date=True, country=True)
+    path = f"/admin/api/global-players/{gp_id}"
+    refused = client.put(path, json={"last_name": "Zmieniona", "country": COUNTRY})
+    assert refused.status_code == 409
+    assert client.get(path).get_json()["last_name"] == "Testowa"
+    saved = client.put(path, json={"last_name": "Zmieniona", "country": "", "birth_date": ""})
+    assert saved.status_code == 200
+    assert client.get(path).get_json()["last_name"] == "Zmieniona"

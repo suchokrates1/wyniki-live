@@ -108,6 +108,19 @@ def _add_series_host(cursor: sqlite3.Cursor) -> Any:
     return "added" if added else "present"
 
 
+def _add_series_brand(cursor: sqlite3.Cursor) -> Any:
+    """Public-site brand of a series. Empty means that part keeps the site's normal look."""
+    added = [
+        add_column(cursor, "series", "short_name", "TEXT NOT NULL DEFAULT ''"),
+        add_column(cursor, "series", "tagline", "TEXT NOT NULL DEFAULT ''"),
+        add_column(cursor, "series", "color_light", "TEXT NOT NULL DEFAULT ''"),
+        add_column(cursor, "series", "color_dark", "TEXT NOT NULL DEFAULT ''"),
+        add_column(cursor, "series", "color_header", "TEXT NOT NULL DEFAULT ''"),
+        add_column(cursor, "series", "icon_path", "TEXT NOT NULL DEFAULT ''"),
+    ]
+    return "added" if any(added) else "present"
+
+
 def _player_data_restrictions(cursor: sqlite3.Cursor) -> Any:
     from .player_restriction_schema import create_player_data_restrictions
 
@@ -152,7 +165,8 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(17, "match_finish_columns", _match_finish_columns),
     Migration(18, "drop_match_history", _drop_match_history),
     Migration(19, "add_series_host", _add_series_host),
-    Migration(20, "player_data_restrictions", _player_data_restrictions),
+    Migration(20, "add_series_brand", _add_series_brand),
+    Migration(21, "player_data_restrictions", _player_data_restrictions),
 )
 
 

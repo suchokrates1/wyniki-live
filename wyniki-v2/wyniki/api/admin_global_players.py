@@ -62,10 +62,10 @@ def list_global_players():
     for gp in players:
         d = gp.to_dict()
         d['tournaments_count'] = tournament_counts.get(gp.id, 0)
-        from ..services.player_restrictions import attach_flags
-        result.append(attach_flags(d, gp.id))
+        result.append(d)
 
-    return jsonify(result)
+    from ..services.player_restrictions import attach_flags
+    return jsonify(attach_flags(result))
 
 
 @blueprint.route('', methods=['POST'])
@@ -86,7 +86,7 @@ def get_global_player(gp_id: int):
 
     d = gp.to_dict()
     from ..services.player_restrictions import attach_flags
-    attach_flags(d, gp.id)
+    attach_flags([d])
 
     # Tournament entries
     entries = entries_of_global_player(gp_id)

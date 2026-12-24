@@ -56,15 +56,35 @@ def update(series_id: int):
     if not series.get_series(series_id):
         return _not_found()
     data = _body()
+    pending_host = None
     if "host" in data:
-        from ..database.series_host import HostTaken, InvalidHost, set_series_host
+        from ..database.series_host import HostTaken, InvalidHost, ensure_host_free
 
         try:
-            set_series_host(series_id, data.get("host"))
-        except InvalidHost:
-            return jsonify({"error": "Invalid host"}), 400
+            pending_host = ensure_host_free(series_id, data.get("host"))
+        except InvalidHost as err:
+            return jsonify({"error": err.reason}), 400
         except HostTaken:
             return jsonify({"error": "Host already used"}), 409
+    from ..database.series_brand import set_brand_text
+    from ..services.series_brand import InvalidBrand, prepare, wants_brand
+    from ..services.series_colour import InvalidColour
+
+    pending_brand = None
+    if wants_brand(data):
+        try:
+            pending_brand = prepare(data)
+        except (InvalidBrand, InvalidColour) as err:
+            return jsonify({"error": err.reason}), 400
+    if pending_host is not None:
+        from ..database.series_host import HostTaken, set_series_host
+
+        try:
+            set_series_host(series_id, pending_host)
+        except HostTaken:
+            return jsonify({"error": "Host already used"}), 409
+    if pending_brand:
+        set_brand_text(series_id, pending_brand)
     series.update_series(series_id, data)
     return jsonify(series.get_series(series_id))
 
@@ -91,6 +111,28 @@ def logo_remove(series_id: int):
     if not series.get_series(series_id):
         return _not_found()
     return jsonify(series_logo.remove(series_id, series_logo.field_for(request.args.get("variant"))))
+
+
+@blueprint.route("/<int:series_id>/icon", methods=["POST"])
+def icon_upload(series_id: int):
+    """Stores the square PNG used as the series site icon."""
+    item = series.get_series(series_id)
+    if not item:
+        return _not_found()
+    from ..services import series_icon
+
+    body, status = series_icon.save(series_id, item["slug"], request.files.get("icon"))
+    return jsonify(body), status
+
+
+@blueprint.route("/<int:series_id>/icon", methods=["DELETE"])
+def icon_remove(series_id: int):
+    """Takes the series site icon away."""
+    if not series.get_series(series_id):
+        return _not_found()
+    from ..services import series_icon
+
+    return jsonify(series_icon.remove(series_id))
 
 
 @blueprint.route("/<int:series_id>/members", methods=["POST"])

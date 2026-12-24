@@ -42,7 +42,7 @@
     </div>
 
     <div class="adm-card__footer">
-      <button type="button" class="adm-btn adm-btn--primary" @click="savePlayerRestrict()" :disabled="playerRestrictBusy">Zapisz ograniczenia</button>
+      <button type="button" class="adm-btn adm-btn--primary" @click="savePlayerRestrict()" :disabled="playerRestrictBusy || !playerRestrictReady">Zapisz ograniczenia</button>
       <button type="button" class="adm-btn adm-btn--quiet" @click="closePlayerRestrict()">Anuluj</button>
     </div>
   </div>

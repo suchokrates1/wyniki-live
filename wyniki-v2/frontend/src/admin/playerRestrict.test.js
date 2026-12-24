@@ -13,8 +13,8 @@ test('birth date and photo start checked; country and profile stay off until sto
     profile_hidden: false,
   });
   assert.deepEqual(defaultRestrictDraft({ flags: { country: true, profile_hidden: true } }), {
-    birth_date: true,
-    photo: true,
+    birth_date: false,
+    photo: false,
     country: true,
     profile_hidden: true,
   });

@@ -1,7 +1,7 @@
 /** Full Lithuanian public catalog — tennis terms, not a calque of EN/PL. */
 export const TRANSLATIONS_LT = {
   htmlLang: 'lt',
-  pageTitle: 'blindtennis.app - live scores',
+  pageTitle: '{site} - live scores',
   navLabel: 'Spartusis kortų naršymas',
   courtLabel: 'Kortas {court}',
   watchCourt: 'Žiūrėti {court}',
@@ -113,7 +113,7 @@ export const TRANSLATIONS_LT = {
     formatKnockout: 'Atkrintamosios nuo pradžių. Medaliai: finalas ir mačas dėl 3 vietos.',
     formatPlaces: 'Yra ir mačų dėl tolesnių vietų.',
   },
-  finalResults: { title: "Galutiniai rezultatai", note: "Žaista ne blindtennis.app sistemoje – čia tik galutiniai rezultatai.", W: "Nugalėtojas", F: "Finalas", SF: "Pusfinalis", QF: "Ketvirtfinalis", R16: "Aštuntfinalis", R32: "1/16 finalo", Q: "Grupė / atranka" },
+  finalResults: { title: "Galutiniai rezultatai", note: "Žaista ne {site} sistemoje – čia tik galutiniai rezultatai.", W: "Nugalėtojas", F: "Finalas", SF: "Pusfinalis", QF: "Ketvirtfinalis", R16: "Aštuntfinalis", R32: "1/16 finalo", Q: "Grupė / atranka" },
   tournamentHistory: {
     matchHistory: 'Mačų istorija',
     bracket: 'Turnyrinė lentelė',

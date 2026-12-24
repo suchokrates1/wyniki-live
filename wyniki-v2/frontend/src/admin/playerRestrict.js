@@ -16,9 +16,11 @@ export function restrictionNotes(player = {}) {
 
 export function defaultRestrictDraft(state = {}) {
   const flags = state.flags || {};
+  // A first restriction starts with the usual choice. Later the dialog shows what is stored.
+  const stored = Object.values(flags).some(Boolean);
   return {
-    birth_date: true,
-    photo: true,
+    birth_date: stored ? !!flags.birth_date : true,
+    photo: stored ? !!flags.photo : true,
     country: !!flags.country,
     profile_hidden: !!flags.profile_hidden,
   };
@@ -32,6 +34,7 @@ export function createPlayerRestrictAdmin() {
     playerRestrictDraft: { birth_date: true, photo: true, country: false, profile_hidden: false },
     playerRestrictError: '',
     playerRestrictBusy: false,
+    playerRestrictReady: false,
     playerRestrictLive: '',
     playerRestrictReturnFocus: null,
 
@@ -42,12 +45,14 @@ export function createPlayerRestrictAdmin() {
       this.playerRestrictError = '';
       this.playerRestrictLive = '';
       this.playerRestrictBusy = true;
+      this.playerRestrictReady = false;
       this.playerRestrictOpen = true;
       try {
         const response = await adminFetch(`/admin/api/global-players/${player.id}/restrictions`);
         const state = await response.json();
         if (!response.ok) throw new Error(state.error || 'Nie udało się wczytać ograniczeń');
         this.playerRestrictDraft = defaultRestrictDraft(state);
+        this.playerRestrictReady = true;
       } catch (err) {
         this.playerRestrictError = err.message || 'Nie udało się wczytać ograniczeń';
       } finally {
@@ -94,7 +99,7 @@ export function createPlayerRestrictAdmin() {
     },
 
     async savePlayerRestrict() {
-      if (!this.playerRestrictId) return;
+      if (!this.playerRestrictId || !this.playerRestrictReady) return;
       this.playerRestrictBusy = true;
       this.playerRestrictError = '';
       try {

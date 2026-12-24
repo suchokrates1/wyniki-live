@@ -240,7 +240,7 @@ Alpine.data('tennisApp', () => ({
 
   onLangChange() {
     document.documentElement.lang = this.tr().htmlLang || this.lang;
-    document.title = this.tr().pageTitle || 'blindtennis.app - live scores';
+    document.title = this.publicPageTitle();
     const description = this.uiText().pageDescription;
     if (description) {
       document.querySelector('meta[name="description"]')?.setAttribute('content', description);

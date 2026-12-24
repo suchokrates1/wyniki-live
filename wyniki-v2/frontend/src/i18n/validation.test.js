@@ -29,7 +29,7 @@ test('findMissingTranslationKeys fails when a language omits a PL key', () => {
 
 test('public tab title is the brand name in every language', () => {
   for (const lang of SUPPORTED_LANGUAGES) {
-    assert.equal(TRANSLATIONS[lang].pageTitle, 'blindtennis.app - live scores');
+    assert.equal(TRANSLATIONS[lang].pageTitle, '{site} - live scores');
   }
 });
 

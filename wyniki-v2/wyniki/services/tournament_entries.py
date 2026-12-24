@@ -166,15 +166,15 @@ def update_global_player(gp_id: int, data: dict[str, Any]) -> Result:
         return {'error': 'Player not found'}, 404
     if not data:
         return {'error': 'No data provided'}, 400
+    blocked = blocked_admin_fields(gp_id, data)
+    if blocked:
+        return {'error': blocked}, 409
     if 'first_name' in data:
         gp.first_name = str(data['first_name']).strip()
     if 'last_name' in data:
         gp.last_name = str(data['last_name']).strip()
     if 'gender' in data:
         gp.gender = classifications.normalize_gender(data['gender'])
-    blocked = blocked_admin_fields(gp_id, data)
-    if blocked:
-        return {'error': blocked}, 409
     if 'birth_date' in data:
         gp.birth_date = str(data['birth_date'] or '').strip() or None
     if 'country' in data:
