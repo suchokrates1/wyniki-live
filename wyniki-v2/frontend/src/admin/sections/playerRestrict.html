@@ -19,23 +19,23 @@
 
     <div class="adm-modal__body">
       <p class="adm-row__name" x-text="playerRestrictName"></p>
-      <fieldset class="adm-grid">
+      <fieldset>
         <legend class="sr-only">Które dane ograniczyć</legend>
-        <label class="adm-field" for="adm-restrict-birth">
+        <label class="adm-filterbox__row" for="adm-restrict-birth">
           <input id="adm-restrict-birth" type="checkbox" x-model="playerRestrictDraft.birth_date">
-          Data urodzenia i wiek
+          <span>Data urodzenia i wiek</span>
         </label>
-        <label class="adm-field" for="adm-restrict-photo">
+        <label class="adm-filterbox__row" for="adm-restrict-photo">
           <input id="adm-restrict-photo" type="checkbox" x-model="playerRestrictDraft.photo">
-          Zdjęcie
+          <span>Zdjęcie</span>
         </label>
-        <label class="adm-field" for="adm-restrict-country">
+        <label class="adm-filterbox__row" for="adm-restrict-country">
           <input id="adm-restrict-country" type="checkbox" x-model="playerRestrictDraft.country">
-          Kraj
+          <span>Kraj</span>
         </label>
-        <label class="adm-field" for="adm-restrict-profile">
+        <label class="adm-filterbox__row" for="adm-restrict-profile">
           <input id="adm-restrict-profile" type="checkbox" x-model="playerRestrictDraft.profile_hidden">
-          Ukryj publiczny profil
+          <span>Ukryj publiczny profil</span>
         </label>
       </fieldset>
       <p class="adm-modal__error" role="alert" x-show="playerRestrictError" x-text="playerRestrictError"></p>
