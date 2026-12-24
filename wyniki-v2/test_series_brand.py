@@ -138,7 +138,10 @@ def world(tmp_path, monkeypatch):
 
 def _get(client, path, host=None):
     headers = {"Host": host} if host else {}
-    return client.get(path, headers=headers)
+    response = client.get(path, headers=headers)
+    response.get_data()
+    response.close()  # Windows cannot delete a file a response still holds open
+    return response
 
 
 def _save_brand(client, series_id, **fields):
@@ -415,6 +418,21 @@ def test_uploaded_icon_is_served_at_the_declared_sizes(world):
     assert icon_path
 
 
+def test_icon_sizes_ignore_512_in_the_stored_name(tmp_path, monkeypatch):
+    from wyniki.services import series_icon
+
+    monkeypatch.setattr(series_icon, "folder_path", lambda folder: tmp_path)
+    stored = "/data/series-icons/tour-icon-7b512e09.png"
+    series_icon._write_sizes(stored, Image.open(io.BytesIO(_png(512))))
+    sizes = {path.name: Image.open(path).size[0] for path in series_icon.derived_paths(stored)}
+    assert sizes == {
+        "tour-icon-7b512e09-192.png": 192,
+        "tour-icon-7b512e09-512.png": 512,
+        "tour-icon-7b512e09-192-maskable.png": 192,
+        "tour-icon-7b512e09-512-maskable.png": 512,
+    }
+
+
 def test_link_preview_uses_the_series_icon_or_no_picture(world):
     client, north = world["client"], world["north"]
     bare = _get(client, "/", HOST).get_data(as_text=True)
@@ -442,6 +460,7 @@ def test_header_focus_uses_header_ink_when_the_header_colour_is_set(world):
     _save_brand(client, north, color_header="#1b2430")
     html = _get(client, "/", HOST).get_data(as_text=True)
     assert ".header{--focus:var(--header-fg);}" in html.replace(" ", "")
+    assert ".push-panel{--focus:var(--accent);}" in html.replace(" ", "")
     other = _get(client, "/", OTHER).get_data(as_text=True)
     assert "--focus:var(--header-fg)" not in other
 

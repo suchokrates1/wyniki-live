@@ -63,7 +63,8 @@ def derived_paths(icon_path: str) -> list[Path]:
 
 def _write_sizes(icon_path: str, picture) -> None:
     for path in derived_paths(icon_path):
-        size = 512 if "512" in path.name else 192
+        # The end of the name only: the random part before it can hold "512" too.
+        size = 512 if path.stem.removesuffix("-maskable").endswith("-512") else 192
         image = _maskable(picture, size) if path.name.endswith("-maskable.png") else _resized(picture, size)
         path.write_bytes(_png_bytes(image))
 

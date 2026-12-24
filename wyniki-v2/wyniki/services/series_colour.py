@@ -168,4 +168,6 @@ def css_block(brand: dict[str, Any]) -> str:
         rules.append("@media (prefers-color-scheme:dark){" + _rule(':root:not([data-theme="light"])', night) + "}")
     if header:
         rules.append(".header{--focus:var(--header-fg);}")
+        # The notifications panel opens inside the header but sits on the page's own card.
+        rules.append(".push-panel{--focus:var(--accent);}")
     return "".join(rules)

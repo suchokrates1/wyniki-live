@@ -35,7 +35,7 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.constraint-label=dell-local"
-      - "traefik.http.routers.wyniki-test.rule=Host(`test.blindtennis.app`)"
+      - "traefik.http.routers.wyniki-test.rule=Host(`test.blindtennis.app`)${TEST_EXTRA_HOST_RULE:-}"
       - "traefik.http.routers.wyniki-test.entrypoints=https"
       - "traefik.http.routers.wyniki-test.tls=true"
       - "traefik.http.routers.wyniki-test.tls.certresolver=cloudflare"
