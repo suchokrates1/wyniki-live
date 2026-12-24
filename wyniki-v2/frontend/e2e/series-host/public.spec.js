@@ -54,3 +54,28 @@ test('the series-host public page passes axe', async ({ page }, testInfo) => {
     .analyze();
   expect(results.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
 });
+
+async function openNotificationsPanel(page) {
+  // The suite serves plain HTTP on tour.example, which is not a secure context,
+  // so the bell never appears on its own. Open the same panel Alpine would show.
+  await page.waitForFunction(() => window.Alpine && document.querySelector('.push-wrap'));
+  await page.evaluate(() => {
+    const data = window.Alpine.$data(document.querySelector('.push-wrap'));
+    data.denied = false;
+    data.needsHomeScreen = false;
+    data.available = true;
+    data.open = true;
+  });
+  await expect(page.locator('.push-panel')).toBeVisible();
+  await expect(page.locator('.push-panel__save')).toBeVisible();
+}
+
+test('the notifications panel save button passes axe', async ({ page }, testInfo) => {
+  const theme = testInfo.project.name.includes('dark') ? 'dark' : 'light';
+  await open(page, theme);
+  await openNotificationsPanel(page);
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+});

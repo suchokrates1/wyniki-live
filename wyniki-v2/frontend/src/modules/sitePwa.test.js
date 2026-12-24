@@ -50,6 +50,12 @@ test('each service worker only evicts its own caches', () => {
   }
 });
 
+test('the site worker fallback title is not a brand name', () => {
+  const source = readFileSync(new URL('../../public/site-sw.js', import.meta.url), 'utf8');
+  assert.match(source, /payload\.title \|\| 'Notification'/);
+  assert.doesNotMatch(source, /payload\.title \|\| 'blindtennis\.app'/);
+});
+
 test('index.html links the public manifest', () => {
   const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
   assert.match(html, /rel="manifest" href="\/site\.webmanifest"/);

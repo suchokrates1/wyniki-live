@@ -61,6 +61,7 @@ def save_subscription(
     lang: str = "pl",
     preferences: dict[str, Any] | None = None,
     players: list[str] | None = None,
+    series_id: int | None = None,
 ) -> bool:
     """Store or refresh one subscription, its preferences and followed players."""
     if not endpoint or not p256dh or not auth:
@@ -78,14 +79,14 @@ def save_subscription(
     stored = {column: 1 if prefs.get(column, defaults[column]) else 0 for column in PREFERENCE_COLUMNS}
     stored["reminder_minutes"] = int(prefs.get("reminder_minutes") or DEFAULT_REMINDER_MINUTES)
 
-    columns = ("endpoint", "p256dh", "auth", "court_id", "lang", *stored)
+    columns = ("endpoint", "p256dh", "auth", "court_id", "lang", "series_id", *stored)
     updatable = [c for c in columns if c != "endpoint"]
     sql = (
         f"INSERT INTO push_subscriptions ({', '.join(columns)})"
         f" VALUES ({', '.join('?' for _ in columns)})"
         f" ON CONFLICT(endpoint) DO UPDATE SET {', '.join(f'{c} = excluded.{c}' for c in updatable)}"
     )
-    params = (endpoint, p256dh, auth, court_id or None, lang or "pl", *stored.values())
+    params = (endpoint, p256dh, auth, court_id or None, lang or "pl", series_id, *stored.values())
 
     try:
         with db_conn() as conn:
@@ -117,7 +118,7 @@ def subscriptions_for_players(player_keys: set[str], preference: str) -> list[di
     with db_conn() as conn:
         rows = conn.execute(
             f"""
-            SELECT DISTINCT s.endpoint, s.p256dh, s.auth, s.lang, s.reminder_minutes
+            SELECT DISTINCT s.endpoint, s.p256dh, s.auth, s.lang, s.reminder_minutes, s.series_id
             FROM push_subscriptions s
             JOIN push_subscription_players p ON p.subscription_id = s.id
             WHERE p.player_key IN ({placeholders}) AND s.{preference} = 1
@@ -125,7 +126,10 @@ def subscriptions_for_players(player_keys: set[str], preference: str) -> list[di
             tuple(player_keys),
         ).fetchall()
     return [
-        {"endpoint": r[0], "p256dh": r[1], "auth": r[2], "lang": r[3], "reminder_minutes": r[4]}
+        {
+            "endpoint": r[0], "p256dh": r[1], "auth": r[2], "lang": r[3],
+            "reminder_minutes": r[4], "series_id": r[5],
+        }
         for r in rows
     ]
 
@@ -150,6 +154,14 @@ def delete_subscription(endpoint: str) -> bool:
         return cursor.rowcount > 0
 
 
+def delete_subscriptions_of_series(series_id: int) -> int:
+    """Drop every subscription bound to this series. Used when the series is deleted."""
+    with db_conn() as conn:
+        cursor = conn.execute("DELETE FROM push_subscriptions WHERE series_id = ?", (int(series_id),))
+        conn.commit()
+        return int(cursor.rowcount)
+
+
 def subscriptions_for_court(court_id: str | None) -> list[dict[str, Any]]:
     """Subscriptions to notify for a court: those watching it, plus the ones
     that asked about every court (`court_id IS NULL`)."""
@@ -157,16 +169,42 @@ def subscriptions_for_court(court_id: str | None) -> list[dict[str, Any]]:
         conn.row_factory = None
         rows = conn.execute(
             """
-            SELECT endpoint, p256dh, auth, lang
+            SELECT endpoint, p256dh, auth, lang, series_id
             FROM push_subscriptions
             WHERE notify_match_start = 1 AND (court_id IS NULL OR court_id = ?)
             """,
             (court_id,),
         ).fetchall()
     return [
-        {"endpoint": row[0], "p256dh": row[1], "auth": row[2], "lang": row[3]}
+        {"endpoint": row[0], "p256dh": row[1], "auth": row[2], "lang": row[3], "series_id": row[4]}
         for row in rows
     ]
+
+
+def for_tournament(subscribers: list[dict[str, Any]], tournament_id: int | None) -> list[dict[str, Any]]:
+    """Main-site rows hear every tournament they hear today.
+
+    A series row hears only tournaments of that series, read at send time so an
+    attach or detach takes effect at once. An unknown tournament tells a series
+    row nothing. A deleted series has no membership, so its rows hear nothing.
+    """
+    from .series import tournament_in_series
+
+    kept: list[dict[str, Any]] = []
+    membership: dict[int, bool] = {}
+    for item in subscribers:
+        series_id = item.get("series_id")
+        if series_id is None:
+            kept.append(item)
+            continue
+        if tournament_id is None:
+            continue
+        sid = int(series_id)
+        if sid not in membership:
+            membership[sid] = tournament_in_series(int(tournament_id), [sid])
+        if membership[sid]:
+            kept.append(item)
+    return kept
 
 
 def mark_sent(endpoints: list[str]) -> None:

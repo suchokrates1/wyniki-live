@@ -127,6 +127,20 @@ def _player_data_restrictions(cursor: sqlite3.Cursor) -> Any:
     return create_player_data_restrictions(cursor)
 
 
+def _add_push_subscription_series(cursor: sqlite3.Cursor) -> Any:
+    """NULL is the main site. Existing rows stay NULL and keep hearing every tournament."""
+    added = add_column(
+        cursor,
+        "push_subscriptions",
+        "series_id",
+        "INTEGER REFERENCES series(id) ON DELETE CASCADE",
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_push_subscriptions_series ON push_subscriptions(series_id)"
+    )
+    return "added" if added else "present"
+
+
 def _phase_columns(step: str) -> Callable[[sqlite3.Cursor], Any]:
     def run(cursor: sqlite3.Cursor) -> Any:
         from . import phase_columns
@@ -167,6 +181,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(19, "add_series_host", _add_series_host),
     Migration(20, "add_series_brand", _add_series_brand),
     Migration(21, "player_data_restrictions", _player_data_restrictions),
+    Migration(22, "add_push_subscription_series", _add_push_subscription_series),
 )
 
 

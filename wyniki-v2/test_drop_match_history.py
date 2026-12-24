@@ -56,6 +56,7 @@ def test_stats_mode_moves_and_the_copy_goes(tmp_path):
 
     assert migrate(connection, MIGRATIONS) == [
         "drop_match_history", "add_series_host", "add_series_brand", "player_data_restrictions",
+        "add_push_subscription_series",
     ]
 
     assert connection.execute(

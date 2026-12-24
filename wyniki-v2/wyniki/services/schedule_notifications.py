@@ -72,7 +72,10 @@ def _send(
     if not players or not web_push.is_enabled():
         return 0
     try:
-        subscribers = push_subscriptions.subscriptions_for_players(players, preference)
+        subscribers = push_subscriptions.for_tournament(
+            push_subscriptions.subscriptions_for_players(players, preference),
+            entry.get("tournament_id"),
+        )
     except Exception as exc:  # noqa: BLE001
         logger.warning("schedule_notification_lookup_failed", error=str(exc), kind=kind)
         return 0
