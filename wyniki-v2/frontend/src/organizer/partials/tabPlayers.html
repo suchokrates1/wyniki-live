@@ -91,23 +91,29 @@
       <textarea class="adm-input org-import" id="org-import" rows="6" x-model="importText"></textarea>
     </div>
     <div class="adm-card__footer"><button type="button" class="adm-btn" @click="parseImport()" x-text="ot('recognise')"></button></div>
+    <p
+      role="status"
+      aria-live="polite"
+      :class="!importAiStatusText() ? 'sr-only' : (importAiFailed ? 'adm-modal__error' : 'org-note')"
+      x-text="importAiStatusText()"
+    ></p>
     <template x-if="importPreview">
       <div>
-        <h3 class="adm-subhead" x-text="ot('recognised', { n: importPreview.count })"></h3>
+        <h3 class="adm-subhead" x-text="ot('recognised', { n: importPreview?.count || 0 })"></h3>
+        <p class="adm-card__hint" x-show="importSkippedLinesText()" x-text="importSkippedLinesText()"></p>
         <ul class="adm-rows" role="list">
-          <template x-for="(row, i) in importPreview.players" :key="i">
+          <template x-for="(row, i) in (importPreview?.players || [])" :key="i">
             <li class="adm-row"><div class="adm-row__main"><span class="adm-row__name" x-text="row.name || (row.first_name + ' ' + row.last_name)"></span>
               <div class="adm-row__meta" x-text="person(row) + ((row.warnings || []).length ? ' · ' + ot('checkThis', { list: row.warnings.join(', ') }) : '')"></div></div></li>
           </template>
         </ul>
-        <div class="adm-card__footer" x-show="importPreviewOffersAi()">
-          <button type="button" class="adm-btn" @click="improveImportWithAi()" :disabled="importAiBusy" x-text="ot('importAiFix')"></button>
+        <div class="adm-card__footer" x-show="importPreviewShowsAiButton()">
+          <button type="button" class="adm-btn" @click="improveImportWithAi()" :aria-disabled="importAiBusy ? 'true' : 'false'" x-text="ot('importAiFix')"></button>
         </div>
         <p class="adm-card__hint" x-show="importPreviewOffersAi()" x-text="ot('importAiHint')"></p>
-        <p class="org-note" role="status" aria-live="polite" x-show="importAiStatus" x-text="say(importAiStatus)"></p>
         <div class="adm-card__footer">
           <button type="button" class="adm-btn adm-btn--primary" @click="confirmImport()" x-text="ot('addAll')"></button>
-          <button type="button" class="adm-btn adm-btn--quiet" @click="importPreview = null; importAiStatus = null" x-text="ot('cancel')"></button>
+          <button type="button" class="adm-btn adm-btn--quiet" @click="cancelImportPreview()" x-text="ot('cancel')"></button>
         </div>
       </div>
     </template>

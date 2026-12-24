@@ -4,13 +4,30 @@ import test from 'node:test';
 import {
   importPreviewOffersAi,
   mergeImportPreviewPlayers,
+  nameLooksUnclear,
   playerNeedsAi,
+  skippedImportLinesText,
   snapshotImportPlayers,
 } from './playerImportAi.js';
 
 test('a missing country alone does not offer AI', () => {
   assert.equal(playerNeedsAi({ first_name: 'Mira', last_name: 'Ostrowska', country: '', warnings: ['Nie rozpoznano kategorii startowej'] }), false);
   assert.equal(playerNeedsAi({ first_name: 'Mira', last_name: '', warnings: [] }), true);
+  assert.equal(playerNeedsAi({
+    first_name: 'OSTROWSKA Mira (Klub',
+    last_name: 'Test)',
+    warnings: ['Niepewne imie lub nazwisko - sprawdz znaki lub liczbe slow'],
+  }), true);
+  assert.equal(playerNeedsAi({
+    first_name: 'Mira',
+    last_name: 'Ostrowska',
+    warnings: ['sprawdz imienia w innym zdaniu'],
+  }), false);
+  assert.equal(nameLooksUnclear('Mira', 'Ostrowska'), false);
+  assert.equal(nameLooksUnclear('1. Mira', 'Ostrowska'), true);
+  assert.equal(nameLooksUnclear('OSTROWSKA Mira (Klub', 'Test)'), true);
+  assert.equal(skippedImportLinesText([3, 7]), 'Pominięto wiersze: 3, 7. Sprawdź, czy nie ma tam zawodników.');
+  assert.equal(skippedImportLinesText([]), '');
   assert.equal(importPreviewOffersAi({
     ai_available: true,
     players: [{ first_name: 'Mira', last_name: 'Ostrowska', country: '' }],

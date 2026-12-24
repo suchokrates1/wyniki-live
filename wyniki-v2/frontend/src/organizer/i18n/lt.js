@@ -140,6 +140,8 @@ export default {
   importAiWorking: "Taisomos neaiškios eilutės…",
   importAiDone: "Neaiškios eilutės pataisytos. Prieš pridėdami peržiūrėkite sąrašą.",
   importAiFailed: "Nepavyko pataisyti sąrašo su DI. Vietinė peržiūra liko nepakitusi.",
+  importAiUnchanged: "DI nerado pataisymų. Pataisykite šias eilutes rankiniu būdu.",
+  importSkippedLines: "Praleistos eilutės: {lines}. Patikrinkite, ar ten nėra žaidėjų.",
   enteredMsg: "{name}: užregistruotas turnyre.",
   lastNameRequired: "Įrašykite pavardę.",
   createdEntered: "Naujas asmuo pridėtas į bazę ir užregistruotas.",

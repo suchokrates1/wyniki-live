@@ -3,6 +3,12 @@ import re
 from typing import Any
 
 from ..services.categories import is_mixed_category, start_group_key
+from .player_import_clean import (
+    UNCLEAR_NAME_WARNING,
+    clean_import_line_text as _clean_import_line_text,
+    line_has_category_token,
+    name_looks_unclear,
+)
 
 def _normalize_import_gender(value: Any) -> str:
     raw = str(value or '').strip().lower()
@@ -40,13 +46,6 @@ def _normalize_import_gender(value: Any) -> str:
     )
 
 
-def _clean_import_line_text(line: str) -> str:
-    text = str(line or '')
-    text = re.sub(r'\s+[–—-]\s+', '-', text)
-    text = text.replace(';', ' ').replace('|', ' ').replace(',', ' ')
-    return ' '.join(text.split())
-
-
 def _should_skip_import_line(text: str) -> bool:
     raw = (text or '').strip().lower()
     if not raw:
@@ -71,6 +70,8 @@ def _should_skip_import_line(text: str) -> bool:
     )
     if len(raw.split()) >= 4 and any(keyword in raw for keyword in info_keywords):
         return True
+    if line_has_category_token(text):
+        return False
     if len(raw.split()) >= 4 and sum(char.isdigit() for char in raw) >= 4:
         return True
     return False
@@ -162,6 +163,8 @@ def _build_import_player_entry(
         warnings.append('Nie rozpoznano imienia i nazwiska')
     elif not first_name or not last_name:
         warnings.append('Jednoczlonowe nazwisko - sprawdz podzial imienia i nazwiska')
+    if name_looks_unclear(first_name, last_name, name):
+        warnings.append(UNCLEAR_NAME_WARNING)
 
     if not category:
         warnings.append('Nie rozpoznano kategorii startowej')
@@ -268,13 +271,17 @@ def _parse_import_player_line(
     )
 
 
-def _parse_import_players_text(text: str, mixed_categories: list[str] | None = None) -> list[dict[str, Any]]:
+def _parse_import_players_text(text: str, mixed_categories: list[str] | None = None) -> tuple[list[dict[str, Any]], list[int]]:
     parsed: list[dict[str, Any]] = []
+    skipped: list[int] = []
     current_category = ''
     current_gender = ''
     for line_number, raw_line in enumerate(str(text or '').splitlines(), start=1):
         cleaned = _clean_import_line_text(raw_line)
+        if not str(raw_line or '').strip():
+            continue
         if _should_skip_import_line(cleaned):
+            skipped.append(line_number)
             continue
 
         header = _parse_import_section_header(cleaned, mixed_categories)
@@ -292,9 +299,12 @@ def _parse_import_players_text(text: str, mixed_categories: list[str] | None = N
         )
         if entry:
             if not current_category and not current_gender and not entry.get('category') and not entry.get('gender'):
+                skipped.append(line_number)
                 continue
             parsed.append(entry)
-    return parsed
+        else:
+            skipped.append(line_number)
+    return parsed, skipped
 
 
 def _summarize_import_players(players: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -313,14 +323,3 @@ def _summarize_import_players(players: list[dict[str, Any]]) -> list[dict[str, A
     summary = list(grouped.values())
     summary.sort(key=lambda item: (item['start_group'] == 'NIEPRZYPISANI', item['start_group']))
     return summary
-
-
-# admin_tournaments still re-exports these names.
-from .player_import_ai import (  # noqa: E402
-    _apply_import_ai_suggestions as _apply_import_ai_suggestions,
-    _extract_gemini_json_text as _extract_gemini_json_text,
-    _fetch_import_ai_suggestions as _fetch_import_ai_suggestions,
-)
-from .player_import_ai_payload import needs_import_ai_help as needs_import_ai_help  # noqa: E402
-
-_needs_import_ai_help = needs_import_ai_help

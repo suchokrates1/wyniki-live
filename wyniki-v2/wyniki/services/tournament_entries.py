@@ -78,7 +78,7 @@ def parse_import(tournament_id: int, data: dict[str, Any]) -> Result:
     if flag_error:
         return flag_error, 400
     mixed = get_planning_mixed_bands(tournament_id)
-    players_data, ai_error = parse_import_players(
+    players_data, skipped_lines, ai_error, ai_changed_count = parse_import_players(
         text,
         mixed,
         use_ai=use_ai,
@@ -94,9 +94,11 @@ def parse_import(tournament_id: int, data: dict[str, Any]) -> Result:
         'summary': _summarize_import_players(players_data),
         'needs_attention_count': sum(1 for player in players_data if player.get('warnings')),
         'count': len(players_data),
+        'skipped_lines': skipped_lines,
         'ai_available': ai_available,
         'ai_offered': bool(ai_available and unclear),
         'ai_unclear_count': unclear,
+        'ai_changed_count': ai_changed_count,
         'ai_error': ai_error,
     }, 200
 

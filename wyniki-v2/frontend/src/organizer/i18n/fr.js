@@ -139,6 +139,8 @@ export default {
   importAiWorking: "Correction des lignes peu claires…",
   importAiDone: "Les lignes peu claires ont été corrigées. Vérifiez l'aperçu avant d'ajouter.",
   importAiFailed: "La liste n'a pas pu être corrigée avec l'IA. L'aperçu local reste inchangé.",
+  importAiUnchanged: "L'IA n'a trouvé aucune correction. Corrigez ces lignes à la main.",
+  importSkippedLines: "Lignes ignorées : {lines}. Vérifiez s'il n'y a pas de joueurs.",
   enteredMsg: "{name} : inscrit au tournoi.",
   lastNameRequired: "Saisissez le nom.",
   createdEntered: "Nouvelle personne ajoutée à la base et inscrite.",

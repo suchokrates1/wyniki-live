@@ -3,6 +3,8 @@ import { planningDivisionKey as sharedPlanningDivisionKey } from '../shared/cate
 import {
   importPreviewOffersAi,
   mergeImportPreviewPlayers,
+  nameLooksUnclear,
+  skippedImportLinesText,
   snapshotImportPlayers,
 } from '../shared/playerImportAi.js';
 
@@ -15,6 +17,7 @@ const EMPTY_PREVIEW = {
   ai_available: false,
   ai_offered: false,
   ai_error: '',
+  skipped_lines: [],
 };
 
 export function createPlayerImportAdmin() {
@@ -22,12 +25,22 @@ export function createPlayerImportAdmin() {
     importText: '',
     importAiBusy: false,
     importAiStatus: '',
+    importAiFailed: false,
+    importPreviewSeq: 0,
     importPreviewBaseline: [],
 
     importPreview: { ...EMPTY_PREVIEW },
 
     importPreviewOffersAi() {
       return importPreviewOffersAi(this.importPreview);
+    },
+
+    importPreviewShowsAiButton() {
+      return this.importPreviewOffersAi() || Boolean(this.importAiStatus);
+    },
+
+    importSkippedLinesText() {
+      return skippedImportLinesText(this.importPreview.skipped_lines);
     },
 
     applyImportPreview(payload, { keepEdits = false } = {}) {
@@ -42,6 +55,7 @@ export function createPlayerImportAdmin() {
         ai_available: Boolean(payload.ai_available),
         ai_offered: Boolean(payload.ai_offered),
         ai_error: String(payload.ai_error || ''),
+        skipped_lines: Array.isArray(payload.skipped_lines) ? payload.skipped_lines : [],
       };
       if (!keepEdits) this.importPreviewBaseline = snapshotImportPlayers(players);
     },
@@ -61,7 +75,9 @@ export function createPlayerImportAdmin() {
 
         if (!response.ok) throw new Error('Failed to import players');
 
+        this.importPreviewSeq += 1;
         this.importAiStatus = '';
+        this.importAiFailed = false;
         this.applyImportPreview(await response.json());
         this.$nextTick(() => this.$refs.importPreviewModal?.showModal());
       } catch (err) {
@@ -72,7 +88,9 @@ export function createPlayerImportAdmin() {
 
     async improveImportWithAi() {
       if (!this.selectedTournament || !this.importText.trim() || this.importAiBusy) return;
+      const seq = this.importPreviewSeq;
       this.importAiBusy = true;
+      this.importAiFailed = false;
       this.importAiStatus = 'Trwa poprawianie niejasnych wierszy…';
       try {
         const response = await adminFetch(`/admin/api/tournaments/${this.selectedTournament}/players/parse-import`, {
@@ -84,19 +102,28 @@ export function createPlayerImportAdmin() {
             players: this.importPreview.players,
           }),
         });
+        if (seq !== this.importPreviewSeq) return;
         if (!response.ok) throw new Error('Failed to improve import');
         const payload = await response.json();
+        if (seq !== this.importPreviewSeq) return;
         if (payload.ai_error) {
+          this.importAiFailed = true;
           this.importAiStatus = payload.ai_error;
           return;
         }
         this.applyImportPreview(payload, { keepEdits: true });
-        this.importAiStatus = 'Poprawiono niejasne wiersze. Sprawdź podgląd przed zatwierdzeniem.';
+        if (Number(payload.ai_changed_count || 0) > 0) {
+          this.importAiStatus = 'Poprawiono niejasne wiersze. Sprawdź podgląd przed zatwierdzeniem.';
+        } else {
+          this.importAiStatus = 'AI nie znalazło poprawek. Popraw te wiersze ręcznie.';
+        }
       } catch (err) {
+        if (seq !== this.importPreviewSeq) return;
         console.error('Failed to improve import players:', err);
+        this.importAiFailed = true;
         this.importAiStatus = 'Nie udało się poprawić listy z pomocą AI. Podgląd lokalny został bez zmian.';
       } finally {
-        this.importAiBusy = false;
+        if (seq === this.importPreviewSeq) this.importAiBusy = false;
       }
     },
 
@@ -157,6 +184,9 @@ export function createPlayerImportAdmin() {
 
       if (!firstName && !lastName) warnings.push('Brak imienia i nazwiska');
       else if (!firstName || !lastName) warnings.push('Sprawdz podzial imienia i nazwiska');
+      if (nameLooksUnclear(firstName, lastName, player?.name || '')) {
+        warnings.push('Niepewne imie lub nazwisko - sprawdz znaki lub liczbe slow');
+      }
       if (!this.normalizeImportCategory(player?.category || '')) warnings.push('Brak kategorii startowej');
       if (!this.normalizeImportGender(player?.gender || '')) warnings.push('Brak podzialu K/M');
       if (!country) warnings.push('Brak kraju');
@@ -177,6 +207,8 @@ export function createPlayerImportAdmin() {
     },
 
     closeImportPreview() {
+      this.importPreviewSeq += 1;
+      this.importAiBusy = false;
       this.$refs.importPreviewModal?.close();
     },
 

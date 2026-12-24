@@ -139,6 +139,8 @@ export default {
   importAiWorking: "Correzione delle righe poco chiare…",
   importAiDone: "Le righe poco chiare sono state corrette. Controlla l'anteprima prima di aggiungere.",
   importAiFailed: "Non è stato possibile correggere l'elenco con l'IA. L'anteprima locale è invariata.",
+  importAiUnchanged: "L'IA non ha trovato correzioni. Correggi queste righe a mano.",
+  importSkippedLines: "Righe saltate: {lines}. Controlla se ci sono giocatori.",
   enteredMsg: "{name}: iscritto al torneo.",
   lastNameRequired: "Inserisci il cognome.",
   createdEntered: "Nuova persona aggiunta all'archivio e iscritta.",

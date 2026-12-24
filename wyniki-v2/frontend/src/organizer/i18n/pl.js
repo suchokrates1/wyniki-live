@@ -140,6 +140,8 @@ export default {
   importAiWorking: "Trwa poprawianie niejasnych wierszy…",
   importAiDone: "Poprawiono niejasne wiersze. Sprawdź podgląd przed dodaniem.",
   importAiFailed: "Nie udało się poprawić listy z pomocą AI. Podgląd lokalny został bez zmian.",
+  importAiUnchanged: "AI nie znalazło poprawek. Popraw te wiersze ręcznie.",
+  importSkippedLines: "Pominięto wiersze: {lines}. Sprawdź, czy nie ma tam zawodników.",
   enteredMsg: "{name}: zgłoszono do turnieju.",
   lastNameRequired: "Podaj nazwisko.",
   createdEntered: "Nowa osoba dodana do bazy i zgłoszona.",

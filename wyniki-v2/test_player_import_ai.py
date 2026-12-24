@@ -243,10 +243,12 @@ def test_ai_request_sends_only_unclear_lines_without_category_or_neighbours(
     assert captured["headers"] == {"x-goog-api-key": API_KEY}
     assert API_KEY not in captured["url"]
     nowak = next(player for player in payload["players"] if player["line_number"] == 2)
-    assert nowak["first_name"] == "Ewa"
+    assert nowak["first_name"] == ""
     assert nowak["last_name"] == "Nowak"
     assert nowak["category"] == "B2"
     assert nowak["country"] == ""
+    assert nowak["gender"] == "K"
+    assert payload["ai_changed_count"] == 1
 
 
 def test_country_from_the_answer_is_kept_only_when_it_was_in_the_line(
@@ -294,6 +296,7 @@ def test_ai_failure_keeps_the_local_preview(app_with_temp_db, tournament, monkey
     assert payload["players"][0]["last_name"] == "Nowak"
     assert payload["players"][0]["first_name"] == ""
     assert "Podgląd lokalny" in payload["ai_error"]
+    assert payload["ai_changed_count"] == 0
 
 
 def test_preview_players_keep_manual_edits_and_skip_fixed_lines(
@@ -344,6 +347,147 @@ def test_ai_use_logs_counts_without_names(app_with_temp_db, tournament, monkeypa
     assert events
     assert "Nowak" not in joined
     assert "Ewa" not in joined
+
+
+def test_local_parser_keeps_contact_and_date_lines_and_reports_skips(app_with_temp_db, tournament):
+    from wyniki.api.player_import import _parse_import_players_text
+
+    samples = [
+        "Mira Ostrowska B2 K 1990-05-10 PL",
+        "Mira Ostrowska B2 K tel. 600 700 800",
+        "Mira Ostrowska, B2, kobieta, ur. 1990",
+        "Mira Ostrowska - B2 - K",
+        "Mira Ostrowska mira@example.com B2 K",
+        "1. Mira Ostrowska B2 K",
+    ]
+    for raw in samples:
+        players, skipped = _parse_import_players_text(raw)
+        assert skipped == []
+        assert players[0]["first_name"] == "Mira"
+        assert players[0]["last_name"] == "Ostrowska"
+        assert players[0]["category"] == "B2"
+        assert players[0]["gender"] == "K"
+    dated, _skipped = _parse_import_players_text(samples[0])
+    assert dated[0]["country"] == "PL"
+
+    club, skipped = _parse_import_players_text("OSTROWSKA Mira (Klub Test) B3K")
+    assert skipped == []
+    assert any("Niepewne imie lub nazwisko" in warning for warning in club[0]["warnings"])
+
+    dashed, _skipped = _parse_import_players_text("Piotr Lis – Kot B2 M")
+    assert dashed[0]["first_name"] == "Piotr"
+    assert dashed[0]["last_name"] == "Lis-Kot"
+
+    mixed = (
+        "Dzień dobry\n"
+        "Mira Ostrowska B2 K\n"
+        "Podaję listę startową Mistrzostw Polski w Blind Tenisie 22-24.05.2026\n"
+        "Piotr Lis B2 M"
+    )
+    players, skipped = _parse_import_players_text(mixed)
+    assert [player["last_name"] for player in players] == ["Ostrowska", "Lis"]
+    assert skipped == [1, 3]
+
+    response = app_with_temp_db.test_client().post(
+        f"/admin/api/tournaments/{tournament}/players/parse-import",
+        json={"text": mixed},
+    )
+    assert response.status_code == 200
+    assert response.get_json()["skipped_lines"] == [1, 3]
+
+    empty = app_with_temp_db.test_client().post(
+        f"/admin/api/tournaments/{tournament}/players/parse-import",
+        json={"text": "Dzień dobry\nPodaję listę startową"},
+    )
+    assert empty.status_code == 400
+
+
+def test_payload_cleans_typed_names_before_sending():
+    payload = build_import_ai_lines([{
+        "line_number": 1,
+        "raw_line": "Nowak B2",
+        "first_name": "mira@example.com",
+        "last_name": "Nowak tel. 600 700 800 B2",
+        "gender": "",
+        "country": "",
+        "warnings": ["Jednoczlonowe nazwisko - sprawdz podzial imienia i nazwiska"],
+    }])
+    dumped = json.dumps(payload)
+    assert payload[0]["first_name"] == ""
+    assert payload[0]["last_name"] == "Nowak"
+    assert "mira@example.com" not in dumped
+    assert "600" not in dumped
+    assert "B2" not in dumped
+
+
+def test_ai_may_only_rearrange_words_already_in_the_line(app_with_temp_db, tournament, monkeypatch):
+    module = _enable_ai(monkeypatch)
+
+    def fake_post(url, json=None, timeout=None, headers=None):
+        return FakeResponse(_gemini_body([
+            {"line_number": 1, "first_name": "Nowak", "last_name": ""},
+            {"line_number": 2, "first_name": "Ewa", "last_name": "Nowak"},
+            {"line_number": 3, "first_name": "Mira", "last_name": "Ostrowska"},
+            {"line_number": 4, "first_name": "Nowak", "last_name": "Nowak"},
+        ]))
+
+    monkeypatch.setattr(module.requests, "post", fake_post)
+    response = app_with_temp_db.test_client().post(
+        f"/admin/api/tournaments/{tournament}/players/parse-import",
+        json={
+            "text": "Nowak B1K\nNowak B2 K\nOSTROWSKA Mira (Klub Test) B3K\nNowak B1 M",
+            "use_ai": True,
+        },
+    )
+    assert response.status_code == 200
+    players = {player["line_number"]: player for player in response.get_json()["players"]}
+    assert players[1]["first_name"] == ""
+    assert players[1]["last_name"] == "Nowak"
+    assert players[2]["first_name"] == ""
+    assert players[2]["last_name"] == "Nowak"
+    assert players[3]["first_name"] == "Mira"
+    assert players[3]["last_name"] == "Ostrowska"
+    assert players[4]["first_name"] == ""
+    assert players[4]["last_name"] == "Nowak"
+    assert response.get_json()["ai_changed_count"] == 1
+
+
+def test_null_players_from_gemini_is_a_failure_not_a_500(app_with_temp_db, tournament, monkeypatch):
+    module = _enable_ai(monkeypatch)
+    monkeypatch.setattr(
+        module.requests,
+        "post",
+        lambda *a, **k: FakeResponse({"candidates": [{"content": {"parts": [{"text": json.dumps({"players": None})}]}}]}),
+    )
+    response = app_with_temp_db.test_client().post(
+        f"/admin/api/tournaments/{tournament}/players/parse-import",
+        json={"text": "Nowak B1K", "use_ai": True},
+    )
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["players"][0]["last_name"] == "Nowak"
+    assert "Podgląd lokalny" in payload["ai_error"]
+
+
+def test_ai_failure_log_keeps_error_type_and_status(app_with_temp_db, tournament, monkeypatch, caplog):
+    module = _enable_ai(monkeypatch)
+
+    class Boom(Exception):
+        def __init__(self):
+            self.response = type("Resp", (), {"status_code": 503})()
+
+    monkeypatch.setattr(module.requests, "post", lambda *a, **k: (_ for _ in ()).throw(Boom()))
+    with caplog.at_level("INFO"):
+        app_with_temp_db.test_client().post(
+            f"/admin/api/tournaments/{tournament}/players/parse-import",
+            json={"text": "Nowak B1K", "use_ai": True},
+        )
+    events = [record.getMessage() for record in caplog.records if "import_players_ai" in record.getMessage()]
+    assert events
+    joined = " ".join(events)
+    assert "Boom" in joined
+    assert "503" in joined
+    assert "Nowak" not in joined
 
 
 def test_organizer_parse_import_matches_the_admin_rules(full_app_with_temp_db, monkeypatch):
@@ -421,7 +565,7 @@ def test_restricted_country_stays_empty_after_ai_preview_and_import(full_app_wit
     other = database.insert_tournament("Puchar Import", "2026-06-01", "2026-06-02", active=True)
     parsed = client.post(
         f"/admin/api/tournaments/{other}/players/parse-import",
-        json={"text": "Testowa B2 QZ", "use_ai": True},
+        json={"text": "Iga Testowa B2 QZ", "use_ai": True},
     )
     assert parsed.status_code == 200
     client.post(f"/admin/api/tournaments/{other}/players/bulk", json={"players": parsed.get_json()["players"]})

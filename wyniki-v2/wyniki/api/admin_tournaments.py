@@ -36,36 +36,6 @@ from ..utils import json_no_cache as _json_no_cache
 from . import tournament_setup
 from ..services import tournament_entries, tournament_settings
 from ..database.series_records import set_visibility_lock, visibility_locks
-from .player_import import (
-    _apply_import_ai_suggestions as _apply_import_ai_suggestions,
-)
-from .player_import import (
-    _build_import_player_entry as _build_import_player_entry,
-)
-from .player_import import (
-    _clean_import_line_text as _clean_import_line_text,
-)
-from .player_import import (
-    _dedupe_import_warnings as _dedupe_import_warnings,
-)
-from .player_import import (
-    _extract_gemini_json_text as _extract_gemini_json_text,
-)
-from .player_import import (
-    _fetch_import_ai_suggestions as _fetch_import_ai_suggestions,
-)
-from .player_import import (
-    _needs_import_ai_help as _needs_import_ai_help,
-)
-from .player_import import (
-    _parse_import_player_line as _parse_import_player_line,
-)
-from .player_import import (
-    _parse_import_section_header as _parse_import_section_header,
-)
-from .player_import import (
-    _should_skip_import_line as _should_skip_import_line,
-)
 
 blueprint = Blueprint('admin_tournaments', __name__, url_prefix='/admin/api/tournaments')
 

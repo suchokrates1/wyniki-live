@@ -8,19 +8,20 @@ import requests
 
 from ..config import logger, settings
 from ..services.office_values import _normalize_int
+from .player_import import (
+    _build_import_player_entry,
+    _normalize_import_country,
+    _normalize_import_gender,
+    _parse_import_players_text,
+)
 from .player_import_ai_payload import (
     build_import_ai_lines,
     country_codes_in_line,
     needs_import_ai_help,
 )
+from .player_import_clean import clean_import_line_for_ai, name_looks_unclear, name_words_occur_in_line
 
 AI_FAILED_MESSAGE = 'Nie udało się poprawić listy z pomocą AI. Podgląd lokalny został bez zmian.'
-
-
-def _parser():
-    from . import player_import
-
-    return player_import
 
 
 def import_ai_available() -> bool:
@@ -60,7 +61,7 @@ def overlay_preview_players(
         if not edit:
             overlaid.append(player)
             continue
-        overlaid.append(_parser()._build_import_player_entry(
+        overlaid.append(_build_import_player_entry(
             line_number=int(player.get('line_number') or 0),
             raw_line=player.get('raw_line') or '',
             first_name=edit.get('first_name', player.get('first_name') or ''),
@@ -109,11 +110,11 @@ def _prompt_for_lines(lines: list[dict[str, Any]]) -> str:
     )
 
 
-def _fetch_import_ai_suggestions(lines: list[dict[str, Any]]) -> dict[int, dict[str, Any]] | None:
+def _fetch_import_ai_suggestions(lines: list[dict[str, Any]]) -> tuple[dict[int, dict[str, Any]] | None, str, int | None]:
     api_key = str(settings.import_players_ai_api_key or '').strip()
     model = str(settings.import_players_ai_model or 'gemini-2.5-flash').strip()
     if not api_key or not lines:
-        return {}
+        return {}, '', None
 
     request_payload: dict[str, Any] = {
         'contents': [{'parts': [{'text': _prompt_for_lines(lines)}]}],
@@ -122,6 +123,8 @@ def _fetch_import_ai_suggestions(lines: list[dict[str, Any]]) -> dict[int, dict[
             'responseMimeType': 'application/json',
         },
     }
+    # The key travels in a header: in the address it would end up in every error text
+    # the HTTP library builds, and from there in the logs.
     endpoint = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
 
     try:
@@ -134,13 +137,16 @@ def _fetch_import_ai_suggestions(lines: list[dict[str, Any]]) -> dict[int, dict[
         response.raise_for_status()
         json_text = _extract_gemini_json_text(response.json())
         if not json_text:
-            return None
+            return None, 'EmptyResponse', getattr(response, 'status_code', None)
         parsed = json.loads(json_text)
-    except Exception:
-        return None
+    except Exception as exc:
+        return None, type(exc).__name__, getattr(getattr(exc, 'response', None), 'status_code', None)
+
+    if not isinstance(parsed, dict) or not isinstance(parsed.get('players'), list):
+        return None, 'InvalidPlayers', None
 
     suggestions: dict[int, dict[str, Any]] = {}
-    for item in parsed.get('players', []) if isinstance(parsed, dict) else []:
+    for item in parsed.get('players', []):
         if not isinstance(item, dict):
             continue
         line_number = _normalize_int(item.get('line_number'), 0)
@@ -149,19 +155,20 @@ def _fetch_import_ai_suggestions(lines: list[dict[str, Any]]) -> dict[int, dict[
         suggestions[line_number] = {
             'first_name': str(item.get('first_name') or '').strip(),
             'last_name': str(item.get('last_name') or '').strip(),
-            'gender': _parser()._normalize_import_gender(item.get('gender') or ''),
-            'country': _parser()._normalize_import_country(item.get('country') or ''),
+            'gender': _normalize_import_gender(item.get('gender') or ''),
+            'country': _normalize_import_country(item.get('country') or ''),
             'notes': str(item.get('notes') or '').strip(),
         }
-    return suggestions
+    return suggestions, '', None
 
 
 def _apply_import_ai_suggestions(
     players: list[dict[str, Any]],
     suggestions: dict[int, dict[str, Any]],
     mixed_categories: list[str] | None = None,
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], int]:
     enriched: list[dict[str, Any]] = []
+    changed = 0
     for player in players:
         suggestion = suggestions.get(int(player.get('line_number') or 0)) or {}
         first_name = str(player.get('first_name') or '').strip()
@@ -169,18 +176,18 @@ def _apply_import_ai_suggestions(
         gender = str(player.get('gender') or '').strip()
         country = str(player.get('country') or '').strip()
         category = str(player.get('category') or '').strip()
-
-        if not first_name:
-            first_name = str(suggestion.get('first_name') or '').strip()
-        # A single leftover token is stored as last_name; allow a split then.
-        if (not last_name) or (not str(player.get('first_name') or '').strip() and suggestion.get('last_name')):
-            suggested_last = str(suggestion.get('last_name') or '').strip()
-            if suggested_last:
-                last_name = suggested_last
+        cleaned_line = clean_import_line_for_ai(str(player.get('raw_line') or ''))
+        dirty = name_looks_unclear(first_name, last_name, str(player.get('name') or ''))
+        suggested_first = str(suggestion.get('first_name') or '').strip()
+        suggested_last = str(suggestion.get('last_name') or '').strip()
+        can_replace_names = dirty or not first_name or not last_name
+        if can_replace_names and name_words_occur_in_line(suggested_first, suggested_last, cleaned_line):
+            first_name = suggested_first
+            last_name = suggested_last
         if not gender:
             gender = str(suggestion.get('gender') or '').strip()
         if not country:
-            suggested_country = _parser()._normalize_import_country(suggestion.get('country') or '')
+            suggested_country = _normalize_import_country(suggestion.get('country') or '')
             if suggested_country and suggested_country in country_codes_in_line(str(player.get('raw_line') or '')):
                 country = suggested_country
 
@@ -190,7 +197,9 @@ def _apply_import_ai_suggestions(
             or gender != str(player.get('gender') or '').strip()
             or country != str(player.get('country') or '').strip()
         )
-        enriched.append(_parser()._build_import_player_entry(
+        if applied:
+            changed += 1
+        enriched.append(_build_import_player_entry(
             line_number=int(player.get('line_number') or 0),
             raw_line=player.get('raw_line') or '',
             first_name=first_name,
@@ -202,28 +211,35 @@ def _apply_import_ai_suggestions(
             ai_notes=str(suggestion.get('notes') or '').strip() if applied else '',
             mixed_categories=mixed_categories,
         ))
-    return enriched
+    return enriched, changed
 
 
 def improve_import_players_with_ai(
     players: list[dict[str, Any]],
     mixed_categories: list[str] | None = None,
-) -> tuple[list[dict[str, Any]], str]:
+) -> tuple[list[dict[str, Any]], str, int]:
     """Return improved players, or the local list plus an error message."""
     lines = build_import_ai_lines(players)
     if not lines:
         logger.info('import_players_ai', lines_sent=0, success=True)
-        return players, ''
+        return players, '', 0
 
-    suggestions = _fetch_import_ai_suggestions(lines)
+    suggestions, error_type, status = _fetch_import_ai_suggestions(lines)
     if suggestions is None:
-        logger.info('import_players_ai', lines_sent=len(lines), success=False)
-        return players, AI_FAILED_MESSAGE
+        logger.info(
+            'import_players_ai',
+            lines_sent=len(lines),
+            success=False,
+            error=error_type,
+            status=status,
+        )
+        return players, AI_FAILED_MESSAGE, 0
 
     logger.info('import_players_ai', lines_sent=len(lines), success=True)
     if not suggestions:
-        return players, ''
-    return _apply_import_ai_suggestions(players, suggestions, mixed_categories), ''
+        return players, '', 0
+    improved, changed = _apply_import_ai_suggestions(players, suggestions, mixed_categories)
+    return improved, '', changed
 
 
 def parse_import_players(
@@ -232,10 +248,10 @@ def parse_import_players(
     *,
     use_ai: bool = False,
     preview_players: Any = None,
-) -> tuple[list[dict[str, Any]], str]:
-    players = _parser()._parse_import_players_text(text, mixed_categories)
+) -> tuple[list[dict[str, Any]], list[int], str, int]:
+    players, skipped = _parse_import_players_text(text, mixed_categories)
     if use_ai:
         players = overlay_preview_players(players, preview_players, mixed_categories)
-        players, error = improve_import_players_with_ai(players, mixed_categories)
-        return mark_import_ai_flags(players), error
-    return mark_import_ai_flags(players), ''
+        players, error, changed = improve_import_players_with_ai(players, mixed_categories)
+        return mark_import_ai_flags(players), skipped, error, changed
+    return mark_import_ai_flags(players), skipped, '', 0

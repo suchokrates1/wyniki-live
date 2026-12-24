@@ -139,6 +139,8 @@ export default {
   importAiWorking: "Unklare Zeilen werden korrigiert…",
   importAiDone: "Unklare Zeilen wurden korrigiert. Prüfen Sie die Vorschau vor dem Hinzufügen.",
   importAiFailed: "Die Liste konnte mit KI nicht korrigiert werden. Die lokale Vorschau bleibt unverändert.",
+  importAiUnchanged: "Die KI hat keine Korrekturen gefunden. Korrigieren Sie diese Zeilen von Hand.",
+  importSkippedLines: "Übersprungene Zeilen: {lines}. Prüfen Sie, ob dort Spieler stehen.",
   enteredMsg: "{name}: zum Turnier gemeldet.",
   lastNameRequired: "Bitte den Nachnamen eingeben.",
   createdEntered: "Neue Person in die Datenbank aufgenommen und gemeldet.",

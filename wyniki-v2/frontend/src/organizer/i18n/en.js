@@ -139,6 +139,8 @@ export default {
   importAiWorking: "Correcting unclear lines…",
   importAiDone: "Unclear lines were corrected. Check the preview before adding.",
   importAiFailed: "The list could not be corrected with AI. The local preview is unchanged.",
+  importAiUnchanged: "AI found no corrections. Fix these rows by hand.",
+  importSkippedLines: "Skipped lines: {lines}. Check whether any players are there.",
   enteredMsg: "{name}: entered in the tournament.",
   lastNameRequired: "Enter the last name.",
   createdEntered: "New person added to the base and entered.",
