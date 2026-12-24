@@ -15,6 +15,7 @@ import structlog
 
 from ..config import settings
 from ..database import push_subscriptions
+from ..database.courts import get_tournament_id_for_court
 from . import notification_texts
 
 logger = structlog.get_logger()
@@ -119,7 +120,10 @@ def notify_match_started(court_id: str, court_name: str, player_a: str, player_b
     if not is_enabled():
         return 0
     try:
-        subscribers = push_subscriptions.subscriptions_for_court(court_id)
+        subscribers = push_subscriptions.for_tournament(
+            push_subscriptions.subscriptions_for_court(court_id),
+            get_tournament_id_for_court(court_id),
+        )
     except Exception as exc:  # noqa: BLE001
         logger.warning("web_push_lookup_failed", error=str(exc), court_id=court_id)
         return 0

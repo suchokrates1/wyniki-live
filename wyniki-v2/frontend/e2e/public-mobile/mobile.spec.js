@@ -502,3 +502,25 @@ test('public PWA: manifest is linked and the service worker controls the page', 
     });
   }, { timeout: 15_000 }).toMatch(/site-sw\.js$/);
 });
+
+test('the notifications panel save button passes axe', async ({ page }) => {
+  await open(page, 'live/scores');
+  // Headless Chromium reports notifications as denied, and the iPhone project
+  // takes the Home Screen path. Open the same panel a subscriber would save from.
+  await page.waitForFunction(() => window.Alpine && document.querySelector('.push-wrap'));
+  await page.evaluate(() => {
+    const data = window.Alpine.$data(document.querySelector('.push-wrap'));
+    data.denied = false;
+    data.needsHomeScreen = false;
+    data.available = true;
+    data.open = true;
+  });
+  await expect(page.locator('.push-panel')).toBeVisible();
+  await expect(page.locator('.push-panel__save')).toBeVisible();
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .exclude('.vm-footer__logo')
+    .analyze();
+  const found = results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).slice(0, 4).join(' | ')}`);
+  expect(found).toEqual([]);
+});

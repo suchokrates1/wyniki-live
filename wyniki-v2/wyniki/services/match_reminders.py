@@ -111,7 +111,10 @@ def followers(fixture: Mapping[str, Any], preference: str) -> list[dict[str, Any
     )
     if not players:
         return []
-    return push_subscriptions.subscriptions_for_players(players, preference)
+    return push_subscriptions.for_tournament(
+        push_subscriptions.subscriptions_for_players(players, preference),
+        fixture.get("tournament_id"),
+    )
 
 
 def _send(fixture: Mapping[str, Any], subscribers: list[dict[str, Any]], kind: str, build_body,

@@ -12,7 +12,9 @@ from urllib.parse import urlparse
 from flask import Blueprint, jsonify, request
 
 from ..database import push_subscriptions
+from ..database.series_host import court_ids_of_series
 from ..services import web_push
+from .request_series import current_series_id
 
 blueprint = Blueprint("push", __name__, url_prefix="/api/push")
 
@@ -44,6 +46,7 @@ def push_key():
 
 @blueprint.route("/subscribe", methods=["POST"])
 def subscribe():
+    """Store a push subscription. The series comes from the request host, never from the body."""
     if not web_push.is_enabled():
         return jsonify({"error": "Push notifications are not configured"}), 503
 
@@ -64,6 +67,9 @@ def subscribe():
 
     court_id = data.get("court_id")
     court_id = str(court_id).strip() if court_id else None
+    series_id = current_series_id()
+    if series_id is not None and court_id and court_id not in court_ids_of_series(series_id):
+        return jsonify({"error": "Invalid court"}), 400
     lang = str(data.get("lang") or "pl").strip()[:5] or "pl"
 
     raw_players = data.get("players")
@@ -81,7 +87,7 @@ def subscribe():
             preferences.pop("reminder_minutes", None)
 
     push_subscriptions.save_subscription(
-        endpoint, p256dh, auth, court_id, lang, preferences=preferences, players=players
+        endpoint, p256dh, auth, court_id, lang, preferences=preferences, players=players, series_id=series_id
     )
     return jsonify({"status": "ok", "court_id": court_id, "players": players})
 
