@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from flask import Blueprint, jsonify, request
 
-from ..database import accounts, series, series_access, series_plan
+from ..database import accounts, push_subscriptions, series, series_access, series_plan
 from ..database.tournaments import fetch_tournament
 from ..services import series_logo
 from ..services.account_invites import invite_link, send_invite
@@ -91,6 +91,7 @@ def update(series_id: int):
 
 @blueprint.route("/<int:series_id>", methods=["DELETE"])
 def delete(series_id: int):
+    push_subscriptions.delete_subscriptions_of_series(series_id)
     if not series.delete_series(series_id):
         return _not_found()
     return jsonify({"success": True})

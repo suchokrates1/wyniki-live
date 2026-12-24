@@ -155,7 +155,11 @@ class PlayerDataRestriction(db.Model):
 
 class PushSubscription(db.Model):
     __tablename__ = "push_subscriptions"
-    __table_args__ = (db.Index("idx_push_subscriptions_court", "court_id"), AI)
+    __table_args__ = (
+        db.Index("idx_push_subscriptions_court", "court_id"),
+        db.Index("idx_push_subscriptions_series", "series_id"),
+        AI,
+    )
     id = id_column()
     endpoint = text_column(required=True, unique=True)
     p256dh = text_column(required=True)
@@ -170,6 +174,7 @@ class PushSubscription(db.Model):
     notify_reminder = int_column(required=True, default=0, expression="0")
     notify_delay = int_column(required=True, default=0, expression="0")
     reminder_minutes = int_column(required=True, default=30, expression="30")
+    series_id = fk_column("series")
 
 
 class PushSubscriptionPlayer(db.Model):

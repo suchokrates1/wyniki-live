@@ -86,7 +86,7 @@ self.addEventListener('push', (event) => {
   }
   // The server renders the text, because only it knows which language this
   // subscription asked for. The fallbacks are for a payload from an older build.
-  const title = payload.title || 'blindtennis.app';
+  const title = payload.title || 'Notification';
   const body = payload.body || '';
   if (!title && !body) return;
 

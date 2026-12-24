@@ -1041,7 +1041,7 @@ body.has-consent-banner {
 .push-panel__save {
   width: 100%; min-height: 44px; margin-top: 12px;
   border: 0; border-radius: 10px;
-  background: var(--accent, #2f81f7); color: #fff;
+  background: var(--accent-strong); color: var(--accent-on);
   font: 700 14px/1 inherit; cursor: pointer;
 }
 .push-panel__save[disabled] { opacity: .6; cursor: progress; }

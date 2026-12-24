@@ -365,7 +365,7 @@ The umpire app's calls are explained in more detail in [UMPIRE_API.md](UMPIRE_AP
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/api/push/key` | The VAPID public key, or enabled=false when push is not configured. |
-| POST | `/api/push/subscribe` |  |
+| POST | `/api/push/subscribe` | Store a push subscription. The series comes from the request host, never from the body. |
 | POST | `/api/push/unsubscribe` |  |
 
 ## stream
