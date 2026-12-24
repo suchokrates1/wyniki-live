@@ -55,7 +55,17 @@ def create():
 def update(series_id: int):
     if not series.get_series(series_id):
         return _not_found()
-    series.update_series(series_id, _body())
+    data = _body()
+    if "host" in data:
+        from ..database.series_host import HostTaken, InvalidHost, set_series_host
+
+        try:
+            set_series_host(series_id, data.get("host"))
+        except InvalidHost:
+            return jsonify({"error": "Invalid host"}), 400
+        except HostTaken:
+            return jsonify({"error": "Host already used"}), 409
+    series.update_series(series_id, data)
     return jsonify(series.get_series(series_id))
 
 

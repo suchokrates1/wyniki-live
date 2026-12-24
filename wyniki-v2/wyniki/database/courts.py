@@ -6,7 +6,7 @@ from ..config import logger
 from .errors import StorageError
 from .connection import db_conn, website_visible_sql
 
-def fetch_courts(active_only: bool = False, public_only: bool = False) -> list[dict[str, str | None]]:
+def fetch_courts(active_only: bool = False, public_only: bool = False, series_id: int | None = None) -> list[dict[str, str | None]]:
     """Fetch courts from database, optionally limited to active tournaments."""
     try:
         with db_conn() as conn:
@@ -25,14 +25,18 @@ def fetch_courts(active_only: bool = False, public_only: bool = False) -> list[d
                 LEFT JOIN tournaments t ON t.id = c.tournament_id
             """
             conditions = []
+            params: list[int] = []
             if active_only:
                 conditions.append("COALESCE(t.active, 0) = 1")
             if public_only:
                 conditions.append(website_visible_sql("t"))
+            if series_id is not None:
+                conditions.append("c.tournament_id IN (SELECT tournament_id FROM series_tournaments WHERE series_id = ?)")
+                params.append(int(series_id))
             if conditions:
                 query += " WHERE " + " AND ".join(conditions)
             query += " ORDER BY COALESCE(c.tournament_id, 0), c.display_order, c.kort_id"
-            cursor.execute(query)
+            cursor.execute(query, params)
             rows = cursor.fetchall()
         
         courts = [

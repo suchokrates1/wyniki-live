@@ -7,6 +7,7 @@ and stay in database/entrant_triggers.py; create_all installs that same SQL.
 from __future__ import annotations
 
 from sqlalchemy import event
+from sqlalchemy import text as sql_text
 
 from .db_models import db
 from .orm_support import AI, NOW, entrant_column, fk_column, id_column, int_column, pk_column, stamp_column, text_column
@@ -53,7 +54,10 @@ class AuditLog(db.Model):
 
 class Series(db.Model):
     __tablename__ = "series"
-    __table_args__ = AI
+    __table_args__ = (
+        db.Index("idx_series_host", "host", unique=True, sqlite_where=sql_text("host <> ''")),
+        AI,
+    )
     id = id_column()
     name = text_column(required=True)
     slug = text_column(required=True, unique=True)
@@ -65,6 +69,7 @@ class Series(db.Model):
     logo_dark_path = text_column(required=True, default="", expression="''")
     max_tournaments_per_year = int_column(required=True, default=0, expression="0")
     max_courts = int_column(required=True, default=0, expression="0")
+    host = text_column(required=True, default="", expression="''")
 
 
 class SeriesMember(db.Model):

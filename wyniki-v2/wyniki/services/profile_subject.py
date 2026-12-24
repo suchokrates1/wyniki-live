@@ -39,14 +39,14 @@ class ProfileSubject:
         return int(entrant_id) in self.entrant_ids
 
 
-def subject_from_global_player(global_id: int) -> ProfileSubject | None:
+def subject_from_global_player(global_id: int, series_id: int | None = None) -> ProfileSubject | None:
     gp = get_row(GlobalPlayer, global_id)
     if not gp:
         return None
     last_name = (gp.last_name or '').strip()
-    entries = counting_entries_of_global_player(gp.id)
+    entries = counting_entries_of_global_player(gp.id, series_id=series_id)
     if not entries and last_name:
-        entries = counting_entries_named(gp.first_name, last_name)
+        entries = counting_entries_named(gp.first_name, last_name, series_id=series_id)
     return ProfileSubject(
         id=global_id,
         full_name=gp.full_name,
@@ -64,7 +64,7 @@ def subject_from_global_player(global_id: int) -> ProfileSubject | None:
     )
 
 
-def subject_from_entry(player_id: int) -> ProfileSubject | None:
+def subject_from_entry(player_id: int, series_id: int | None = None) -> ProfileSubject | None:
     player = get_row(Player, player_id)
     if not player:
         return None
@@ -75,14 +75,21 @@ def subject_from_entry(player_id: int) -> ProfileSubject | None:
         or int(tournament.is_simulation or 0) == 1
     ):
         return None
+    if series_id is not None:
+        from ..database.series import tournament_in_series
+
+        if not player.tournament_id or not tournament_in_series(int(player.tournament_id), [int(series_id)]):
+            return None
     last_name = (player.last_name or '').strip()
     gp = get_row(GlobalPlayer, player.global_player_id) if player.global_player_id else None
     if player.global_player_id:
-        entries = counting_entries_of_global_player(player.global_player_id)
+        entries = counting_entries_of_global_player(player.global_player_id, series_id=series_id)
     elif last_name:
-        entries = counting_entries_named(player.first_name, last_name)
+        entries = counting_entries_named(player.first_name, last_name, series_id=series_id)
     else:
-        entries = [player]
+        entries = [player] if series_id is None or (
+            player.tournament_id and tournament_in_series(int(player.tournament_id), [int(series_id)])
+        ) else []
     category = normalize_player_classification(player.category or '')
     if not category and gp:
         category = normalize_player_classification(gp.category or '')

@@ -47,9 +47,9 @@ def admin_placings(tournament_id: int):
 @public_blueprint.route("/<int:tournament_id>/placings", methods=["GET"])
 def public_placings(tournament_id: int):
     """Only set bands, and only of a tournament the public may see; no ids beyond the profile's."""
-    from .brackets import _public_tournament_or_404
+    from .public_tournament import public_tournament_or_404
 
-    tournament, error = _public_tournament_or_404(tournament_id)
+    tournament, error = public_tournament_or_404(tournament_id)
     if error:
         return error
     rows = [

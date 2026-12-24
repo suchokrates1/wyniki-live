@@ -25,7 +25,7 @@ def _counts(connection: sqlite3.Connection) -> dict[str, int]:
 def test_stats_mode_moves_and_the_copy_goes(tmp_path):
     connection = sqlite3.connect(tmp_path / "copies.sqlite3")
     connection.row_factory = sqlite3.Row
-    migrate(connection, MIGRATIONS[:-1])
+    migrate(connection, tuple(step for step in MIGRATIONS if step.number < 18))
     connection.execute(
         "INSERT INTO matches (court_id, player1_name, player2_name, status) VALUES ('c1', 'Ada Kol', 'Ewa Lis', 'finished')"
     )
@@ -54,7 +54,7 @@ def test_stats_mode_moves_and_the_copy_goes(tmp_path):
     connection.commit()
     before = _counts(connection)
 
-    assert migrate(connection, MIGRATIONS) == ["drop_match_history"]
+    assert migrate(connection, MIGRATIONS) == ["drop_match_history", "add_series_host"]
 
     assert connection.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'match_history'"

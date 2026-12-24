@@ -25,33 +25,37 @@ def tournament_language(value: object) -> str:
     code = str(value or "").strip().lower()[:2]
     return code if code in LANGUAGES else "pl"
 
-def _pick_active(public_only: bool) -> dict | None:
+def _pick_active(public_only: bool, series_id: int | None = None) -> dict | None:
     """Prefer the tournament whose dates include today (in its own zone), then the newest.
     Without this, LIMIT 1 returned the lowest id (e.g. App Review 26 over IBTA 31)."""
     from .tournament_time import pick_active
 
     with db_conn() as conn:
         query = "SELECT id, name, start_date, end_date, timezone FROM tournaments WHERE active = 1"
+        params: list[int] = []
         if public_only:
             query += f" AND {website_visible_sql()}"
-        rows = [dict(row) for row in conn.execute(query).fetchall()]
+        if series_id is not None:
+            query += " AND id IN (SELECT tournament_id FROM series_tournaments WHERE series_id = ?)"
+            params.append(int(series_id))
+        rows = [dict(row) for row in conn.execute(query, params).fetchall()]
     found = pick_active(rows, public_only=public_only, grace_days=PUBLIC_RESULT_GRACE_DAYS)
     return dict(found) if found else None
 
 
-def get_active_tournament_id(public_only: bool = False) -> int | None:
+def get_active_tournament_id(public_only: bool = False, series_id: int | None = None) -> int | None:
     """Get the ID of the currently active tournament."""
     try:
-        found = _pick_active(public_only)
+        found = _pick_active(public_only, series_id)
         return found["id"] if found else None
     except Exception as e:
         logger.error("get_active_tournament_id_error", error=str(e))
         return None
 
-def get_active_tournament_name(public_only: bool = False) -> str | None:
+def get_active_tournament_name(public_only: bool = False, series_id: int | None = None) -> str | None:
     """Get the name of the currently active tournament."""
     try:
-        found = _pick_active(public_only)
+        found = _pick_active(public_only, series_id)
         return found["name"] if found else None
     except Exception as e:
         logger.error("get_active_tournament_name_error", error=str(e))
@@ -78,11 +82,16 @@ def fetch_umpire_active_tournaments() -> list[dict]:
         logger.error("fetch_umpire_active_tournaments_error", error=str(e))
         return []
 
-def fetch_tournaments(public_only: bool = False) -> list[dict]:
+def fetch_tournaments(public_only: bool = False, series_id: int | None = None) -> list[dict]:
     try:
         with db_conn() as conn:
             cursor = conn.cursor()
             where_clause = f"WHERE {website_visible_sql('t')}" if public_only else ""
+            params: list[int] = []
+            if series_id is not None:
+                clause = "t.id IN (SELECT tournament_id FROM series_tournaments WHERE series_id = ?)"
+                where_clause = f"{where_clause} AND {clause}" if where_clause else f"WHERE {clause}"
+                params.append(int(series_id))
             cursor.execute(f"""
                 SELECT
                     t.id,
@@ -114,7 +123,7 @@ def fetch_tournaments(public_only: bool = False) -> list[dict]:
                          t.logo_path, t.report_email, t.summary_sent_at, t.is_public, t.stats_enabled,
                          t.is_simulation, t.access_key, t.office_password_hash, t.language, t.table_order, t.timezone, t.created_at
                 ORDER BY start_date DESC
-            """)
+            """, params)
             rows = cursor.fetchall()
             return [dict(row) for row in rows]
     except Exception as e:

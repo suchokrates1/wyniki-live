@@ -39,6 +39,7 @@ def fetch_court_history(
     tournament_id: int | None = None,
     public_only: bool = False,
     offset: int = 0,
+    series_id: int | None = None,
 ) -> list[dict]:
     """Finished matches, newest end first. A test finish is left out."""
     conditions = [
@@ -51,6 +52,9 @@ def fetch_court_history(
         params.append(tournament_id)
     if public_only:
         conditions.append(f"(m.tournament_id IS NULL OR ({website_visible_sql('t')}))")
+    if series_id is not None:
+        conditions.append("m.tournament_id IN (SELECT tournament_id FROM series_tournaments WHERE series_id = ?)")
+        params.append(int(series_id))
     return _entries(conditions, params, offset=offset, limit=limit)
 
 
