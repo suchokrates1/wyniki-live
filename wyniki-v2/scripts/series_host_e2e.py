@@ -9,6 +9,17 @@ ROOT = Path(__file__).resolve().parents[1]
 PORT = int(os.environ.get("SERIES_HOST_PORT") or 18831)
 
 
+def _logo_png() -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+
+    picture = Image.new("RGB", (64, 32), (255, 255, 255))
+    buf = BytesIO()
+    picture.save(buf, format="PNG")
+    return buf.getvalue()
+
+
 def main() -> None:
     import sys
 
@@ -26,6 +37,7 @@ def main() -> None:
     from wyniki.database import series as series_db
     from wyniki.database.series_host import set_series_host
     from wyniki.services.series_brand import apply
+    from wyniki.services.uploaded_pictures import store
 
     database.init_db()
     north = series_db.create_series("North Tour", slug="north-tour")
@@ -37,6 +49,9 @@ def main() -> None:
         "color_dark": "#9ad1ff",
         "color_header": "#1b2430",
     })
+    logo = _logo_png()
+    series_db.set_logo(north, store("series-logos", "north-tour", logo, ".png"))
+    series_db.set_logo(north, store("series-logos", "north-tour-dark", logo, ".png"), "logo_dark_path")
     tid = database.insert_tournament("North Open", "2026-06-01", "2026-06-02", active=True, city="North")
     series_db.attach_tournament(north, tid)
 

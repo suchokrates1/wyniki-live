@@ -19,10 +19,11 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: `SERIES_HOST_PORT=${port} PYTHONPATH=.. ../.venv/bin/python ../scripts/series_host_e2e.py`,
+    command: 'node scripts/series-host-e2e.mjs',
     url: `http://127.0.0.1:${port}/`,
     reuseExistingServer: false,
     timeout: 30_000,
+    env: { SERIES_HOST_PORT: String(port) },
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },

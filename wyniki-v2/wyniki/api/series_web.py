@@ -6,13 +6,24 @@ from pathlib import Path
 
 from flask import Response, request, send_from_directory
 
-from ..services.series_page import brand_html, brand_manifest, current_brand, icon_file
+from ..services.series_page import brand_html, brand_manifest, brand_privacy, current_brand, icon_file
 
 
 def vary_host(response: Response) -> Response:
-    existing = response.headers.get("Vary")
-    response.headers["Vary"] = "Host" if not existing else f"{existing}, Host"
+    parts = [part.strip() for part in (response.headers.get("Vary") or "").split(",") if part.strip()]
+    if not any(part.lower() == "host" for part in parts):
+        parts.append("Host")
+    response.headers["Vary"] = ", ".join(parts)
     return response
+
+
+def _html(body: str) -> Response:
+    response = Response(body)
+    response.headers["Content-Type"] = "text/html; charset=utf-8"
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return vary_host(response)
 
 
 def branded_index(static_dir: Path, html: str) -> Response | None:
@@ -20,11 +31,15 @@ def branded_index(static_dir: Path, html: str) -> Response | None:
     brand = current_brand(request.host)
     if brand is None:
         return None
-    response = Response(brand_html(html, brand, request.host), mimetype="text/html; charset=utf-8")
-    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-    response.headers["Pragma"] = "no-cache"
-    response.headers["Expires"] = "0"
-    return vary_host(response)
+    return _html(brand_html(html, brand, request.host))
+
+
+def branded_privacy(html: str) -> Response | None:
+    """The privacy page with the series header and colours, or None on any other host."""
+    brand = current_brand(request.host)
+    if brand is None:
+        return None
+    return _html(brand_privacy(html, brand))
 
 
 def branded_manifest(static_dir: Path) -> Response | None:

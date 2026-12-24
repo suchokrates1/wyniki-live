@@ -56,23 +56,35 @@ def update(series_id: int):
     if not series.get_series(series_id):
         return _not_found()
     data = _body()
+    pending_host = None
     if "host" in data:
-        from ..database.series_host import HostTaken, InvalidHost, set_series_host
+        from ..database.series_host import HostTaken, InvalidHost, ensure_host_free
 
         try:
-            set_series_host(series_id, data.get("host"))
+            pending_host = ensure_host_free(series_id, data.get("host"))
         except InvalidHost as err:
             return jsonify({"error": err.reason}), 400
         except HostTaken:
             return jsonify({"error": "Host already used"}), 409
-    from ..services.series_brand import InvalidBrand, apply, wants_brand
+    from ..database.series_brand import set_brand_text
+    from ..services.series_brand import InvalidBrand, prepare, wants_brand
     from ..services.series_colour import InvalidColour
 
+    pending_brand = None
     if wants_brand(data):
         try:
-            apply(series_id, data)
+            pending_brand = prepare(data)
         except (InvalidBrand, InvalidColour) as err:
             return jsonify({"error": err.reason}), 400
+    if pending_host is not None:
+        from ..database.series_host import HostTaken, set_series_host
+
+        try:
+            set_series_host(series_id, pending_host)
+        except HostTaken:
+            return jsonify({"error": "Host already used"}), 409
+    if pending_brand:
+        set_brand_text(series_id, pending_brand)
     series.update_series(series_id, data)
     return jsonify(series.get_series(series_id))
 

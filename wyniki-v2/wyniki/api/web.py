@@ -163,7 +163,14 @@ def site_icons(filename):
 @blueprint.route('/privacy.html')
 def privacy():
     """Serve the public privacy policy."""
-    return _html_page('privacy.html')
+    from .series_web import branded_privacy, vary_host
+
+    response = _html_page('privacy.html')
+    response.direct_passthrough = False
+    branded = branded_privacy(response.get_data(as_text=True))
+    if branded is not None:
+        return branded
+    return vary_host(response)
 
 
 @blueprint.route('/office')

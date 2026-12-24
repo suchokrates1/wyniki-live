@@ -1,8 +1,9 @@
 """Series brand colours: #rrggbb only, WCAG AA against the surfaces they paint.
 
-The public stylesheet uses --accent as text on the page and the card, and
---accent-strong as a fill with --accent-on on it. --header-bg carries --header-fg
-and the header controls. Empty means that part keeps the site's normal look.
+The public stylesheet uses --accent as text on the page, the card, and the
+accent wash, and --accent-strong as a fill with --accent-on on it. --header-bg
+carries --header-fg and the header controls. Empty means that part keeps the
+site's normal look.
 """
 from __future__ import annotations
 
@@ -17,6 +18,21 @@ CARD = {"light": "#f0f2f5", "dark": "#101825"}
 BLACK = "#000000"
 WHITE = "#ffffff"
 AA = 4.5
+WASH = {"light": 0.10, "dark": 0.18}
+LIGHT_DEFAULT = {
+    "--accent": "#0a5fd0",
+    "--accent-strong": "#0a5fd0",
+    "--accent-on": "#fff",
+    "--accent-bg": "rgba(11, 110, 253, 0.10)",
+    "--focus": "#0a5fd0",
+}
+DARK_DEFAULT = {
+    "--accent": "#9ad1ff",
+    "--accent-strong": "#2563eb",
+    "--accent-on": "#fff",
+    "--accent-bg": "rgba(37, 99, 235, 0.18)",
+    "--focus": "#ffe08a",
+}
 
 
 class InvalidColour(ValueError):
@@ -63,8 +79,15 @@ def _need(colour: str, against: str, field: str, role: str) -> None:
         raise InvalidColour(f"{field} fails WCAG AA 4.5:1 {role}")
 
 
+def _composite(fg: str, bg: str, alpha: float) -> str:
+    mixed = []
+    for index in (1, 3, 5):
+        mixed.append(round(int(fg[index:index + 2], 16) * alpha + int(bg[index:index + 2], 16) * (1 - alpha)))
+    return "#{:02x}{:02x}{:02x}".format(*mixed)
+
+
 def validate_accent(value: Any, field: str, theme: str) -> str:
-    """Accent of one theme: text on page and card, and a fill that can carry black or white."""
+    """Accent of one theme: text on page, card and wash, and a fill that can carry black or white."""
     colour = parse_colour(value, field)
     if not colour:
         return ""
@@ -72,6 +95,9 @@ def validate_accent(value: Any, field: str, theme: str) -> str:
     _need(ink, colour, field, "against the text on it")
     _need(colour, PAGE[theme], field, "as text on the page background")
     _need(colour, CARD[theme], field, "as text on the card background")
+    wash = WASH[theme]
+    _need(colour, _composite(colour, PAGE[theme], wash), field, "as text on the accent wash over the page")
+    _need(colour, _composite(colour, CARD[theme], wash), field, "as text on the accent wash over the card")
     return colour
 
 
@@ -94,12 +120,11 @@ def theme_vars(accent: str, theme: str) -> dict[str, str]:
     """CSS variables that follow the accent of one theme. Empty accent leaves them unset."""
     if not accent:
         return {}
-    wash = 0.10 if theme == "light" else 0.18
     return {
         "--accent": accent,
         "--accent-strong": accent,
         "--accent-on": text_on(accent),
-        "--accent-bg": _rgba(accent, wash),
+        "--accent-bg": _rgba(accent, WASH[theme]),
         "--focus": accent,
     }
 
@@ -121,18 +146,26 @@ def header_vars(header: str) -> dict[str, str]:
     }
 
 
+def _rule(selector: str, values: dict[str, str]) -> str:
+    return selector + "{" + "".join(f"{key}:{value};" for key, value in values.items()) + "}"
+
+
 def css_block(brand: dict[str, Any]) -> str:
-    """A style block for first paint. Only #rrggbb and computed tokens go in."""
+    """A style block for first paint. Each theme keeps its own accent; unset parts stay default."""
     light = theme_vars(str(brand.get("color_light") or ""), "light")
     dark = theme_vars(str(brand.get("color_dark") or ""), "dark")
     header = header_vars(str(brand.get("color_header") or ""))
-    rules = []
+    if not (light or dark or header):
+        return ""
+    rules: list[str] = []
     root = {**light, **header}
-    night = {**dark, **header}
     if root:
-        rules.append(":root{" + "".join(f"{key}:{value};" for key, value in root.items()) + "}")
+        rules.append(_rule(":root", root))
+        rules.append(_rule('[data-theme="light"]', root))
+    night = {**(dark or (DARK_DEFAULT if light else {})), **header}
     if night:
-        body = "".join(f"{key}:{value};" for key, value in night.items())
-        rules.append(f'[data-theme="dark"]{{{body}}}')
-        rules.append(f'@media (prefers-color-scheme:dark){{:root:not([data-theme="light"]){{{body}}}}}')
+        rules.append(_rule('[data-theme="dark"]', night))
+        rules.append("@media (prefers-color-scheme:dark){" + _rule(':root:not([data-theme="light"])', night) + "}")
+    if header:
+        rules.append(".header{--focus:var(--header-fg);}")
     return "".join(rules)

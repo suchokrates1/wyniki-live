@@ -38,7 +38,11 @@ def _write_shell(static_dir: Path) -> None:
     <meta property="og:title" content="blindtennis.app - live scores">
     <meta property="og:description" content="Live scores, draws and schedules for blind and visually impaired tennis.">
     <meta property="og:image" content="https://blindtennis.app/brand/og-image.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="blindtennis.app - live scores">
+    <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="https://blindtennis.app/brand/og-image.png">
 </head>
 <body>
@@ -73,6 +77,29 @@ def _write_shell(static_dir: Path) -> None:
     brand = static_dir / "brand"
     brand.mkdir()
     (brand / "favicon.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'></svg>", encoding="utf-8")
+    (static_dir / "privacy.html").write_text(
+        """<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <title>Polityka prywatności — blindtennis.app</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+        <header class="header">
+            <div class="header-bar">
+                <h1 class="header-title">
+                    <a href="/" class="privacy-brand">
+                        <img class="header-logo" src="/brand/blindtennis-logo-horizontal-on-dark.svg" width="360" height="96" alt="blindtennis.app - live scores">
+                    </a>
+                </h1>
+            </div>
+        </header>
+        <p class="privacy-intro">Ten dokument opisuje, jak Vest Media przetwarza dane osobowe w serwisie blindtennis.app.</p>
+</body>
+</html>
+""",
+        encoding="utf-8",
+    )
 
 
 @pytest.fixture()
@@ -281,3 +308,177 @@ def test_built_static_on_another_host_equals_the_files_as_built(tmp_path, monkey
         if path == "/":
             assert b"North Tour" in branded.get_data()
             assert b'id="series-brand"' in branded.get_data()
+
+
+REGEX_NAME = r"A\1 \g<0> \d\\"
+REGEX_TAGLINE = r"B\1 \g<9> \d\\"
+
+
+def test_regex_replacement_text_does_not_take_the_series_host_down(world):
+    client, north = world["client"], world["north"]
+    saved = client.patch(
+        f"/admin/api/series/{north}",
+        json={"name": REGEX_NAME, "tagline": REGEX_TAGLINE},
+    )
+    assert saved.status_code == 200, saved.get_json()
+    page = _get(client, "/", HOST)
+    assert page.status_code == 200
+    html = page.get_data(as_text=True)
+    assert r"A\1" in html
+    assert r"\g&lt;0&gt;" in html
+    assert r"\d" in html
+    assert r"B\1" in html
+    assert r"\g&lt;9&gt;" in html
+    assert html.rstrip().endswith("</html>")
+
+
+def test_refused_patch_leaves_the_row_unchanged(world):
+    client, north = world["client"], world["north"]
+    before = client.get("/admin/api/series").get_json()
+    row = next(item for item in before if item["id"] == north)
+    refused = client.patch(
+        f"/admin/api/series/{north}",
+        json={"host": "other.example", "color_light": "#ffff99", "name": "Changed"},
+    )
+    assert refused.status_code == 400
+    after = next(item for item in client.get("/admin/api/series").get_json() if item["id"] == north)
+    assert after["host"] == row["host"]
+    assert after["name"] == row["name"]
+    assert after["color_light"] == row["color_light"]
+
+    from wyniki.database import series as series_db
+    from wyniki.database.series_host import set_series_host
+
+    other = series_db.create_series("South Tour", slug="south-tour")
+    set_series_host(other, "south.example")
+    taken = client.patch(
+        f"/admin/api/series/{north}",
+        json={"host": "south.example", "short_name": "Nope"},
+    )
+    assert taken.status_code == 409
+    again = next(item for item in client.get("/admin/api/series").get_json() if item["id"] == north)
+    assert again["host"] == row["host"]
+    assert again["short_name"] == row["short_name"]
+
+
+def test_brand_css_keeps_each_theme_on_its_own_accent(world):
+    from wyniki.services.series_colour import css_block
+
+    light_only = css_block({"color_light": "#0a5fd0", "color_dark": "", "color_header": ""})
+    assert "--accent:#0a5fd0" in light_only
+    assert '[data-theme="dark"]' in light_only
+    assert "--accent:#9ad1ff" in light_only
+    dark_only = css_block({"color_light": "", "color_dark": "#9ad1ff", "color_header": ""})
+    assert "--accent:#9ad1ff" in dark_only
+    assert ":root{--accent:#9ad1ff" not in dark_only.replace(" ", "")
+    header_only = css_block({"color_light": "", "color_dark": "", "color_header": "#1b2430"})
+    assert "--header-bg:#1b2430" in header_only
+    assert "--accent:#0a5fd0" not in header_only
+    assert "--accent:#9ad1ff" not in header_only
+
+    client, north = world["client"], world["north"]
+    _save_brand(client, north, color_light="#0a5fd0")
+    html = _get(client, "/", HOST).get_data(as_text=True)
+    assert '[data-theme="dark"]' in html
+    assert "--accent:#9ad1ff" in html
+
+
+def test_uploaded_icon_is_served_at_the_declared_sizes(world):
+    client, north = world["client"], world["north"]
+    saved = client.post(
+        f"/admin/api/series/{north}/icon",
+        data={"icon": (io.BytesIO(_png(1024, (200, 40, 40))), "icon.png")},
+        content_type="multipart/form-data",
+    )
+    assert saved.status_code == 200
+    icon_path = saved.get_json()["icon_path"]
+    for path, side in (("/site-icons/icon-192.png", 192), ("/site-icons/icon-512.png", 512)):
+        response = _get(client, path, HOST)
+        assert response.status_code == 200
+        picture = Image.open(io.BytesIO(response.data))
+        assert picture.size == (side, side)
+    maskable = _get(client, "/site-icons/icon-512-maskable.png", HOST)
+    assert maskable.status_code == 200
+    padded = Image.open(io.BytesIO(maskable.data))
+    assert padded.size == (512, 512)
+    assert padded.getpixel((0, 0))[:3] == padded.getpixel((8, 8))[:3]
+    manifest = _get(client, "/site.webmanifest", HOST).get_json()
+    purposes = {(item["sizes"], item["purpose"], item["src"]) for item in manifest["icons"]}
+    assert ("192x192", "any", "/site-icons/icon-192.png") in purposes
+    assert ("512x512", "maskable", "/site-icons/icon-512-maskable.png") in purposes
+
+    removed = client.delete(f"/admin/api/series/{north}/icon")
+    assert removed.status_code == 200
+    folder = world["tmp"] / "series-icons"
+    leftover = list(folder.glob("*")) if folder.exists() else []
+    assert leftover == []
+    assert icon_path
+
+
+def test_link_preview_uses_the_series_icon_or_no_picture(world):
+    client, north = world["client"], world["north"]
+    bare = _get(client, "/", HOST).get_data(as_text=True)
+    assert "og:image" not in bare
+    assert "twitter:image" not in bare
+    assert "blindtennis.app/brand/og-image.png" not in bare
+
+    client.post(
+        f"/admin/api/series/{north}/icon",
+        data={"icon": (io.BytesIO(_png()), "icon.png")},
+        content_type="multipart/form-data",
+    )
+    html = _get(client, "/", HOST).get_data(as_text=True)
+    assert 'property="og:image" content="https://tour.example/site-icons/icon-512.png"' in html
+    assert 'property="og:image:width" content="512"' in html
+    assert 'property="og:image:height" content="512"' in html
+    assert 'name="twitter:card" content="summary"' in html
+    assert 'name="twitter:image" content="https://tour.example/site-icons/icon-512.png"' in html
+    assert "1200" not in html
+    assert "summary_large_image" not in html
+
+
+def test_header_focus_uses_header_ink_when_the_header_colour_is_set(world):
+    client, north = world["client"], world["north"]
+    _save_brand(client, north, color_header="#1b2430")
+    html = _get(client, "/", HOST).get_data(as_text=True)
+    assert ".header{--focus:var(--header-fg);}" in html.replace(" ", "")
+    other = _get(client, "/", OTHER).get_data(as_text=True)
+    assert "--focus:var(--header-fg)" not in other
+
+
+def test_accent_must_contrast_with_its_wash(world):
+    client, north = world["client"], world["north"]
+    light = client.patch(f"/admin/api/series/{north}", json={"color_light": "#0055f5"})
+    assert light.status_code == 400
+    assert "wash" in light.get_json()["error"]
+    dark = client.patch(f"/admin/api/series/{north}", json={"color_dark": "#5078f8"})
+    assert dark.status_code == 400
+    assert "wash" in dark.get_json()["error"]
+    listed = next(item for item in client.get("/admin/api/series").get_json() if item["id"] == north)
+    assert listed["color_light"] == ""
+    assert listed["color_dark"] == ""
+
+
+def test_series_host_headers_name_vary_and_charset_once(world):
+    page = _get(world["client"], "/", HOST)
+    vary = [part.strip() for part in page.headers.get("Vary", "").split(",") if part.strip()]
+    assert vary.count("Host") == 1
+    content_type = page.headers.get("Content-Type", "")
+    assert content_type.lower().count("charset") == 1
+    other = _get(world["client"], "/", OTHER)
+    other_vary = [part.strip() for part in other.headers.get("Vary", "").split(",") if part.strip()]
+    assert other_vary.count("Host") == 1
+
+
+def test_privacy_on_a_series_host_wears_the_series_header(world):
+    client, north = world["client"], world["north"]
+    _save_brand(client, north, color_header="#1b2430", color_light="#0a5fd0")
+    page = _get(client, "/privacy", HOST)
+    html = page.get_data(as_text=True)
+    assert page.status_code == 200
+    assert "blindtennis-logo-horizontal-on-dark.svg" not in html
+    assert "North Tour" in html
+    assert "--header-bg:#1b2430" in html
+    assert "Ten dokument opisuje, jak Vest Media przetwarza dane osobowe w serwisie blindtennis.app." in html
+    other = _get(client, "/privacy", OTHER)
+    assert other.get_data() == (world["static"] / "privacy.html").read_bytes()

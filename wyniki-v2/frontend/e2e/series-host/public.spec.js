@@ -20,11 +20,15 @@ async function open(page, theme) {
   await expect(page.locator('.tab-bar')).toBeVisible();
 }
 
+async function accent(page) {
+  return page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
+}
+
 test('the series host shows North Tour, not the main-site brand', async ({ page }, testInfo) => {
   const theme = testInfo.project.name.includes('dark') ? 'dark' : 'light';
   await open(page, theme);
   await expect(page).toHaveTitle(/North Tour/);
-  await expect(page.locator('h1.header-title')).toContainText('North Tour');
+  await expect(page.locator('h1.header-title img.header-logo')).toHaveAttribute('alt', 'North Tour');
   await expect(page.locator('h1.header-title')).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'Dla organizatorów' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Polityka prywatności' })).toBeVisible();
@@ -32,6 +36,14 @@ test('the series host shows North Tour, not the main-site brand', async ({ page 
   await expect(page.getByRole('link', { name: /Vest Media/ })).toBeVisible();
   const manifest = await page.evaluate(async () => (await fetch('/site.webmanifest')).json());
   expect(manifest).toMatchObject({ name: 'North Tour', short_name: 'North' });
+});
+
+test('switching to dark keeps the dark accent, not the light one', async ({ page }) => {
+  await open(page, 'light');
+  await expect.poll(() => accent(page)).toBe('#0a5fd0');
+  await page.locator('button.dark-mode-toggle').last().click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect.poll(() => accent(page)).toBe('#9ad1ff');
 });
 
 test('the series-host public page passes axe', async ({ page }, testInfo) => {

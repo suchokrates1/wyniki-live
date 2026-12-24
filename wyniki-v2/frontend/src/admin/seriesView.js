@@ -26,9 +26,13 @@ const SERIES_ERRORS = {
   'color_light fails WCAG AA 4.5:1 against the text on it': 'Kolor jasnego motywu: za słaby kontrast z tekstem na nim.',
   'color_light fails WCAG AA 4.5:1 as text on the page background': 'Kolor jasnego motywu: za słaby kontrast z tłem strony.',
   'color_light fails WCAG AA 4.5:1 as text on the card background': 'Kolor jasnego motywu: za słaby kontrast z tłem karty.',
+  'color_light fails WCAG AA 4.5:1 as text on the accent wash over the page': 'Kolor jasnego motywu: za słaby kontrast z własnym tłem na stronie.',
+  'color_light fails WCAG AA 4.5:1 as text on the accent wash over the card': 'Kolor jasnego motywu: za słaby kontrast z własnym tłem na karcie.',
   'color_dark fails WCAG AA 4.5:1 against the text on it': 'Kolor ciemnego motywu: za słaby kontrast z tekstem na nim.',
   'color_dark fails WCAG AA 4.5:1 as text on the page background': 'Kolor ciemnego motywu: za słaby kontrast z tłem strony.',
   'color_dark fails WCAG AA 4.5:1 as text on the card background': 'Kolor ciemnego motywu: za słaby kontrast z tłem karty.',
+  'color_dark fails WCAG AA 4.5:1 as text on the accent wash over the page': 'Kolor ciemnego motywu: za słaby kontrast z własnym tłem na stronie.',
+  'color_dark fails WCAG AA 4.5:1 as text on the accent wash over the card': 'Kolor ciemnego motywu: za słaby kontrast z własnym tłem na karcie.',
   'color_header fails WCAG AA 4.5:1 against the text on it': 'Kolor nagłówka: za słaby kontrast z tekstem na nim.',
 };
 

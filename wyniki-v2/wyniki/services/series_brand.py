@@ -23,8 +23,8 @@ def _text(value: Any, field: str, limit: int) -> str:
     return text
 
 
-def apply(series_id: int, data: dict[str, Any]) -> None:
-    """Write the brand fields present in data. Raises InvalidBrand or InvalidColour."""
+def prepare(data: dict[str, Any]) -> dict[str, Any]:
+    """Validated brand fields present in data. Raises InvalidBrand or InvalidColour."""
     fields: dict[str, Any] = {}
     if "short_name" in data:
         fields["short_name"] = _text(data.get("short_name"), "short_name", MAX_SHORT)
@@ -36,6 +36,12 @@ def apply(series_id: int, data: dict[str, Any]) -> None:
         fields["color_dark"] = validate_accent(data.get("color_dark"), "color_dark", "dark")
     if "color_header" in data:
         fields["color_header"] = validate_header(data.get("color_header"))
+    return fields
+
+
+def apply(series_id: int, data: dict[str, Any]) -> None:
+    """Write the brand fields present in data. Raises InvalidBrand or InvalidColour."""
+    fields = prepare(data)
     if fields:
         set_brand_text(series_id, fields)
 
