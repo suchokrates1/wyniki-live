@@ -323,7 +323,7 @@ def get_all_players():
     """
     from wyniki.db_models import GlobalPlayer, Player
     from wyniki.services.categories import normalize_player_classification
-
+    from wyniki.services.player_restrictions import profile_hidden as _profile_hidden
     from .request_series import current_series_id
 
     series_id = current_series_id()
@@ -392,7 +392,7 @@ def get_all_players():
             'last_name': canonical.last_name or '',
             'gender': _resolve_gender(canonical, global_player),
             'category': _resolve_category(canonical, global_player),
-            'country': _resolve_country(canonical, global_player),
+            'country': _resolve_country(canonical, global_player), 'profile_hidden': _profile_hidden(gid),
             'tournament_id': canonical.tournament_id,
             'tournament_name': canonical.tournament.name if canonical.tournament else '',
             'matches_played': match_count,

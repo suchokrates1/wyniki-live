@@ -21,6 +21,7 @@ from wyniki.api import courts, admin, health, push, stream, web, office, admin_a
 from wyniki.services import lector_loop, reminder_loop, subscription_notices
 from wyniki.api.admin_tournaments import blueprint as tournaments_blueprint, players_public_bp, tournaments_public_bp
 from wyniki.api.admin_global_players import blueprint as global_players_blueprint
+from wyniki.api.admin_player_restrictions import blueprint as player_restrictions_blueprint
 from wyniki.api.umpire_api import blueprint as umpire_api_blueprint
 from wyniki.api.panic import admin_blueprint as panic_admin_blueprint, umpire_blueprint as panic_umpire_blueprint
 from wyniki.api.devices import blueprint as devices_admin_blueprint
@@ -146,6 +147,7 @@ def create_app() -> Flask:
     app.register_blueprint(players_public_bp)
     app.register_blueprint(tournaments_public_bp)
     app.register_blueprint(global_players_blueprint)
+    app.register_blueprint(player_restrictions_blueprint)
     app.register_blueprint(health.blueprint)
     app.register_blueprint(stream.blueprint)
     app.register_blueprint(push.blueprint)
@@ -177,6 +179,9 @@ def create_app() -> Flask:
     def serve_photos(filename):
         data_dir = os.path.dirname(settings.database_path)
         photos_path = os.path.join(data_dir, 'photos')
+        from wyniki.services.player_restrictions import photo_is_restricted_file
+        if photo_is_restricted_file(filename):
+            return jsonify({'error': 'Not found'}), 404
         return send_from_directory(photos_path, filename)
 
     @app.route('/data/tournament-logos/<path:filename>')

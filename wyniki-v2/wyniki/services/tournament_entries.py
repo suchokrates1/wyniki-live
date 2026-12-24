@@ -34,6 +34,7 @@ from ..database import (
 )
 from ..db_models import GlobalPlayer
 from .player_registry import create_tournament_player
+from .player_restrictions import blocked_admin_fields
 
 Result = tuple[Any, int]
 PLAYER_FIELDS = ("first_name", "last_name", "gender", "birth_date", "country", "category", "notes")
@@ -171,6 +172,9 @@ def update_global_player(gp_id: int, data: dict[str, Any]) -> Result:
         gp.last_name = str(data['last_name']).strip()
     if 'gender' in data:
         gp.gender = classifications.normalize_gender(data['gender'])
+    blocked = blocked_admin_fields(gp_id, data)
+    if blocked:
+        return {'error': blocked}, 409
     if 'birth_date' in data:
         gp.birth_date = str(data['birth_date'] or '').strip() or None
     if 'country' in data:

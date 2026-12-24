@@ -52,6 +52,21 @@ test('head to head across tournaments, most played first', () => {
   assert.equal(rivals.find((rival) => rival.name === 'Roberto Rivas').href, '');
 });
 
+test('a hidden opponent stays named and is not linked', () => {
+  const hidden = {
+    ...sudol,
+    tournaments: sudol.tournaments.map((tournament) => ({
+      ...tournament,
+      matches: (tournament.matches || []).map((match) => (
+        match.opponent === 'Sławomir Tolak-Ciszewski' ? { ...match, opponent_profile_hidden: true } : match
+      )),
+    })),
+  };
+  const rival = rivalsOf(hidden).find((row) => row.name === 'Sławomir Tolak-Ciszewski');
+  assert.equal(rival.href, '');
+  assert.equal(rival.name, 'Sławomir Tolak-Ciszewski');
+});
+
 test('the row shows the place in the tournament, and a lost third-place match is 4th', () => {
   const view = buildProfileView({
     ...sudol,

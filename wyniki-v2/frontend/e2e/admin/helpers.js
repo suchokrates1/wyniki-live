@@ -79,6 +79,9 @@ export async function openAdmin(page, { token = true, tournaments = TOURNAMENTS,
     if (url.includes('/admin/api/courts')) return route.fulfill({ json: courts });
     if (url.includes('/admin/api/devices')) return route.fulfill({ json: { devices } });
     if (/\/admin\/api\/global-players(\?|$)/.test(url)) return route.fulfill({ json: players });
+    if (/\/admin\/api\/global-players\/\d+\/restrictions/.test(url)) {
+      return route.fulfill({ json: { player_id: 7, flags: { birth_date: false, photo: false, country: false, profile_hidden: false }, has_birth_date: true, has_photo: false, country_set: true, tournaments: 3 } });
+    }
     if (url.includes('/admin/api/global-players')) return route.fulfill({ json: [] });
     if (/\/tournaments\/\d+\/players(\?|$)/.test(url)) return route.fulfill({ json: entries });
     if (url.includes('/admin/api/panic')) return route.fulfill({ json: panic });

@@ -25,7 +25,13 @@ export function entryForGlobalPlayer(globalPlayer = {}, entries = []) {
 
 export function playerMeta(player = {}) {
   const age = playerAge(player);
-  return [player.country, player.category, age == null ? '' : `${age} lat`].filter(Boolean).join(' · ');
+  const flags = player.restrictions || {};
+  const notes = [];
+  if (flags.birth_date) notes.push('data urodzenia ograniczona');
+  if (flags.photo) notes.push('zdjęcie ograniczone');
+  if (flags.country) notes.push('kraj ograniczony');
+  if (flags.profile_hidden) notes.push('profil publiczny ukryty');
+  return [player.country, player.category, age == null ? '' : `${age} lat`, notes.join(', ')].filter(Boolean).join(' · ');
 }
 
 export function createPlayersView() {

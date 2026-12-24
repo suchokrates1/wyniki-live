@@ -132,10 +132,16 @@ def _tournament_rows(
             known = directory.get(match['opponent']) or {}
             match['opponent_global_id'] = known.get('global_player_id')
             match['opponent_country'] = known.get('country') or ''
+            match['opponent_profile_hidden'] = bool(known.get('profile_hidden'))
         pairs = _match_rows(
             [m for m in doubles_results if m.tournament_id == tournament_id], subject, live_phases, pair_sides,
             doubles=True,
         )
+        for match in pairs:
+            known = directory.get(match['opponent']) or {}
+            match['opponent_global_id'] = known.get('global_player_id')
+            match['opponent_country'] = known.get('country') or ''
+            match['opponent_profile_hidden'] = bool(known.get('profile_hidden'))
         wins = sum(1 for m in matches if m['won'])
         category_label = played_labels.get(tournament_id, '')
         rows.append({
@@ -220,6 +226,10 @@ def build_player_profile(player_id: int, *, is_global: bool, series_id: int | No
         else subject_from_entry(player_id, series_id=series_id)
     )
     if not subject or not subject.entries:
+        return None
+    from .player_restrictions import profile_hidden
+
+    if profile_hidden(subject.global_id):
         return None
     tournaments = _tournament_rows(subject, *_career_results(subject, series_id), _doubles_results(subject, series_id))
     return {

@@ -24,7 +24,13 @@ export function indexFromPlayerList(players = []) {
   const index = {};
   for (const player of players || []) {
     const name = String(player?.name || '').trim();
-    if (name && player?.global_player_id) index[name] = { global_player_id: player.global_player_id, country: player.country || '' };
+    if (name && player?.global_player_id) {
+      index[name] = {
+        global_player_id: player.global_player_id,
+        country: player.country || '',
+        profile_hidden: !!player.profile_hidden,
+      };
+    }
   }
   return index;
 }

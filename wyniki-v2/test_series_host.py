@@ -504,7 +504,7 @@ def test_migration_adds_host_on_an_existing_database(tmp_path):
         connection.commit()
         assert "host" not in {row[1] for row in connection.execute("PRAGMA table_info(series)")}
         ran = migrate(connection)
-        assert ran == ["add_series_host"]
+        assert ran == ["add_series_host", "player_data_restrictions"]
         row = connection.execute("SELECT host FROM series WHERE slug = 'old-tour'").fetchone()
         assert row == ("",)
         indexes = {row[1] for row in connection.execute("PRAGMA index_list(series)")}

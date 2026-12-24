@@ -4,7 +4,9 @@ import sqlite3
 from ..config import logger
 
 from .errors import StorageError
-from .connection import db_conn, website_visible_sql
+from .connection import db_conn
+from .player_restrictions import country_for_entry, country_for_global
+from .players_read import fetch_players, fetch_players_for_active_tournaments  # noqa: F401
 from .start_numbers import forget_start_numbers
 
 def _normalize_player_name(value: str | None) -> str:
@@ -24,57 +26,6 @@ def _player_surname(value: str | None) -> str:
     if not normalized:
         return ""
     return normalized.split()[-1]
-
-def fetch_players(tournament_id: int | None = None) -> list[dict]:
-    """Fetch players, optionally filtered by tournament."""
-    try:
-        with db_conn() as conn:
-            cursor = conn.cursor()
-            if tournament_id:
-                cursor.execute("""
-                    SELECT id, tournament_id, name, first_name, last_name, category, country, gender, global_player_id, created_at
-                    FROM players
-                    WHERE tournament_id = ?
-                    ORDER BY last_name, first_name
-                """, (tournament_id,))
-            else:
-                cursor.execute("""
-                    SELECT id, tournament_id, name, first_name, last_name, category, country, gender, global_player_id, created_at
-                    FROM players
-                    ORDER BY tournament_id DESC, last_name, first_name
-                """)
-            rows = cursor.fetchall()
-            return [dict(row) for row in rows]
-    except Exception as e:
-        logger.error("fetch_players_error", error=str(e))
-        return []
-
-
-def fetch_players_for_active_tournaments(public_only: bool = False, include_simulations: bool = False) -> list[dict]:
-    """Fetch players belonging to any active tournament."""
-    try:
-        with db_conn() as conn:
-            cursor = conn.cursor()
-            if public_only and include_simulations:
-                public_clause = "AND (COALESCE(t.is_public, 1) = 1 OR COALESCE(t.is_simulation, 0) = 1)"
-            elif public_only:
-                public_clause = f"AND {website_visible_sql('t')}"
-            else:
-                public_clause = ""
-            cursor.execute(f"""
-                SELECT p.id, p.tournament_id, p.name, p.first_name, p.last_name,
-                       p.category, p.country, p.gender, p.global_player_id, p.created_at
-                FROM players p
-                INNER JOIN tournaments t ON p.tournament_id = t.id
-                WHERE t.active = 1
-                {public_clause}
-                ORDER BY t.start_date DESC, p.last_name, p.first_name
-            """)
-            rows = cursor.fetchall()
-            return [dict(row) for row in rows]
-    except Exception as e:
-        logger.error("fetch_players_for_active_tournaments_error", error=str(e))
-        return []
 
 def _tournament_links_global_players(cursor: sqlite3.Cursor, tournament_id: int) -> bool:
     """Simulation tournaments keep players local to the event only."""
@@ -106,6 +57,7 @@ def _ensure_global_player(cursor: sqlite3.Cursor, first_name: str, last_name: st
     row = cursor.fetchone()
     if row:
         global_player_id = row["id"]
+        fill_country = country_for_global(cursor, global_player_id, (country or "").strip())
         cursor.execute(
             """
             UPDATE global_players
@@ -114,7 +66,7 @@ def _ensure_global_player(cursor: sqlite3.Cursor, first_name: str, last_name: st
                 category = CASE WHEN COALESCE(TRIM(category), '') = '' THEN ? ELSE category END
             WHERE id = ?
             """,
-            ((gender or "").strip(), (country or "").strip(), (category or "").strip(), global_player_id),
+            ((gender or "").strip(), fill_country, (category or "").strip(), global_player_id),
         )
         return global_player_id
 
@@ -149,6 +101,7 @@ def insert_player(tournament_id: int, name: str, category: str = "", country: st
                 global_player_id = _ensure_global_player(
                     cursor, first_name, last_name, category, country, gender
                 )
+            country = country_for_entry(cursor, global_player_id, country)
             cursor.execute("""
                 INSERT INTO players (tournament_id, name, first_name, last_name, category, country, gender, global_player_id)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -261,6 +214,7 @@ def update_player(player_id: int, name: str, category: str, country: str,
                 global_player_id = _ensure_global_player(
                     cursor, first_name, last_name, category, country, gender
                 )
+            country = country_for_entry(cursor, global_player_id, country)
             cursor.execute("""
                 UPDATE players
                 SET name = ?, first_name = ?, last_name = ?, category = ?, country = ?, gender = ?, global_player_id = ?
@@ -319,6 +273,7 @@ def bulk_insert_players(tournament_id: int, players_data: list[dict]) -> int:
                 global_player_id = None
                 if _tournament_links_global_players(cursor, tournament_id):
                     global_player_id = _ensure_global_player(cursor, fn, ln, category, country, gender)
+                country = country_for_entry(cursor, global_player_id, country)
                 cursor.execute("""
                     INSERT INTO players (tournament_id, name, first_name, last_name, category, country, gender, global_player_id)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)

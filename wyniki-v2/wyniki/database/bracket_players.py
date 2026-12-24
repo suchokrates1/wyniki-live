@@ -7,7 +7,13 @@ from typing import Any
 
 def bracket_player_directory(cursor: sqlite3.Cursor, tournament_id: int) -> dict[str, dict[str, Any]]:
     cursor.execute(
-        "SELECT id, name, country, global_player_id FROM players WHERE tournament_id = ?",
+        """
+        SELECT p.id, p.name, p.country, p.global_player_id,
+               COALESCE(r.profile_hidden, 0) AS profile_hidden
+        FROM players p
+        LEFT JOIN player_data_restrictions r ON r.global_player_id = p.global_player_id
+        WHERE p.tournament_id = ?
+        """,
         (tournament_id,),
     )
     return {
@@ -15,6 +21,7 @@ def bracket_player_directory(cursor: sqlite3.Cursor, tournament_id: int) -> dict
             "player_id": r["id"],
             "global_player_id": r["global_player_id"],
             "country": (r["country"] or "").strip().upper(),
+            "profile_hidden": bool(r["profile_hidden"]),
         }
         for r in cursor.fetchall()
         if r["name"]

@@ -25,6 +25,8 @@ def install(app: Flask) -> None:
         account_id = g.get("admin_account_id")
         if account_id is None or request.method not in MUTATING or response.status_code >= 400:
             return response
+        if request.endpoint == "admin_player_restrictions.put_restrictions":
+            return response
         args = dict(request.view_args or {})
         tournament_id = next((args.pop(key) for key in TOURNAMENT_ARGS if key in args), None)
         account = accounts.get_account(account_id) or {"id": account_id, "email": ""}
