@@ -1,13 +1,14 @@
 """Parse a pasted start list into player rows."""
-import json
 import re
 from typing import Any
 
-import requests
-
-from ..config import logger, settings
 from ..services.categories import is_mixed_category, start_group_key
-from ..services.office_values import _normalize_int
+from .player_import_clean import (
+    UNCLEAR_NAME_WARNING,
+    clean_import_line_text as _clean_import_line_text,
+    line_has_category_token,
+    name_looks_unclear,
+)
 
 def _normalize_import_gender(value: Any) -> str:
     raw = str(value or '').strip().lower()
@@ -45,13 +46,6 @@ def _normalize_import_gender(value: Any) -> str:
     )
 
 
-def _clean_import_line_text(line: str) -> str:
-    text = str(line or '')
-    text = re.sub(r'\s+[–—-]\s+', '-', text)
-    text = text.replace(';', ' ').replace('|', ' ').replace(',', ' ')
-    return ' '.join(text.split())
-
-
 def _should_skip_import_line(text: str) -> bool:
     raw = (text or '').strip().lower()
     if not raw:
@@ -76,6 +70,8 @@ def _should_skip_import_line(text: str) -> bool:
     )
     if len(raw.split()) >= 4 and any(keyword in raw for keyword in info_keywords):
         return True
+    if line_has_category_token(text):
+        return False
     if len(raw.split()) >= 4 and sum(char.isdigit() for char in raw) >= 4:
         return True
     return False
@@ -167,6 +163,8 @@ def _build_import_player_entry(
         warnings.append('Nie rozpoznano imienia i nazwiska')
     elif not first_name or not last_name:
         warnings.append('Jednoczlonowe nazwisko - sprawdz podzial imienia i nazwiska')
+    if name_looks_unclear(first_name, last_name, name):
+        warnings.append(UNCLEAR_NAME_WARNING)
 
     if not category:
         warnings.append('Nie rozpoznano kategorii startowej')
@@ -193,157 +191,6 @@ def _build_import_player_entry(
     if ai_notes:
         payload['ai_notes'] = ai_notes.strip()
     return payload
-
-
-def _extract_gemini_json_text(payload: dict[str, Any]) -> str:
-    for candidate in payload.get('candidates', []):
-        content = candidate.get('content') or {}
-        for part in content.get('parts', []):
-            text = str(part.get('text') or '').strip()
-            if text:
-                return text
-    return ''
-
-
-def _needs_import_ai_help(player: dict[str, Any]) -> bool:
-    return bool(
-        player.get('warnings')
-        or not _normalize_import_country(player.get('country'))
-        or not str(player.get('first_name') or '').strip()
-        or not str(player.get('last_name') or '').strip()
-    )
-
-
-def _apply_import_ai_suggestions(
-    players: list[dict[str, Any]],
-    suggestions: dict[int, dict[str, Any]],
-    mixed_categories: list[str] | None = None,
-) -> list[dict[str, Any]]:
-    enriched: list[dict[str, Any]] = []
-    for player in players:
-        suggestion = suggestions.get(int(player.get('line_number') or 0)) or {}
-        first_name = player.get('first_name') or suggestion.get('first_name') or ''
-        last_name = player.get('last_name') or suggestion.get('last_name') or ''
-        category = player.get('category') or suggestion.get('category') or ''
-        gender = player.get('gender') or suggestion.get('gender') or ''
-        country = player.get('country') or suggestion.get('country') or ''
-
-        applied_fields = []
-        for field_name, original, updated in (
-            ('first_name', player.get('first_name'), first_name),
-            ('last_name', player.get('last_name'), last_name),
-            ('category', player.get('category'), category),
-            ('gender', player.get('gender'), gender),
-            ('country', player.get('country'), country),
-        ):
-            if str(original or '').strip() != str(updated or '').strip():
-                applied_fields.append(field_name)
-
-        enriched.append(_build_import_player_entry(
-            line_number=int(player.get('line_number') or 0),
-            raw_line=player.get('raw_line') or '',
-            first_name=first_name,
-            last_name=last_name,
-            category=category,
-            gender=gender,
-            country=country,
-            name=player.get('name') or '',
-            ai_assisted=bool(applied_fields),
-            ai_notes=str(suggestion.get('notes') or '').strip(),
-            mixed_categories=mixed_categories,
-        ))
-    return enriched
-
-
-def _fetch_import_ai_suggestions(text: str, players: list[dict[str, Any]]) -> dict[int, dict[str, Any]]:
-    api_key = str(settings.import_players_ai_api_key or '').strip()
-    model = str(settings.import_players_ai_model or 'gemini-2.5-flash').strip()
-    if not api_key or not players:
-        return {}
-
-    candidates = [
-        {
-            'line_number': int(player.get('line_number') or 0),
-            'raw_line': player.get('raw_line') or '',
-            'first_name': player.get('first_name') or '',
-            'last_name': player.get('last_name') or '',
-            'category': player.get('category') or '',
-            'gender': player.get('gender') or '',
-            'country': player.get('country') or '',
-            'warnings': player.get('warnings') or [],
-        }
-        for player in players
-        if _needs_import_ai_help(player)
-    ]
-    if not candidates:
-        return {}
-
-    prompt = (
-        'You are correcting a tournament player import for blind tennis. '
-        'Return only JSON matching this schema: '
-        '{"players":[{"line_number":1,"first_name":"","last_name":"","category":"B1","gender":"K","country":"PL","notes":""}]}. '
-        'Rules: keep existing explicit values unless they are empty, split names carefully, use only categories like B1/B2/B3/B4, '
-        'use gender only K or M, use country as uppercase ISO-3166 alpha-2 or empty string. '
-        'Infer country from names and the source text when reasonably likely. If the source appears to be a Polish start list and there is no contrary signal, prefer PL. '
-        'Do not invent extra players and only return suggestions for the supplied line numbers.\n\n'
-        f'Source text:\n{text}\n\nCandidates:\n{json.dumps(candidates, ensure_ascii=False)}'
-    )
-
-    request_payload: dict[str, Any] = {
-        'contents': [{'parts': [{'text': prompt}]}],
-        'generationConfig': {
-            'temperature': 0.1,
-            'responseMimeType': 'application/json',
-        },
-    }
-    # The key travels in a header: in the address it would end up in every error text
-    # the HTTP library builds, and from there in the logs.
-    endpoint = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
-
-    try:
-        response = requests.post(
-            endpoint,
-            headers={'x-goog-api-key': api_key},
-            json=request_payload,
-            timeout=max(5, int(settings.import_players_ai_timeout_seconds or 20)),
-        )
-        response.raise_for_status()
-        response_payload = response.json()
-        json_text = _extract_gemini_json_text(response_payload)
-        if not json_text:
-            return {}
-        parsed = json.loads(json_text)
-    except Exception as exc:
-        logger.warning(
-            'import_players_ai_failed',
-            error=type(exc).__name__,
-            status=getattr(getattr(exc, 'response', None), 'status_code', None),
-            candidates=len(candidates),
-        )
-        return {}
-
-    suggestions: dict[int, dict[str, Any]] = {}
-    for item in parsed.get('players', []):
-        line_number = _normalize_int(item.get('line_number'), 0)
-        if not line_number:
-            continue
-        suggestions[line_number] = {
-            'first_name': str(item.get('first_name') or '').strip(),
-            'last_name': str(item.get('last_name') or '').strip(),
-            'category': _normalize_import_category(item.get('category') or ''),
-            'gender': _normalize_import_gender(item.get('gender') or ''),
-            'country': _normalize_import_country(item.get('country') or ''),
-            'notes': str(item.get('notes') or '').strip(),
-        }
-    return suggestions
-
-
-def _parse_import_players_with_ai(text: str, mixed_categories: list[str] | None = None) -> list[dict[str, Any]]:
-    players = _parse_import_players_text(text, mixed_categories)
-    suggestions = _fetch_import_ai_suggestions(text, players)
-    if not suggestions:
-        return players
-    return _apply_import_ai_suggestions(players, suggestions, mixed_categories)
 
 
 def _parse_import_player_line(
@@ -424,13 +271,17 @@ def _parse_import_player_line(
     )
 
 
-def _parse_import_players_text(text: str, mixed_categories: list[str] | None = None) -> list[dict[str, Any]]:
+def _parse_import_players_text(text: str, mixed_categories: list[str] | None = None) -> tuple[list[dict[str, Any]], list[int]]:
     parsed: list[dict[str, Any]] = []
+    skipped: list[int] = []
     current_category = ''
     current_gender = ''
     for line_number, raw_line in enumerate(str(text or '').splitlines(), start=1):
         cleaned = _clean_import_line_text(raw_line)
+        if not str(raw_line or '').strip():
+            continue
         if _should_skip_import_line(cleaned):
+            skipped.append(line_number)
             continue
 
         header = _parse_import_section_header(cleaned, mixed_categories)
@@ -448,9 +299,12 @@ def _parse_import_players_text(text: str, mixed_categories: list[str] | None = N
         )
         if entry:
             if not current_category and not current_gender and not entry.get('category') and not entry.get('gender'):
+                skipped.append(line_number)
                 continue
             parsed.append(entry)
-    return parsed
+        else:
+            skipped.append(line_number)
+    return parsed, skipped
 
 
 def _summarize_import_players(players: list[dict[str, Any]]) -> list[dict[str, Any]]:

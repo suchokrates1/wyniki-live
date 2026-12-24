@@ -56,6 +56,7 @@ def entry_delete(tournament_id: int, player_id: int):
 
 @blueprint.route("/tournaments/<int:tournament_id>/players/parse-import", methods=["POST"])
 def entry_parse_import(tournament_id: int):
+    """Parse player import text locally; use_ai true asks Gemini only about unclear names."""
     return _answer(tournament_entries.parse_import(tournament_id, _json()))
 
 

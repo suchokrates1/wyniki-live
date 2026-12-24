@@ -4,6 +4,11 @@
  * pasting a whole entry list. Messages are text keys; the app translates them with t().
  */
 import { call, CallError } from './api.js';
+import {
+  importPreviewOffersAi,
+  mergeImportPreviewPlayers,
+  snapshotImportPlayers,
+} from '../shared/playerImportAi.js';
 
 export const CLASSES = ['B1', 'B2', 'B3', 'B4'];
 export const GENDERS = [{ value: 'M', key: 'genderM' }, { value: 'K', key: 'genderK' }];
@@ -27,6 +32,11 @@ export function createPlayersView() {
     editing: null,
     importText: '',
     importPreview: null,
+    importPreviewBaseline: [],
+    importPreviewSeq: 0,
+    importAiBusy: false,
+    importAiStatus: null,
+    importAiFailed: false,
     playersMessage: null,
     playersError: null,
     _searchTimer: null,
@@ -34,6 +44,21 @@ export function createPlayersView() {
     classes() { return CLASSES; },
     genders() { return GENDERS; },
     person(row) { return personLine(row, (key) => this.ot(key)); },
+    importPreviewOffersAi() { return importPreviewOffersAi(this.importPreview); },
+    importPreviewShowsAiButton() { return this.importPreviewOffersAi() || Boolean(this.importAiStatus); },
+    importAiStatusText() { return this.importAiStatus ? this.say(this.importAiStatus) : ''; },
+    importSkippedLinesText() {
+      const lines = (this.importPreview?.skipped_lines || []).filter((value) => Number(value) > 0);
+      return lines.length ? this.ot('importSkippedLines', { lines: lines.join(', ') }) : '';
+    },
+    cancelImportPreview() {
+      this.importPreviewSeq += 1;
+      this.importAiBusy = false;
+      this.importPreview = null;
+      this.importPreviewBaseline = [];
+      this.importAiStatus = null;
+      this.importAiFailed = false;
+    },
 
     async _players(work, success = null) {
       this.playersError = null;
@@ -129,15 +154,51 @@ export function createPlayersView() {
         this.playersError = note('pasteList');
         return;
       }
+      this.importPreviewSeq += 1;
+      this.importAiStatus = null;
+      this.importAiFailed = false;
       await this._players(async () => {
         this.importPreview = await call(`/organizer/api/tournaments/${this.t.id}/players/parse-import`, 'POST', { text: this.importText });
+        this.importPreviewBaseline = snapshotImportPlayers(this.importPreview.players);
       });
+    },
+
+    async improveImportWithAi() {
+      if (!this.importText.trim() || !this.importPreview || this.importAiBusy) return;
+      const seq = this.importPreviewSeq;
+      this.importAiBusy = true;
+      this.importAiFailed = false;
+      this.importAiStatus = note('importAiWorking');
+      this.playersError = null;
+      try {
+        const payload = await call(`/organizer/api/tournaments/${this.t.id}/players/parse-import`, 'POST', {
+          text: this.importText,
+          use_ai: true,
+          players: this.importPreview?.players || [],
+        });
+        if (seq !== this.importPreviewSeq || !this.importPreview) return;
+        if (payload.ai_error) {
+          this.importAiFailed = true;
+          this.importAiStatus = note('importAiFailed');
+          return;
+        }
+        const players = mergeImportPreviewPlayers(this.importPreview.players, payload.players, this.importPreviewBaseline);
+        this.importPreview = { ...payload, players, count: players.length };
+        this.importAiStatus = note(Number(payload.ai_changed_count || 0) > 0 ? 'importAiDone' : 'importAiUnchanged');
+      } catch (error) {
+        if (seq !== this.importPreviewSeq || !this.importPreview) return;
+        this.importAiFailed = true;
+        this.importAiStatus = note('importAiFailed');
+        this.playersError = error instanceof CallError ? note(error.key, error.vars) : note('genericError');
+      } finally {
+        if (seq === this.importPreviewSeq) this.importAiBusy = false;
+      }
     },
 
     async confirmImport() {
       await this._players(async () => {
         const body = await call(`/organizer/api/tournaments/${this.t.id}/players/bulk`, 'POST', { players: this.importPreview.players });
-        this.importPreview = null;
+        this.cancelImportPreview();
         this.importText = '';
         await this.loadEntries();
         return note('imported', { n: body.count });

@@ -136,7 +136,7 @@ The umpire app's calls are explained in more detail in [UMPIRE_API.md](UMPIRE_AP
 | DELETE | `/admin/api/tournaments/<int:tournament_id>/players/<int:player_id>` |  |
 | PUT | `/admin/api/tournaments/<int:tournament_id>/players/<int:player_id>` |  |
 | POST | `/admin/api/tournaments/<int:tournament_id>/players/bulk` | Bulk import pre-parsed players: { "players": [{"name": "...", "category": "...", "country": "..."}] } |
-| POST | `/admin/api/tournaments/<int:tournament_id>/players/parse-import` | Parse free-form tournament player import text and return preview data. |
+| POST | `/admin/api/tournaments/<int:tournament_id>/players/parse-import` | Parse player import text locally; use_ai true asks Gemini only about unclear names. |
 | GET | `/admin/api/tournaments/active` | Get only active tournaments for admin integrations. |
 
 ## app
@@ -281,7 +281,7 @@ The umpire app's calls are explained in more detail in [UMPIRE_API.md](UMPIRE_AP
 | PUT | `/organizer/api/tournaments/<int:tournament_id>/players/<int:player_id>` |  |
 | POST | `/organizer/api/tournaments/<int:tournament_id>/players/add-global` |  |
 | POST | `/organizer/api/tournaments/<int:tournament_id>/players/bulk` |  |
-| POST | `/organizer/api/tournaments/<int:tournament_id>/players/parse-import` |  |
+| POST | `/organizer/api/tournaments/<int:tournament_id>/players/parse-import` | Parse player import text locally; use_ai true asks Gemini only about unclear names. |
 
 ## organizer_tournaments
 
