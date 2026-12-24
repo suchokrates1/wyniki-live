@@ -13,6 +13,7 @@ from ..database import entries_of_global_player, fetch_players, get_row, search_
 from ..database.series_records import queue_player_review
 from ..db_models import GlobalPlayer
 from ..services import tournament_entries
+from ..services.player_restrictions import strip_restricted_global_fields
 from .organizer_common import guarded_blueprint
 
 blueprint = guarded_blueprint("organizer_players", "/organizer/api")
@@ -107,7 +108,12 @@ def update(gp_id: int):
         return jsonify({"error": "Player not found"}), 404
     before = tournament_entries.player_snapshot(gp)
     outside = not _plays_only_in_my_series(gp_id)
-    body, status = tournament_entries.update_global_player(gp_id, {key: value for key, value in _json().items() if key in EDITABLE})
+    fields = {key: value for key, value in _json().items() if key in EDITABLE}
+    # The organizer does not see the restriction: a restricted field is left out, the rest is saved.
+    allowed = strip_restricted_global_fields(gp_id, fields)
+    if fields and not allowed:
+        return jsonify({**{key: before[key] for key in PUBLIC_FIELDS if key != "id"}, "id": gp_id, "queued_for_review": False})
+    body, status = tournament_entries.update_global_player(gp_id, allowed)
     if status != 200:
         return jsonify(body), status
     after = tournament_entries.player_snapshot(get_row(GlobalPlayer, gp_id))

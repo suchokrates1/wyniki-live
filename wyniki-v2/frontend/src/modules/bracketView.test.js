@@ -26,7 +26,9 @@ test('a name links to the global profile, else the tournament entry, else nowher
   assert.equal(profileHref('Jani Kallunki', players), '#players/global/175');
   assert.equal(profileHref('Naqi Rizvi', players), '#players/600');
   assert.equal(profileHref('Nobody Known', players), '');
+  assert.equal(profileHref('Hidden Person', { 'Hidden Person': { global_player_id: 9, profile_hidden: true } }), '');
   assert.equal(countryOf('Yvette Priestley / Tracy Compton', players), 'GB');
+  assert.equal(countryOf('Hidden Person', { 'Hidden Person': { country: '' } }), '');
 });
 
 test('seeds are the group letter and place', () => {
@@ -114,6 +116,20 @@ test('the champion line follows the tournament rank, the category and the office
   assert.equal(championTitle({ title_scope: 'national', country: 'LT' }, 'B2 Mężczyźni', t), 'Mistrz kraju B2');
   assert.equal(championTitle({ title_scope: 'open' }, 'B1 Kobiety', t), 'Zwyciężczyni B1');
   assert.equal(championTitle({ title_scope: 'open', title_override: 'Puchar ATNiS' }, 'B1 Kobiety', t), 'Puchar ATNiS');
+});
+
+test('a hidden profile stays named on the podium and is not linked', async () => {
+  const { buildCategoryPanel } = await import('./bracketPanelModel.js');
+  const hidden = { ...players, 'Jani Kallunki': { ...players['Jani Kallunki'], profile_hidden: true } };
+  const panel = buildCategoryPanel(b1men, { ...wilno, players: hidden });
+  const gold = panel.podium.find((entry) => entry.player === 'Jani Kallunki') || panel.podium[0];
+  if (gold) {
+    assert.equal(gold.href, '');
+    assert.ok(gold.player);
+  }
+  const row = panel.groups.flatMap((group) => group.rows).find((entry) => entry.name === 'Jani Kallunki');
+  assert.equal(row.href, '');
+  assert.equal(row.name, 'Jani Kallunki');
 });
 
 test('the Wilno B1 Men panel: places, how far each got, and the side draws', async () => {

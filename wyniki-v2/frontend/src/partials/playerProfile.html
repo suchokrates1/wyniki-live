@@ -108,7 +108,7 @@
         <ul class="pfv-rivals">
           <template x-for="rival in p.rivals" :key="rival.name">
             <li>
-              <span class="btv-cc" aria-hidden="true" x-text="rival.country"></span>
+              <span class="btv-cc" aria-hidden="true" x-show="rival.country" x-text="rival.country"></span>
               <span class="pfv-rivals__who">
                 <template x-if="rival.href"><a class="btv-who__name" :href="rival.href" x-text="resolveBracketName(rival.name)"></a></template>
                 <template x-if="!rival.href"><span x-text="resolveBracketName(rival.name)"></span></template>

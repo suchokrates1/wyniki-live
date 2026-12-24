@@ -66,6 +66,7 @@
             x-text="adminPhone ? 'Dopisz' : 'Dopisz do: ' + adminPlayersTournamentName()"
           ></button>
           <button type="button" class="adm-btn adm-btn--quiet" @click="toggleClassHistory(row.player)">Historia kategorii</button>
+          <button type="button" class="adm-btn" @click="openPlayerRestrict(row.player, $event)">Ogranicz dane zawodnika<span class="sr-only" x-text="': ' + row.name"></span></button>
         </div>
       </li>
     </template>

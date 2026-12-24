@@ -13,6 +13,11 @@ test('the tournament directory wins over the global list, and nobody without an 
   assert.equal(index['Bez Profilu'], undefined);
 });
 
+test('a hidden public profile from the global list stays unlinked', () => {
+  const hidden = indexFromPlayerList([{ name: 'Iga Testowa', global_player_id: 4, profile_hidden: true }]);
+  assert.deepEqual(sidePeople('Iga Testowa', hidden), [{ name: 'Iga Testowa', href: '' }]);
+});
+
 test('a pair is linked person by person; an unknown name stays text', () => {
   assert.deepEqual(sidePeople('Anna Nowak / Ewa Kowalska', index), [
     { name: 'Anna Nowak', href: '#players/global/12' },

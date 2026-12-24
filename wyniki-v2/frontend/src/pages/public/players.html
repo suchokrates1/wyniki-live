@@ -46,7 +46,7 @@
                 <!-- Players list -->
                 <div class="player-list" x-show="!selectedPlayerId">
                     <template x-for="p in filteredPlayers" :key="forKey('pl', p.global_player_id, p.id)">
-                        <div class="player-card player-card--clickable" @click="openPlayerProfile(p.global_player_id || p.id, !!p.global_player_id)" role="button" tabindex="0" @keydown.enter="openPlayerProfile(p.global_player_id || p.id, !!p.global_player_id)" :aria-label="playerCardAria(p)">
+                        <div class="player-card" :class="{ 'player-card--clickable': !p.profile_hidden }" @click="!p.profile_hidden && openPlayerProfile(p.global_player_id || p.id, !!p.global_player_id)" :role="p.profile_hidden ? null : 'button'" :tabindex="p.profile_hidden ? null : 0" @keydown.enter="!p.profile_hidden && openPlayerProfile(p.global_player_id || p.id, !!p.global_player_id)" :aria-label="p.profile_hidden ? null : playerCardAria(p)">
                             <div class="player-card__main">
                                 <img class="player-card__flag" x-show="p.country" :src="codeToFlag(p.country)" :alt="p.country" width="20" height="15">
                                 <span class="player-card__name" x-text="playerListName(p)"></span>

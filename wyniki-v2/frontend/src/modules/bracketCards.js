@@ -44,6 +44,7 @@ export function seedMap(groups = []) {
 
 export function profileHref(name, players = {}) {
   const entry = players?.[String(name || '').trim()];
+  if (entry?.profile_hidden) return '';
   if (entry?.global_player_id) return `#players/global/${entry.global_player_id}`;
   if (entry?.player_id) return `#players/${entry.player_id}`;
   return '';

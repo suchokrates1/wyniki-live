@@ -1,5 +1,7 @@
 /** The Zawodnicy section: the shared base, and whether each player is in the chosen tournament. */
 
+import { restrictionNotes } from './playerRestrict.js';
+
 export function playerFullName(player = {}) {
   const name = `${player.first_name || ''} ${player.last_name || ''}`.trim();
   return name || player.name || '—';
@@ -25,7 +27,7 @@ export function entryForGlobalPlayer(globalPlayer = {}, entries = []) {
 
 export function playerMeta(player = {}) {
   const age = playerAge(player);
-  return [player.country, player.category, age == null ? '' : `${age} lat`].filter(Boolean).join(' · ');
+  return [player.country, player.category, age == null ? '' : `${age} lat`, restrictionNotes(player)].filter(Boolean).join(' · ');
 }
 
 export function createPlayersView() {

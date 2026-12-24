@@ -36,7 +36,7 @@
                         <template x-if="row.href"><a class="btv-who__name" :class="{ 'is-q': row.qualifies }" :href="row.href" x-text="resolveBracketName(row.name)"></a></template>
                         <template x-if="!row.href"><span class="btv-who__name" :class="{ 'is-q': row.qualifies }" x-text="resolveBracketName(row.name)"></span></template>
                         <span class="btv-who__reach" :class="row.reach ? 'is-' + row.reach.tone : ''">
-                          <span class="btv-cc" x-text="row.country"></span>
+                          <span class="btv-cc" x-show="row.country" x-text="row.country"></span>
                           <span x-show="row.reach" x-text="row.reach ? '→ ' + row.reach.text : ''"></span>
                         </span>
                       </div>

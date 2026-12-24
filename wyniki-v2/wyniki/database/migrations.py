@@ -121,6 +121,12 @@ def _add_series_brand(cursor: sqlite3.Cursor) -> Any:
     return "added" if any(added) else "present"
 
 
+def _player_data_restrictions(cursor: sqlite3.Cursor) -> Any:
+    from .player_restriction_schema import create_player_data_restrictions
+
+    return create_player_data_restrictions(cursor)
+
+
 def _phase_columns(step: str) -> Callable[[sqlite3.Cursor], Any]:
     def run(cursor: sqlite3.Cursor) -> Any:
         from . import phase_columns
@@ -160,6 +166,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(18, "drop_match_history", _drop_match_history),
     Migration(19, "add_series_host", _add_series_host),
     Migration(20, "add_series_brand", _add_series_brand),
+    Migration(21, "player_data_restrictions", _player_data_restrictions),
 )
 
 

@@ -59,7 +59,7 @@
                                 <h4 class="final-results__category" x-text="translateCategory(group.category)"></h4>
                                 <ol class="final-results__list">
                                     <template x-for="row in group.rows" :key="finalPlacingRowKey(group, row)">
-                                        <li class="final-results__row"><span class="final-results__band" x-text="bandText(row.band)"></span> <span class="final-results__name" x-text="row.name"></span> <span class="final-results__country" x-text="row.country"></span></li>
+                                        <li class="final-results__row"><span class="final-results__band" x-text="bandText(row.band)"></span> <span class="final-results__name" x-text="row.name"></span> <span class="final-results__country" x-show="row.country" x-text="row.country"></span></li>
                                     </template>
                                 </ol>
                             </div>
