@@ -1,0 +1,67 @@
+# Ranking engine
+
+`wyniki.services.ranking_engine` turns one list of finishes and one rules document into the
+ranking payload that `ranking_validate.py` already accepts. The code knows no series: every
+choice lives in the rules. A missing choice is refused. `as_of` is an argument. The same
+input in any order gives the same payload.
+
+This package does not read the database, store rules, or publish a ranking.
+
+## Rules document
+
+`parse_rules(data)` returns a frozen object or raises `RulesError`. `RulesError.problems`
+lists every fault, each with its path (`tiers.BIG.points.place[3]`). Unknown keys are faults.
+Booleans are not numbers. NaN and infinity are refused.
+
+| Key | Meaning |
+|---|---|
+| `format_version` | Must be `1`. |
+| `window` | `{"type":"rolling","weeks":N}` or `{"type":"seasons","count":N}`. Rolling: `as_of - N*7 days < date <= as_of`, `N` at most 156. Seasons: calendar years `as_of.year-N+1` .. `as_of.year`, `N` at most 4, and `date <= as_of`. |
+| `tiers` | Invented codes such as `BIG` and `SMALL`. Each has `label`, `points` (`round` and/or `place`), `best` (`N` or `null`), and optionally its own `sources`. |
+| `sources` | Ordered list from `place`, `round`, `place_as_round`, `group_place`. The first source that gives a value decides. A place past the end of the place table gives `0`. |
+| `group_places` | Required exactly when `group_place` is used. Example: `{"3": 12, "4": 16}`. |
+| `best_total` | How many results may count after each tier's `best`. `null` for no limit. |
+| `require_confirmed_class` | When true, an unconfirmed class gives no points. |
+| `outside_class` | `none` or `own_category` for a draw that is not open to the player's class. |
+| `unscored_finishers` | `keep_places` or `close_up`. Close-up changes only the place points are read from. |
+| `class_change` | `separate` keeps points in the class that earned them. `carry` puts them in the newest class up to `as_of`. |
+| `tie_break` | Ordered list from `best_result`, `more_tournaments`, `fewer_tournaments`, `latest_result`. May be empty. Remaining ties share a place. |
+
+Points are numbers of at least 0 with at most two decimals, and they must not rise from a
+better finish to a worse one. `place[0]` is first place. Rounds are `W`, `F`, `SF`, `QF`,
+`R16`, `R32`, `R64`, `Q`.
+
+## Invented example
+
+```json
+{
+  "format_version": 1,
+  "window": {"type": "rolling", "weeks": 52},
+  "tiers": {
+    "BIG": {
+      "label": "Big events",
+      "points": {"round": {"W": 90, "F": 70, "SF": 40, "QF": 20}, "place": [90, 70, 40, 20]},
+      "best": 2
+    },
+    "SMALL": {
+      "label": "Small events",
+      "points": {"round": {"W": 40, "F": 20, "SF": 10}},
+      "best": null
+    }
+  },
+  "sources": ["place", "round"],
+  "best_total": 4,
+  "require_confirmed_class": true,
+  "outside_class": "own_category",
+  "unscored_finishers": "keep_places",
+  "class_change": "separate",
+  "tie_break": ["best_result", "latest_result"]
+}
+```
+
+## Compute
+
+`compute_ranking(results, rules, as_of, previous=None)` returns `RankingOutcome(payload, problems)`.
+Each input row is a `PlayerResult` with a `Finish`. The payload always has the eight categories
+`B1K` … `B4M`. A player with total 0 is left out. `problems` are sentences for finishes that
+could not be scored; the rest of the ranking is still built.
