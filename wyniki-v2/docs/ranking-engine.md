@@ -7,6 +7,18 @@ input in any order gives the same payload.
 
 This package does not read the database, store rules, or publish a ranking.
 
+## From results to a ranking file
+
+`services/ranking_results.py` turns a series' singles results into the engine's input, and
+`scripts/compute_ranking.py` runs the whole path into a file for `scripts/publish_ranking.py`:
+
+    python scripts/compute_ranking.py SERIES_ID rules.json --as-of 2026-12-31 --out ranking.json
+
+Only tournaments that count for the series are read, never a simulation. A place is passed on
+only when matches decided it (`placement_draws.py`): semifinal losers without a match for third
+have a round and no place. Whoever advanced stood ahead in the group of whoever did not. A
+consolation draw gives no place.
+
 ## Rules document
 
 `parse_rules(data)` returns a frozen object or raises `RulesError`. `RulesError.problems`
