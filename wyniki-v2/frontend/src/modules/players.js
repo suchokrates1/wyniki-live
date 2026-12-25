@@ -26,15 +26,31 @@ export function playerListName(player) {
   return last && first ? `${last} ${first}` : String(player?.name || last || first).trim();
 }
 
+/** Fold case and diacritics so "lukasz" finds "Łukasz". */
+export function foldPlayerText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/ł/g, 'l')
+    .replace(/ø/g, 'o')
+    .replace(/đ/g, 'd');
+}
+
+/** Every word of the query appears in the name, in any order. */
+export function playerNameMatches(player, search = '') {
+  const tokens = foldPlayerText(search).trim().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return true;
+  const hay = foldPlayerText([
+    player?.name, player?.first_name, player?.last_name,
+  ].filter(Boolean).join(' '));
+  return tokens.every((token) => hay.includes(token));
+}
+
 export function filterPlayersList(players = [], { search = '', gender = '', country = '', category = '' } = {}) {
   let list = Array.isArray(players) ? players : [];
-  const query = String(search || '').trim().toLowerCase();
-  if (query) {
-    list = list.filter((player) => (
-      String(player?.name || '').toLowerCase().includes(query)
-      || String(player?.first_name || '').toLowerCase().includes(query)
-      || String(player?.last_name || '').toLowerCase().includes(query)
-    ));
+  if (String(search || '').trim()) {
+    list = list.filter((player) => playerNameMatches(player, search));
   }
   if (gender === 'M') {
     list = list.filter((player) => String(player?.gender || '').toUpperCase() === 'M');

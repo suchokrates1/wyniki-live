@@ -2,6 +2,7 @@
    TRANSLATIONS (ported from v1 translations.js)
    ============================================================ */
 import { TRANSLATIONS_LT, TRANSLATION_PATCHES_LT } from './translationsLt.js';
+import { applyRankingTranslations } from './translationsRanking.js';
 
 export const TRANSLATIONS = {
   pl: {
@@ -476,6 +477,8 @@ export const TRANSLATIONS = {
   },
   lt: TRANSLATIONS_LT,
 };
+
+applyRankingTranslations(TRANSLATIONS);
 
 export const TRANSLATION_PATCHES = {
   pl: {

@@ -368,6 +368,12 @@ The umpire app's calls are explained in more detail in [UMPIRE_API.md](UMPIRE_AP
 | POST | `/api/push/subscribe` | Store a push subscription. The series comes from the request host, never from the body. |
 | POST | `/api/push/unsubscribe` |  |
 
+## ranking
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/api/ranking` | Newest published ranking of this series host. Without a series host or a ranking: ranking null. ?category= keeps one category. ?limit=N keeps places 1 to N, and a tie on place N stays in. Each row has name, country and profile_hidden from the player list. |
+
 ## stream
 
 | Method | Path | What it does |

@@ -7,6 +7,7 @@ export function applyHashRoute(app, rawHash = location.hash) {
     app.selectedPlayerId = null;
     app._profileIsGlobal = false;
     app.playerProfile = null;
+    app.startDecided = false;
     app.fetchInitialData();
     return;
   }
@@ -46,6 +47,18 @@ export function applyHashRoute(app, rawHash = location.hash) {
     } else {
       app.selectedTournamentId = '';
     }
+  } else if (tab === 'ranking') {
+    app.activeTab = 'ranking';
+    app.selectedPlayerId = null;
+    app.selectedTournamentId = '';
+    const code = parts[1] ? decodeURIComponent(parts.slice(1).join('/')) : '';
+    app.rankingCategory = code;
+    app.fetchRanking?.().then?.(() => {
+      if (code && !app.findRankingCategory?.(code) && !app.rankingFullCategory?.()) {
+        app.rankingCategory = '';
+      }
+      app.restoreRankingPlace?.();
+    });
   } else if (tab === 'players' || tab === 'zawodnicy') {
     app.activeTab = 'players';
     app.selectedTournamentId = '';
@@ -113,6 +126,10 @@ export function buildHashFromState(app) {
   if (app.activeTab === 'tournaments' && app.selectedTournamentId) {
     const base = `tournaments/${app.selectedTournamentId}/${app.historySubTab}`;
     return app.historySubTab === 'bracket' ? `${base}${bracketSuffix(app.tournamentBracketCategory, app.bracketPinName)}` : base;
+  }
+
+  if (app.activeTab === 'ranking' && app.rankingCategory) {
+    return `ranking/${app.rankingCategory}`;
   }
 
   if (app.activeTab === 'players' && app.selectedPlayerId) {

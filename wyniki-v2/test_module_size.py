@@ -49,7 +49,7 @@ RECORDED_LINES = {
     "wyniki/database/classifications.py": 341,
     "wyniki/services/panic.py": 380,
     "frontend/src/modules/liveCourtView.js": 368,
-    "frontend/src/main.js": 363,
+    "frontend/src/main.js": 373,
     "frontend/src/modules/pwaShellView.js": 348,
     "wyniki/services/overlay_settings.py": 342,
     "wyniki/database/court_streams.py": 318,

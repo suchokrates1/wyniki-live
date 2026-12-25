@@ -28,6 +28,7 @@ import { bindSubnavOverflow } from './modules/subnavOverflow.js';
 import { createTournamentView } from './modules/tournamentsView.js';
 import { createSeriesMarkView } from './modules/seriesMark.js';
 import { createFinalPlacingsView } from './modules/finalPlacings.js';
+import { createRankingView } from './modules/rankingView.js';
 import { applyHashRoute, updateHashFromState } from './modules/routing.js';
 import { formatTemplate as fmt } from './shared/text.js';
 import { formatPlayerClassification } from './shared/categories.js';
@@ -43,6 +44,7 @@ import './styles/bracket.css';
 import './styles/profile.css';
 import './styles/results.css';
 import './styles/series-mark.css';
+import './styles/ranking.css';
 
 function codeToFlag(code) {
   if (!code || code.length < 2) return '';
@@ -88,6 +90,7 @@ Alpine.data('tennisApp', () => ({
   ...createTournamentView(),
   ...createSeriesMarkView(),
   ...createFinalPlacingsView(),
+  ...createRankingView(),
   activeTab: 'live',
   // Live sub-tab state
   liveSubTab: 'scores',
@@ -149,6 +152,7 @@ Alpine.data('tennisApp', () => ({
   },
 
   async openMainTab(tab) {
+    this.markVisitorChose?.();
     if (tab === 'live') {
       this.activeTab = 'live';
       this.liveSubTab = 'scores';
@@ -160,6 +164,12 @@ Alpine.data('tennisApp', () => ({
       this.selectedTournamentId = '';
       this.selectedPlayerId = null;
       await this.fetchTournaments();
+    } else if (tab === 'ranking') {
+      this.activeTab = 'ranking';
+      this.selectedPlayerId = null;
+      this.selectedTournamentId = '';
+      this.rankingCategory = '';
+      await this.fetchRanking();
     } else if (tab === 'players') {
       this.activeTab = 'players';
       this.selectedPlayerId = null;

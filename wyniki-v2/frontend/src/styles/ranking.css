@@ -1,0 +1,56 @@
+.ranking-sample {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 2px solid var(--accent);
+  background: var(--accent-bg);
+  color: var(--text);
+  font-weight: 700;
+}
+.ranking-asof { color: var(--muted); margin: 0 0 12px; }
+.ranking-cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.ranking-cats .filter-btn { min-height: 44px; }
+.ranking-section { margin: 20px 0 28px; }
+.ranking-section h3 { margin: 0 0 8px; font-size: 1.15rem; }
+.ranking-table {
+  width: 100%;
+  max-width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.ranking-table th,
+.ranking-table td {
+  overflow-wrap: anywhere;
+}
+.ranking-table caption {
+  text-align: left;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.ranking-table th,
+.ranking-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 6px;
+  text-align: left;
+  vertical-align: top;
+}
+.ranking-table .ranking-num { text-align: right; font-variant-numeric: tabular-nums; }
+.ranking-table th[scope="row"] { font-weight: 600; }
+.ranking-table a,
+.ranking-section a,
+.live-no-tournament__links a { color: var(--accent); }
+.ranking-flag { margin-right: 6px; vertical-align: middle; }
+.ranking-move-phone { display: block; font-weight: 500; color: var(--muted); margin-top: 2px; }
+.ranking-details td { background: var(--card); }
+.ranking-table--results { margin-top: 8px; }
+.live-no-tournament__links { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+.tab-btn__label { overflow-wrap: anywhere; hyphens: auto; }
+
+@media (max-width: 640px) {
+  .tab-bar--four { grid-template-columns: repeat(4, 1fr); }
+  .tab-bar--four .tab-btn { font-size: 11px; padding-inline: 2px; }
+  .ranking-cats { flex-wrap: wrap; }
+}
+
+@media (max-width: 360px) {
+  .tab-bar--four .tab-btn__label { font-size: 10px; line-height: 1.15; }
+}

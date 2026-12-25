@@ -123,8 +123,12 @@ def _add_series_brand(cursor: sqlite3.Cursor) -> Any:
 
 def _player_data_restrictions(cursor: sqlite3.Cursor) -> Any:
     from .player_restriction_schema import create_player_data_restrictions
-
     return create_player_data_restrictions(cursor)
+
+
+def _published_rankings(cursor: sqlite3.Cursor) -> Any:
+    from .published_rankings_schema import create_published_rankings
+    return create_published_rankings(cursor)
 
 
 def _add_push_subscription_series(cursor: sqlite3.Cursor) -> Any:
@@ -182,6 +186,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(20, "add_series_brand", _add_series_brand),
     Migration(21, "player_data_restrictions", _player_data_restrictions),
     Migration(22, "add_push_subscription_series", _add_push_subscription_series),
+    Migration(23, "published_rankings", _published_rankings),
 )
 
 

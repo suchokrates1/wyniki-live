@@ -68,8 +68,9 @@
         <!-- Tab Navigation -->
         <!-- the main menu, read first; TalkBack does not say a tab list's own name, so a hidden heading says it -->
         <h2 class="sr-only" id="main-menu-title" x-text="tr().tabs?.navLabel || 'Menu główne'">Menu główne</h2>
-        <div class="tab-bar" role="tablist" aria-labelledby="main-menu-title">
+        <div class="tab-bar" :class="{ 'tab-bar--four': hasRanking }" role="tablist" aria-labelledby="main-menu-title" x-show="menuReady">
                 <button class="tab-btn" id="tab-main-live" role="tab" aria-controls="panel-main-live" :aria-selected="activeTab === 'live'" :class="{ 'tab-btn--active': activeTab === 'live' }" @click="openMainTab('live')"><svg class="tab-btn__icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.2 7.5c3.2 1.6 3.2 7.4 0 9M18.8 7.5c-3.2 1.6-3.2 7.4 0 9" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="tab-btn__label" x-text="tr().tabs?.live || 'Na żywo'"></span></button>
+                <button class="tab-btn" id="tab-main-ranking" role="tab" aria-controls="panel-main-ranking" x-show="hasRanking" :aria-selected="activeTab === 'ranking'" :class="{ 'tab-btn--active': activeTab === 'ranking' }" @click="openMainTab('ranking')"><svg class="tab-btn__icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M5 19V9 M12 19V5 M19 19v-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="tab-btn__label" x-text="tr().tabs?.ranking || 'Ranking'"></span></button>
                 <button class="tab-btn" id="tab-main-tournaments" role="tab" aria-controls="panel-main-tournaments" :aria-selected="activeTab === 'tournaments'" :class="{ 'tab-btn--active': activeTab === 'tournaments' }" @click="openMainTab('tournaments')"><svg class="tab-btn__icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M7 4h10v4a5 5 0 0 1-10 0V4Z M12 13v4 M8 20h8 M7 6H4a3 3 0 0 0 3 4 M17 6h3a3 3 0 0 1-3 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><span class="tab-btn__label" x-text="tr().tabs?.tournaments || 'Historia'"></span></button>
                 <button class="tab-btn" id="tab-main-players" role="tab" aria-controls="panel-main-players" :aria-selected="activeTab === 'players'" :class="{ 'tab-btn--active': activeTab === 'players' }" @click="openMainTab('players')"><svg class="tab-btn__icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5 M16 4.8a3.3 3.3 0 0 1 0 6.4 M18 14.8c1.8.7 3 2.4 3.5 5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="tab-btn__label" x-text="tr().tabs?.players || 'Zawodnicy'"></span></button>
         </div>
@@ -94,7 +95,7 @@
         <main id="main" tabindex="-1">
 
             <!-- ======= TAB: LIVE ======= -->
-            <div x-show="activeTab === 'live'" id="panel-main-live" role="tabpanel" aria-labelledby="tab-main-live">
+            <div x-show="activeTab === 'live' && (startDecided || location.hash)" id="panel-main-live" role="tabpanel" aria-labelledby="tab-main-live">
 
             <!-- Active tournament name -->
             <template x-if="tournamentName && liveSeries()">
@@ -109,6 +110,10 @@
             <div class="live-no-tournament" x-show="noActiveTournament()" role="status">
                 <h2 class="live-tournament-name" x-text="tr().noActiveTournament?.title"></h2>
                 <p class="live-no-tournament__text" x-text="tr().noActiveTournament?.text"></p>
+                <p class="live-no-tournament__links">
+                    <a href="#tournaments" @click.prevent="openMainTab('tournaments')" x-text="tr().tabs?.tournaments"></a>
+                    <a href="#ranking" x-show="hasRanking" @click.prevent="openMainTab('ranking')" x-text="tr().tabs?.ranking"></a>
+                </p>
             </div>
 
             <!-- Live sub-navigation cards -->
@@ -142,6 +147,8 @@
 
             <!-- ======= TAB: TOURNAMENTS (Historia) ======= -->
 <!-- include: src/pages/public/tournamentHistory.html -->
+
+<!-- include: src/pages/public/ranking.html -->
 
 <!-- include: src/pages/public/players.html -->
 

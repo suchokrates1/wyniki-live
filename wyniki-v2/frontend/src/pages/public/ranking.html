@@ -1,0 +1,119 @@
+            <!-- ======= TAB: RANKING ======= -->
+            <div x-show="activeTab === 'ranking'" id="panel-main-ranking" role="tabpanel" aria-labelledby="tab-main-ranking">
+                <p class="ranking-sample" x-show="ranking?.is_sample" role="status" x-text="rankingText().sample"></p>
+                <h2 class="section-heading" x-text="rankingText().title || 'Ranking'"></h2>
+                <p class="ranking-asof" x-show="ranking" x-text="rankingAsOfText()"></p>
+                <p class="ranking-stale" x-show="rankingStaleSince" role="status" x-text="rankingStaleText()"></p>
+
+                <div x-show="rankingLoading" class="loading-state" role="status">
+                    <span x-text="rankingText().loading"></span>
+                </div>
+                <div x-show="rankingError && !ranking && !rankingLoading" class="error-bar" role="alert">
+                    <span x-text="rankingText().error"></span>
+                </div>
+                <div x-show="!rankingLoading && !rankingError && !ranking" class="empty-state" role="status">
+                    <p x-text="rankingText().empty"></p>
+                </div>
+
+                <div x-show="ranking && !rankingLoading" class="ranking-body">
+                    <div class="player-filters">
+                        <div class="search-field search-field--players">
+                            <input type="search" id="ranking-search-input" class="player-search"
+                                   :aria-label="rankingText().search"
+                                   placeholder=" "
+                                   x-model="rankingSearch"
+                                   @input="onRankingSearchInput()">
+                            <span class="search-field__hint" aria-hidden="true" x-text="rankingText().searchPlaceholder"></span>
+                        </div>
+                    </div>
+                    <template x-if="activeTab === 'ranking'">
+                        <div class="player-filters player-filters--row2">
+                            <span class="sr-only" id="ranking-country-label" aria-hidden="true" x-text="rankingText().country"></span>
+                            <select id="ranking-country-select" class="player-dropdown" aria-labelledby="ranking-country-label"
+                                    x-model="rankingCountry" @change="announceRankingHits()">
+                                <option value="" x-text="rankingText().allCountries"></option>
+                                <template x-for="opt in rankingCountryChoices()" :key="forKey('rkc', opt.code)">
+                                    <option :value="opt.code" x-text="rankingCountryName(opt.code)"></option>
+                                </template>
+                            </select>
+                        </div>
+                    </template>
+                    <p class="sr-only" aria-live="polite" x-text="rankingSearchHits"></p>
+
+                    <div class="ranking-cats" role="group" :aria-label="rankingText().chooseCategory" x-show="!rankingSearchActive()">
+                        <button type="button" class="filter-btn" :class="{ 'filter-btn--active': !rankingCategory }"
+                                :aria-pressed="!rankingCategory ? 'true' : 'false'" @click="chooseRankingCategory('')"
+                                x-text="rankingText().top10"></button>
+                        <template x-for="category in ranking?.categories || []" :key="forKey('rcat', category.code)">
+                            <button type="button" class="filter-btn" :class="{ 'filter-btn--active': rankingCategory === category.code }"
+                                    :aria-pressed="rankingCategory === category.code ? 'true' : 'false'" @click="chooseRankingCategory(category.code)"
+                                    x-text="rankingCategoryLabel(category)"></button>
+                        </template>
+                    </div>
+
+                    <template x-if="rankingSearchActive()">
+                    <div>
+                        <table class="ranking-table">
+                            <caption x-text="rankingText().searchResults"></caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col" x-text="rankingText().place"></th>
+                                    <th scope="col" x-text="rankingText().category"></th>
+                                    <th scope="col" x-text="rankingText().player"></th>
+                                    <th scope="col" class="ranking-num" x-text="rankingText().points"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="row in rankingSearchRows()" :key="forKey('rks', row.category.code, row.global_player_id)">
+                                    <tr>
+                                        <td class="ranking-num" x-text="rankingNumber(row.place)"></td>
+                                        <td x-text="rankingCategoryLabel(row.category)"></td>
+                                        <th scope="row">
+                                            <a x-show="!row.profile_hidden" :id="'ranking-player-' + row.category.code + '-' + row.global_player_id"
+                                               :href="rankingPlayerHref(row)" @click="rememberRankingPlace(row, row.category.code)">
+                                                <img class="ranking-flag" x-show="row.country" :src="codeToFlag(row.country)"
+                                                     :alt="rankingCountryName(row.country)" width="20" height="15">
+                                                <span x-text="row.name"></span>
+                                            </a>
+                                            <span x-show="row.profile_hidden">
+                                                <img class="ranking-flag" x-show="row.country" :src="codeToFlag(row.country)"
+                                                     :alt="rankingCountryName(row.country)" width="20" height="15">
+                                                <span x-text="row.name"></span>
+                                            </span>
+                                        </th>
+                                        <td class="ranking-num" x-text="rankingNumber(row.points)"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                    </template>
+
+                    <template x-if="!rankingSearchActive() && !rankingCategory">
+                    <div>
+                        <template x-for="category in rankingOverviewCategories()" :key="forKey('rov', category.code)">
+                            <section class="ranking-section" x-data="{ rankingTableRows: category.top, rankingTableKey: category.code, rankingTableCaption: rankingCategoryLabel(category) + ', ' + rankingAsOfText() }"
+                                     x-effect="rankingTableRows = category.top; rankingTableCaption = rankingCategoryLabel(category) + ', ' + rankingAsOfText()">
+                                <h3 x-text="rankingCategoryLabel(category)"></h3>
+<!-- include: src/pages/public/rankingTable.html -->
+                                <p>
+                                    <a :href="'#ranking/' + category.code" @click.prevent="chooseRankingCategory(category.code)"
+                                       x-text="(rankingText().fullList || 'Full list: {category}').replace('{category}', rankingCategoryLabel(category))"></a>
+                                </p>
+                            </section>
+                        </template>
+                    </div>
+                    </template>
+
+                    <template x-if="!rankingSearchActive() && rankingCategory && rankingFullCategory()">
+                    <div>
+                        <section class="ranking-section"
+                                 x-data="{ rankingTableRows: [], rankingTableKey: '', rankingTableCaption: '' }"
+                                 x-effect="rankingTableRows = rankingFullCategory()?.rows || []; rankingTableKey = rankingCategory; rankingTableCaption = rankingCategoryLabel(rankingFullCategory()) + ', ' + rankingAsOfText()">
+                            <h3 x-text="rankingCategoryLabel(rankingFullCategory())"></h3>
+<!-- include: src/pages/public/rankingTable.html -->
+                        </section>
+                    </div>
+                    </template>
+                </div>
+            </div>
