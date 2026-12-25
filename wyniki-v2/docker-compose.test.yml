@@ -38,6 +38,9 @@ services:
       - "traefik.http.routers.wyniki-test.rule=Host(`test.blindtennis.app`)${TEST_EXTRA_HOST_RULE:-}"
       - "traefik.http.routers.wyniki-test.entrypoints=https"
       - "traefik.http.routers.wyniki-test.tls=true"
+      # Test data (a sample ranking, for one) stays out of search engines
+      - "traefik.http.routers.wyniki-test.middlewares=wyniki-test-noindex"
+      - "traefik.http.middlewares.wyniki-test-noindex.headers.customresponseheaders.X-Robots-Tag=noindex, nofollow"
       - "traefik.http.routers.wyniki-test.tls.certresolver=cloudflare"
       - "traefik.http.services.wyniki-test.loadbalancer.server.port=8080"
       - "traefik.docker.network=proxy"
