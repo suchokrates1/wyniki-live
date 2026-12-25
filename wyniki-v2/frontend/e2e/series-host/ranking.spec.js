@@ -20,6 +20,8 @@ async function open(page, theme, hash = 'ranking') {
 }
 
 async function axe(page) {
+  // measured from the top: a row half under the sticky header would count as a small target
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -170,7 +172,7 @@ test('on a wide screen the category buttons are in one row, with the search to t
   }
 });
 
-for (const width of [760, 390, 320]) {
+for (const width of [760, 390, 360, 320]) {
   test(`at ${width} px the list keeps its headers, says each change once and does not scroll sideways`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page, themeOf(testInfo), 'ranking/B1K');
@@ -184,8 +186,6 @@ for (const width of [760, 390, 320]) {
     if (width < 640) expect(box.width, 'only the arrow').toBeLessThanOrEqual(48);
     await details.click();
     await expect(panel(page).locator('.rk-more-row')).toContainText('Sezon 2026: 16. Sezon 2025: 4');
-    // measured from the top: a row half under the sticky header would count as a small target
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     expect(await sideways(page)).toBeLessThanOrEqual(1);
     await axe(page);
     await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });

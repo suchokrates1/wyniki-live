@@ -200,3 +200,6 @@
     bottom: calc(var(--consent-banner-space, 0px) + var(--m-bottom-nav) + 12px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* no room for the clock next to a logo and three buttons */
+@media (max-width: 350px) { .header-updated { display: none; } }

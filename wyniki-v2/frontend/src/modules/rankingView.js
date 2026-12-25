@@ -21,6 +21,14 @@ function safeLocalStorage() {
   }
 }
 
+/** The list is drawn a few steps after its data arrives, so try each frame, for about a second at most. */
+function focusWhenDrawn(find, tries = 60) {
+  const target = find();
+  target?.focus();
+  if (target && document.activeElement === target) return;
+  if (tries > 0) requestAnimationFrame(() => focusWhenDrawn(find, tries - 1));
+}
+
 export function createRankingView() {
   return {
     ...createRankingTexts(),
@@ -114,11 +122,8 @@ export function createRankingView() {
       if (!back || (back.category || '') !== (this.rankingCategory || '')) return;
       this.rankingSearch = back.search || '';
       this.rankingCountry = back.country || '';
-      this.$nextTick?.(() => {
-        const keyed = document.getElementById(`ranking-player-${back.tableKey || back.category || ''}-${back.playerId}`);
-        const any = keyed || document.querySelector(`[id^="ranking-player-"][id$="-${back.playerId}"]`);
-        any?.focus();
-      });
+      const id = `ranking-player-${back.tableKey || back.category || ''}-${back.playerId}`;
+      focusWhenDrawn(() => document.getElementById(id) || document.querySelector(`[id^="ranking-player-"][id$="-${back.playerId}"]`));
     },
 
     /** The link that opens a full list disappears with the overview, so focus moves to the list's heading. */
