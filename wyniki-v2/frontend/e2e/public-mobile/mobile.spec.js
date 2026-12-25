@@ -320,9 +320,12 @@ test('players: under category headings, categories, search and country narrow th
     for (let index = 0; index < await stats.count(); index += 1) statTops.add(Math.round((await stats.nth(index).boundingBox()).y));
     expect(statTops.size, 'statistics in one row').toBe(1);
   }
+  await page.route('**/api/players/all*', async (route) => { await new Promise((done) => { setTimeout(done, 2500); }); await route.continue().catch(() => {}); });
   await page.getByRole('button', { name: /Powrót|Back/ }).first().click();
   await expect(rows.first()).toBeVisible();
-  await expect(page.locator(`#${linkId}`), 'back on the same player').toBeFocused();
+  await expect(page.locator(`#${linkId}`), 'back on the same player, before the list is fetched again').toBeFocused({ timeout: 1500 });
+  await page.waitForTimeout(3000);
+  await expect(page.locator(`#${linkId}`), 'and still there afterwards').toBeFocused();
 });
 
 test('player profile and a tournament page pass axe and fit the phone', async ({ page }) => {

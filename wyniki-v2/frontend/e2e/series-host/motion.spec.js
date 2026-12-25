@@ -24,9 +24,10 @@ test.describe('with movement', () => {
       el.click();
       await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
       const closing = document.querySelector('.rk-more-row');
-      return { expanded: el.getAttribute('aria-expanded'), inert: closing?.inert, names: closing?.getAnimations({ subtree: true }).map((a) => a.animationName) };
+      return { expanded: el.getAttribute('aria-expanded'), inert: closing?.inert, names: closing?.getAnimations({ subtree: true }).map((a) => a.animationName), height: closing?.getBoundingClientRect().height };
     });
-    expect(folding).toEqual({ expanded: 'false', inert: true, names: ['unfold'] });
+    expect(folding).toMatchObject({ expanded: 'false', inert: true, names: ['fold'] });
+    expect(folding.height, 'it folds from its full height, without a jump').toBeGreaterThan(height / 2);
     await expect(row).toHaveCount(0);
   });
 

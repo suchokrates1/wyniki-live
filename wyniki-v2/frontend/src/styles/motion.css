@@ -8,7 +8,7 @@
   .rk table { animation: list-in .24s ease-out; }
 
   .rk-fold { animation: unfold .22s ease-out; }
-  .rk-closing .rk-fold { animation: unfold .18s ease-in reverse forwards; }
+  .rk-closing .rk-fold { animation: fold .18s ease-in forwards; }
   .rk-open svg, .rk-country__button svg { transition: transform .2s ease-out; }
   .rk-country__popup { animation: drop-in .16s ease-out; transform-origin: top; }
   .rk-btn { transition: background-color .15s, border-color .15s, color .15s; }
@@ -16,6 +16,7 @@
   @keyframes page-in { from { opacity: 0; } }
   @keyframes list-in { from { opacity: 0; translate: 0 8px; } }
   @keyframes unfold { from { grid-template-rows: 0fr; } }
+  @keyframes fold { to { grid-template-rows: 0fr; } }
   @keyframes drop-in { from { opacity: 0; translate: 0 -6px; } }
 }
 .rk-country__button[aria-expanded="true"] svg { transform: rotate(180deg); }

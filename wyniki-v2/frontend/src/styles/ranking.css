@@ -115,7 +115,8 @@
 .rk tbody tr.rk-more-row > td { padding: 0; background: var(--card); }
 /* unfolds: the row's height follows its content */
 .rk-fold { display: grid; grid-template-rows: 1fr; }
-.rk-fold > div { min-height: 0; overflow: hidden; padding: 14px var(--rk-pad) 22px; }
+.rk-fold > div { min-height: 0; overflow: hidden; }
+.rk-fold__body { padding: 14px var(--rk-pad) 22px; }
 .rk-more-row p { margin: 0 0 10px; font-size: 17px; }
 .rk-more-row a { color: var(--accent); }
 .rk-results { font-weight: 650; }

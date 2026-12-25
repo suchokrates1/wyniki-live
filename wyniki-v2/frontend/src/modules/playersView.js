@@ -39,6 +39,7 @@ export function createPlayersView() {
 
     async fetchAllPlayers() {
       this.playersLoading = true;
+      if (this.allPlayers.length) this.restorePlayerPlace(); // the list is still here: no need to wait for the network
       try {
         const data = await publicApi.getAllPlayers();
         if (!data) {
