@@ -73,7 +73,7 @@
 
                     <p class="rk-hits" x-show="rankingSearchActive()" x-text="formatCountedHits(rankingSearchRows().length)"></p>
 
-                    <template x-if="rankingSearchActive() || !rankingFullCategory()">
+                    <template x-if="ranking && (rankingSearchActive() || !rankingFullCategory())">
                     <div class="rk-tops">
                         <template x-for="category in rankingOverviewCategories()" :key="forKey('rov', category.code)">
                             <section class="rk-top" x-data="{ rankingFull: false, rankingTableRows: category.top, rankingTableKey: category.code, rankingTableCaption: '' }"

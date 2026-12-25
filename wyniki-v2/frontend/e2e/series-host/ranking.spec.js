@@ -146,6 +146,7 @@ test('Live without a tournament says so and offers only what has something to sh
   await open(page, themeOf(testInfo), 'live');
   const empty = page.locator('.live-no-tournament');
   await expect(empty.getByRole('heading', { name: 'Brak aktywnego turnieju' })).toBeVisible();
+  await expect(empty.getByRole('heading')).toHaveCSS('text-align', 'center');
   await expect(page.locator('.live-subnav')).toBeHidden();
   await expect(empty.getByRole('link')).toHaveText(['Turnieje', 'Ranking']);
   const [box, links] = await Promise.all([empty.boundingBox(), empty.getByRole('link').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => [r.left, r.right]))]);
