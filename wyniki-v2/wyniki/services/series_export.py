@@ -74,6 +74,12 @@ def _side_ids(entrant_id: Any, entrants: dict[int, dict[str, Any]]) -> tuple[Any
     return (int(row["player_id"]) if row.get("player_id") else "", int(row["team_id"]) if row.get("team_id") else "")
 
 
+def _winner_name(row: dict[str, Any]) -> str:
+    """The winner exactly as that side is written: a pair's members may be stored in the other order."""
+    side = {"a": "player1_name", "b": "player2_name"}.get(_winner_side(row), "winner_name")
+    return str(row.get(side) or row.get("winner_name") or "")
+
+
 def _winner_side(row: dict[str, Any]) -> str:
     winner = row.get("winner_entrant_id")
     if winner and row.get("entrant1_id") and int(winner) == int(row["entrant1_id"]):
@@ -99,7 +105,7 @@ def _sides(row: dict[str, Any], entrants: dict[int, dict[str, Any]]) -> dict[str
         "side_b_team_id": b_team,
         "side_b_name": str(row.get("player2_name") or ""),
         "winner_side": _winner_side(row),
-        "winner_name": str(row.get("winner_name") or ""),
+        "winner_name": _winner_name(row),
     }
 
 

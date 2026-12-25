@@ -821,3 +821,12 @@ def test_export_singles_place_matches_the_public_profile(client):
     ])
     _assert_singles_places_match_profile(client, series_id, grouped, [p1["id"], p2["id"]])
 
+
+
+def test_a_winning_pair_is_named_as_its_side_is():
+    from wyniki.services.series_export import _winner_name
+
+    row = {"player1_name": "Ada / Ola", "player2_name": "Ewa / Iza", "entrant1_id": 7, "entrant2_id": 8}
+    assert _winner_name({**row, "winner_entrant_id": 8, "winner_name": "Iza / Ewa"}) == "Ewa / Iza"
+    assert _winner_name({**row, "winner_entrant_id": None, "winner_name": "Iza / Ewa"}) == "Iza / Ewa"
+    assert _winner_name({**row, "winner_entrant_id": None, "winner_name": ""}) == ""
