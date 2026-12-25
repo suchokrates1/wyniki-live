@@ -239,11 +239,13 @@ def delete_player(player_id: int, tournament_id: int | None = None) -> bool:
                 "DELETE FROM players WHERE id = ? AND (? IS NULL OR tournament_id = ?)",
                 (player_id, tournament_id, tournament_id),
             )
-            if cursor.rowcount:
+            deleted = cursor.rowcount > 0  # read now: the next statement on this cursor replaces it
+            if deleted:
                 forget_start_numbers(cursor, "player", [player_id])
             conn.commit()
-            logger.info("player_deleted", id=player_id)
-            return cursor.rowcount > 0
+            if deleted:
+                logger.info("player_deleted", id=player_id)
+            return deleted
     except Exception as e:
         logger.error("delete_player_error", error=str(e), player_id=player_id)
         raise StorageError("delete_player") from e
