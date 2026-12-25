@@ -30,6 +30,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY wyniki ./wyniki
 COPY app.py .
 
+# Publishing a ranking runs inside the container, next to the database
+COPY scripts/publish_ranking.py ./scripts/
+
 # Overlay page (standalone) + Vest Media TV watermark asset
 COPY vest-media-logo.png .
 
