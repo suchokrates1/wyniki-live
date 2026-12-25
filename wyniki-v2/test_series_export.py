@@ -44,6 +44,7 @@ def app(tmp_path, monkeypatch):
     from wyniki import database
 
     database.init_db()
+    _offset_ids(database)
     from wyniki.services import organizer_auth
 
     organizer_auth.reset_throttle()
@@ -96,6 +97,48 @@ def _player(tournament_id, first, last, **extra):
     ))
 
 
+def _offset_ids(database):
+    """Push player, team and entrant sequences apart, as they are on a used database."""
+    tid = int(database.insert_tournament("Seed Cup", "2020-01-01", "2020-01-02"))
+    players = [
+        int(database.insert_player(tid, f"Seed {index}", "B1", first_name="Seed", last_name=str(index)))
+        for index in range(80)
+    ]
+    category = database.insert_tournament_category(tid, label="Seed Double", is_doubles=True)
+    for index in range(0, 80, 2):
+        database.insert_tournament_team(tid, category["id"], players[index], players[index + 1])
+
+
+def _entrant_of_player(player_id):
+    from wyniki import database
+
+    with database.db_conn() as conn:
+        row = conn.execute("SELECT id FROM entrants WHERE player_id = ?", (player_id,)).fetchone()
+    return int(row[0])
+
+
+def _entrant_of_team(team_id):
+    from wyniki import database
+
+    with database.db_conn() as conn:
+        row = conn.execute("SELECT id FROM entrants WHERE team_id = ?", (team_id,)).fetchone()
+    return int(row[0])
+
+
+def _assert_ids_differ(player_ids, team_ids=()):
+    player_ids = [int(item) for item in player_ids]
+    team_ids = [int(item) for item in team_ids]
+    entrant_ids = [_entrant_of_player(player_id) for player_id in player_ids]
+    entrant_ids.extend(_entrant_of_team(team_id) for team_id in team_ids)
+    for player_id in player_ids:
+        assert _entrant_of_player(player_id) != player_id
+    for team_id in team_ids:
+        assert _entrant_of_team(team_id) != team_id
+    assert set(entrant_ids).isdisjoint(player_ids)
+    assert set(entrant_ids).isdisjoint(team_ids)
+    assert set(player_ids).isdisjoint(team_ids)
+
+
 def _unpack(response):
     assert response.status_code == 200, response.get_data(as_text=True)
     assert response.headers["Cache-Control"] == "no-store"
@@ -125,19 +168,17 @@ def _match(conn, tournament_id, left, right, **extra):
         INSERT INTO matches (
             court_id, player1_name, player2_name, status, tournament_id, bracket_group_id, phase,
             finish_reason, winner_name, sets_history, player1_sets, player2_sets,
-            created_at, updated_at, started_at, finished_at,
-            entrant1_id, entrant2_id, winner_entrant_id, client_ip, client_info
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            created_at, updated_at, started_at, finished_at, client_ip, client_info
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             extra.get("court", "1"), left["name"], right["name"], extra.get("status", "finished"),
             tournament_id, extra.get("group_id"), extra.get("phase", "Grupowa"),
-            extra.get("reason", "normal"), extra.get("winner", left["name"]),
+            extra.get("reason", "normal"), extra.get("winner", left["name"] if extra.get("status", "finished") == "finished" else ""),
             json.dumps(sets) if sets is not None else None,
             extra.get("sets_a", 2), extra.get("sets_b", 0),
             extra.get("when", "2026-07-01T10:00:00+00:00"), extra.get("when", "2026-07-01T11:00:00+00:00"),
             extra.get("when", "2026-07-01T10:00:00+00:00"), extra.get("ended", "2026-07-01T11:00:00+00:00"),
-            left["id"], right["id"], extra.get("winner_id", left["id"]),
             extra.get("ip"), extra.get("client"),
         ),
     )
@@ -326,8 +367,8 @@ def test_each_kind_of_match_appears_once_and_csv_agrees_with_json(client):
     with database.db_conn() as conn:
         court = _match(conn, tid, ada, ewa, group_id=group_id, court="court-1")
         typed = _match(conn, tid, ewa, ola, group_id=group_id, court="", phase="Grupowa")
-        walk = _match(conn, tid, ada, ola, group_id=group_id, reason="walkover", sets=[], sets_a=0, sets_b=0, winner=ada["name"], winner_id=ada["id"])
-        retired = _match(conn, tid, ola, iza, reason="retirement", winner=ola["name"], winner_id=ola["id"], phase="B1 — Półfinał",
+        walk = _match(conn, tid, ada, ola, group_id=group_id, reason="walkover", sets=[], sets_a=0, sets_b=0, winner=ada["name"])
+        retired = _match(conn, tid, ola, iza, reason="retirement", winner=ola["name"], phase="B1 — Półfinał",
                          sets=[{"set_number": 1, "player1_games": 4, "player2_games": 2}])
         tie = _match(conn, tid, ada, iza, phase="B1 — Finał",
                      sets=[{"set_number": 1, "player1_games": 7, "player2_games": 6, "tiebreak_loser_points": 5}])
@@ -351,6 +392,10 @@ def test_each_kind_of_match_appears_once_and_csv_agrees_with_json(client):
     assert by_id[retired]["ended"] == "retirement"
     assert "(5)" in by_id[tie]["sets_text"]
     assert by_id[doubles_match]["side_a_name"] == team["display_name"]
+    assert by_id[doubles_match]["side_a_team_id"] == team["id"]
+    assert by_id[court]["side_a_entry_id"] == ada["id"]
+    assert by_id[court]["winner_side"] == "a"
+    _assert_ids_differ([ada["id"], ewa["id"], ola["id"], iza["id"]], [team["id"], other_team["id"]])
     byes = [row for row in json_matches if row["ended"] == "bye"]
     assert len(byes) == 1 and byes[0]["winner_name"] == "Ada Nowak"
     typed_ko = [row for row in json_matches if row["phase"] == "B1 — Ćwierćfinał" and row["match_id"] == ""]
@@ -360,8 +405,10 @@ def test_each_kind_of_match_appears_once_and_csv_agrees_with_json(client):
     assert csv_ids == json_ids
     for csv_row, json_row in zip(csv_matches, json_matches, strict=True):
         assert csv_row["winner_name"] == json_row["winner_name"]
+        assert csv_row["winner_side"] == json_row["winner_side"]
         assert csv_row["ended"] == json_row["ended"]
         assert csv_row["sets"] == (json_row.get("sets_text") or "")
+        assert "side_a_id" not in csv_row and "winner_id" not in csv_row
     players = tables["players.csv"]
     ada_row = next(row for row in players if row["first_name"] == "Ada")
     assert ada_row["team_id"] == str(team["id"])
@@ -445,11 +492,20 @@ def test_placings_follow_the_public_resolver(client):
     ewa = {"id": _player(internal, "Ewa", "Lis"), "name": "Ewa Lis"}
     from wyniki import database
 
+    women = database.insert_tournament_category(internal, label="B1 Women")
+    database.save_bracket_groups(internal, [{
+        "name": "B1 Women — Grupa A", "players": [ada["id"], ewa["id"]],
+        "tournament_category_id": women["id"],
+    }])
     database.save_bracket_knockout(internal, [
-        {"phase": "B1 — Finał", "position": 1, "player1_name": ada["name"], "player2_name": ewa["name"],
+        {"phase": "B1 Women — Finał", "position": 1, "player1_name": ada["name"], "player2_name": ewa["name"],
          "winner_name": ada["name"], "score_summary": "6:3  6:2"},
     ])
     iga = _player(external, "Iga", "Secret")
+    ext_cat = database.insert_tournament_category(external, label="B1 Women")
+    database.save_bracket_groups(external, [{
+        "name": "B1 Women — Grupa A", "players": [iga], "tournament_category_id": ext_cat["id"],
+    }])
     bands.set_external(external, True)
     bands.save(external, [{"player_id": iga, "band": "W"}])
     payload, tables, _ = _unpack(client.get(f"/admin/api/series/{series_id}/export"))
@@ -458,6 +514,8 @@ def test_placings_follow_the_public_resolver(client):
     places = {row["name"]: row["place"] for row in internal_rows}
     assert places["Ada Nowak"] == "1"
     assert places["Ewa Lis"] == "2"
+    assert all(row["category"] == "B1 Women" for row in internal_rows)
+    _assert_ids_differ([ada["id"], ewa["id"], iga])
     assert by_tour[external]["place"] == "W"
     json_places = {
         item["name"]: str(item["place"])
@@ -466,3 +524,300 @@ def test_placings_follow_the_public_resolver(client):
     }
     assert json_places["Ada Nowak"] == "1"
     assert json_places["Iga Secret"] == "W"
+    assert next(row for row in tables["placings.csv"] if row["name"] == "Iga Secret")["category"] == "B1 Women"
+
+
+def _category(tournament_id, label, **extra):
+    from wyniki import database
+
+    return database.insert_tournament_category(tournament_id, label=label, **extra)
+
+
+def _group(tournament_id, name, players, category_id, play_format="groups_then_ko"):
+    from wyniki import database
+
+    database.save_bracket_groups(tournament_id, [{
+        "name": name, "players": players, "tournament_category_id": category_id, "play_format": play_format,
+    }])
+    return database.fetch_bracket_groups(tournament_id)[0]["id"]
+
+
+def test_office_court_abandoned_restart_and_two_group_meetings(client):
+    from wyniki import database
+
+    series_id, _, _ = _series(client, "North Tour", "north-tour", "north@example.org")
+    tid = _tournament("Office Cup")
+    client.put(f"/admin/api/series/{series_id}/tournaments/{tid}", json={"tier": ""})
+    ada = {"id": _player(tid, "Ada", "Nowak"), "name": "Ada Nowak"}
+    ewa = {"id": _player(tid, "Ewa", "Lis"), "name": "Ewa Lis"}
+    ola = {"id": _player(tid, "Ola", "Kot"), "name": "Ola Kot"}
+    cat = _category(tid, "B1 Women")
+    group_id = _group(tid, "B1 Women — Grupa A", [ada["id"], ewa["id"], ola["id"]], cat["id"])
+    with database.db_conn() as conn:
+        office = _match(conn, tid, ada, ewa, group_id=group_id, court=f"office-{tid}")
+        abandoned = _match(
+            conn, tid, ada, ola, group_id=group_id, status="abandoned", winner="",
+            sets=[], sets_a=0, sets_b=0,
+        )
+        restarted = _match(conn, tid, ada, ola, group_id=group_id, when="2026-07-01T12:00:00+00:00")
+        first = _match(conn, tid, ewa, ola, group_id=group_id, when="2026-07-01T13:00:00+00:00")
+        second = _match(
+            conn, tid, ewa, ola, group_id=group_id, when="2026-07-01T15:00:00+00:00",
+            winner=ola["name"],
+            sets=[
+                {"set_number": 1, "player1_games": 4, "player2_games": 6},
+                {"set_number": 2, "player1_games": 3, "player2_games": 6},
+            ],
+        )
+        conn.commit()
+    payload, tables, _ = _unpack(client.get(f"/admin/api/series/{series_id}/export"))
+    ids = {int(row["match_id"]) for row in payload["tournaments"][0]["matches"] if row["match_id"] != ""}
+    assert office in ids and restarted in ids and first in ids and second in ids
+    assert abandoned not in ids
+    office_row = next(row for row in tables["matches.csv"] if row["match_id"] == str(office))
+    assert office_row["court"] == ""
+    pair_rows = [row for row in tables["matches.csv"] if {row["side_a_name"], row["side_b_name"]} == {"Ewa Lis", "Ola Kot"}]
+    assert len(pair_rows) == 2
+
+
+def _places_of(client, series_id, tournament_id):
+    _payload, tables, _files = _unpack(client.get(f"/admin/api/series/{series_id}/export"))
+    return [row for row in tables["placings.csv"] if int(row["tournament_id"]) == tournament_id]
+
+
+def test_singles_places_from_fifth_round_robin_third_and_place_groups(client):
+    from wyniki import database
+
+    series_id, _, _ = _series(client, "North Tour", "north-tour", "north@example.org")
+
+    fifth = _tournament("Fifth Cup", is_public=True)
+    client.put(f"/admin/api/series/{series_id}/tournaments/{fifth}", json={"tier": ""})
+    fifth_cat = _category(fifth, "B1 Women")
+    a = {"id": _player(fifth, "Ada", "Nowak"), "name": "Ada Nowak"}
+    b = {"id": _player(fifth, "Ewa", "Lis"), "name": "Ewa Lis"}
+    _group(fifth, "B1 Women — Grupa A", [a["id"], b["id"]], fifth_cat["id"])
+    database.save_bracket_knockout(fifth, [
+        {"phase": "B1 Women — o 5. miejsce", "position": 1, "player1_name": a["name"], "player2_name": b["name"],
+         "winner_name": a["name"], "score_summary": "6:2  6:1"},
+    ])
+    fifth_places = {row["name"]: row["place"] for row in _places_of(client, series_id, fifth)}
+    assert fifth_places[a["name"]] == "5" and fifth_places[b["name"]] == "6"
+
+    robin = _tournament("Robin Cup", is_public=True)
+    client.put(f"/admin/api/series/{series_id}/tournaments/{robin}", json={"tier": ""})
+    robin_cat = _category(robin, "B1 Women")
+    names = [("Ada", "Nowak"), ("Ewa", "Lis"), ("Ola", "Kot")]
+    people = [{"id": _player(robin, first, last), "name": f"{first} {last}"} for first, last in names]
+    group_id = _group(robin, "B1 Women", [p["id"] for p in people], robin_cat["id"], play_format="round_robin")
+    with database.db_conn() as conn:
+        _match(conn, robin, people[0], people[1], group_id=group_id, phase="Grupowa")
+        _match(conn, robin, people[0], people[2], group_id=group_id, phase="Grupowa")
+        _match(conn, robin, people[1], people[2], group_id=group_id, phase="Grupowa")
+        conn.commit()
+    robin_places = {row["name"]: row["place"] for row in _places_of(client, series_id, robin)}
+    assert robin_places[people[0]["name"]] == "1"
+
+    third = _tournament("Third Cup", is_public=True)
+    client.put(f"/admin/api/series/{series_id}/tournaments/{third}", json={"tier": ""})
+    third_cat = _category(third, "B1 Women")
+    four = [
+        {"id": _player(third, "Ada", "Nowak"), "name": "Ada Nowak"},
+        {"id": _player(third, "Ewa", "Lis"), "name": "Ewa Lis"},
+        {"id": _player(third, "Ola", "Kot"), "name": "Ola Kot"},
+        {"id": _player(third, "Iza", "Bak"), "name": "Iza Bak"},
+    ]
+    database.save_bracket_groups(third, [
+        {"name": "B1 Women — Grupa A", "players": [four[0]["id"], four[2]["id"]], "tournament_category_id": third_cat["id"]},
+        {"name": "B1 Women — Grupa B", "players": [four[1]["id"], four[3]["id"]], "tournament_category_id": third_cat["id"]},
+    ])
+    groups = {row["name"]: row["id"] for row in database.fetch_bracket_groups(third)}
+    with database.db_conn() as conn:
+        _match(
+            conn, third, four[0], four[2], group_id=groups["B1 Women — Grupa A"], winner=four[0]["name"],
+            sets=[
+                {"set_number": 1, "player1_games": 6, "player2_games": 1},
+                {"set_number": 2, "player1_games": 6, "player2_games": 1},
+            ],
+        )
+        _match(
+            conn, third, four[1], four[3], group_id=groups["B1 Women — Grupa B"], winner=four[1]["name"],
+            sets=[
+                {"set_number": 1, "player1_games": 6, "player2_games": 4},
+                {"set_number": 2, "player1_games": 6, "player2_games": 4},
+            ],
+        )
+        conn.commit()
+    database.save_bracket_knockout(third, [
+        {"phase": "B1 Women — Półfinał", "position": 1, "player1_name": four[0]["name"], "player2_name": four[3]["name"],
+         "winner_name": four[0]["name"], "score_summary": "6:1  6:1"},
+        {"phase": "B1 Women — Półfinał", "position": 2, "player1_name": four[1]["name"], "player2_name": four[2]["name"],
+         "winner_name": four[1]["name"], "score_summary": "6:2  6:2"},
+        {"phase": "B1 Women — Finał", "position": 1, "player1_name": four[0]["name"], "player2_name": four[1]["name"],
+         "winner_name": four[0]["name"], "score_summary": "6:3  6:3"},
+    ])
+    third_places = {row["name"]: row["place"] for row in _places_of(client, series_id, third)}
+    assert third_places[four[0]["name"]] == "1"
+    assert third_places[four[3]["name"]] == "3"
+    assert third_places[four[2]["name"]] == "4"
+
+    grouped = _tournament("Place Cup", is_public=True)
+    client.put(f"/admin/api/series/{series_id}/tournaments/{grouped}", json={"tier": ""})
+    group_cat = _category(grouped, "B1 Women")
+    p1 = {"id": _player(grouped, "Ada", "Nowak"), "name": "Ada Nowak"}
+    p2 = {"id": _player(grouped, "Ewa", "Lis"), "name": "Ewa Lis"}
+    _group(grouped, "B1 Women — Grupa A", [p1["id"], p2["id"]], group_cat["id"])
+    database.save_bracket_knockout(grouped, [
+        {"phase": "B1 Women — Grupa 1. miejsc", "position": 1, "player1_name": p1["name"], "player2_name": p2["name"],
+         "winner_name": p1["name"], "score_summary": "6:4  6:4"},
+    ])
+    grouped_places = {row["name"]: row["place"] for row in _places_of(client, series_id, grouped)}
+    assert grouped_places[p1["name"]] == "1" and grouped_places[p2["name"]] == "2"
+
+
+def test_doubles_places_and_a_player_in_both_draws(client):
+    from wyniki import database
+
+    series_id, _, _ = _series(client, "North Tour", "north-tour", "north@example.org")
+    tid = _tournament("Both Cup", is_public=True)
+    client.put(f"/admin/api/series/{series_id}/tournaments/{tid}", json={"tier": ""})
+    singles = _category(tid, "B1 Women")
+    doubles = _category(tid, "B1 Double", is_doubles=True)
+    ada = {"id": _player(tid, "Ada", "Nowak"), "name": "Ada Nowak"}
+    ewa = {"id": _player(tid, "Ewa", "Lis"), "name": "Ewa Lis"}
+    ola = {"id": _player(tid, "Ola", "Kot"), "name": "Ola Kot"}
+    iza = {"id": _player(tid, "Iza", "Bak"), "name": "Iza Bak"}
+    _group(tid, "B1 Women — Grupa A", [ada["id"], ewa["id"]], singles["id"])
+    team = database.insert_tournament_team(tid, doubles["id"], ada["id"], ola["id"])
+    other = database.insert_tournament_team(tid, doubles["id"], ewa["id"], iza["id"])
+    database.save_bracket_groups(tid, [
+        {"name": "B1 Women — Grupa A", "players": [ada["id"], ewa["id"]], "tournament_category_id": singles["id"]},
+        {"name": "B1 Double — Grupa A", "teams": [team["id"], other["id"]], "tournament_category_id": doubles["id"]},
+    ])
+    database.save_bracket_knockout(tid, [
+        {"phase": "B1 Women — Finał", "position": 1, "player1_name": ada["name"], "player2_name": ewa["name"],
+         "winner_name": ada["name"], "score_summary": "6:3  6:2"},
+        {"phase": "B1 Double — Finał", "position": 1, "player1_name": team["display_name"],
+         "player2_name": other["display_name"], "winner_name": team["display_name"], "score_summary": "6:4  6:4"},
+    ])
+    _assert_ids_differ([ada["id"], ewa["id"], ola["id"], iza["id"]], [team["id"], other["id"]])
+    rows = _places_of(client, series_id, tid)
+    ada_single = next(row for row in rows if row["entry_id"] == str(ada["id"]))
+    pair = next(row for row in rows if row["team_id"] == str(team["id"]))
+    assert ada_single["place"] == "1" and ada_single["category"] == "B1 Women"
+    assert pair["place"] == "1" and pair["category"] == "B1 Double"
+    assert pair["name"] == team["display_name"]
+    assert not any(row["entry_id"] == str(ada["id"]) and row["category"] == "B1 Double" for row in rows)
+    _assert_singles_places_match_profile(client, series_id, tid, [ada["id"], ewa["id"], ola["id"], iza["id"]])
+
+
+def _assert_singles_places_match_profile(client, series_id, tournament_id, player_ids):
+    rows = {int(row["entry_id"]): row for row in _places_of(client, series_id, tournament_id) if row["entry_id"]}
+    for entry_id in player_ids:
+        profile = client.get(f"/api/players/{entry_id}/profile")
+        assert profile.status_code == 200, profile.get_data(as_text=True)
+        found = next(item for item in profile.get_json()["tournaments"] if item["tournament_id"] == tournament_id)
+        exported = rows.get(entry_id)
+        if found["place"] is None:
+            assert exported is None
+        else:
+            assert exported is not None
+            assert str(found["place"]) == str(exported["place"])
+
+
+def test_export_singles_place_matches_the_public_profile(client):
+    from wyniki import database
+
+    series_id, _, _ = _series(client, "North Tour", "north-tour", "north@example.org")
+
+    final = _tournament("Profile Cup", is_public=True, stats_enabled=True)
+    client.put(f"/admin/api/series/{series_id}/tournaments/{final}", json={"tier": ""})
+    cat = _category(final, "B1 Women")
+    ada = {"id": _player(final, "Ada", "Nowak"), "name": "Ada Nowak"}
+    ewa = {"id": _player(final, "Ewa", "Lis"), "name": "Ewa Lis"}
+    _group(final, "B1 Women — Grupa A", [ada["id"], ewa["id"]], cat["id"])
+    database.save_bracket_knockout(final, [
+        {"phase": "B1 Women — Finał", "position": 1, "player1_name": ada["name"], "player2_name": ewa["name"],
+         "winner_name": ada["name"], "score_summary": "6:3  6:2"},
+    ])
+    _assert_ids_differ([ada["id"], ewa["id"]])
+    _assert_singles_places_match_profile(client, series_id, final, [ada["id"], ewa["id"]])
+
+    fifth = _tournament("Fifth Profile", is_public=True, stats_enabled=True)
+    client.put(f"/admin/api/series/{series_id}/tournaments/{fifth}", json={"tier": ""})
+    fifth_cat = _category(fifth, "B1 Women")
+    a = {"id": _player(fifth, "Ada", "Nowak"), "name": "Ada Nowak"}
+    b = {"id": _player(fifth, "Ewa", "Lis"), "name": "Ewa Lis"}
+    _group(fifth, "B1 Women — Grupa A", [a["id"], b["id"]], fifth_cat["id"])
+    database.save_bracket_knockout(fifth, [
+        {"phase": "B1 Women — o 5. miejsce", "position": 1, "player1_name": a["name"], "player2_name": b["name"],
+         "winner_name": a["name"], "score_summary": "6:2  6:1"},
+    ])
+    _assert_singles_places_match_profile(client, series_id, fifth, [a["id"], b["id"]])
+
+    robin = _tournament("Robin Profile", is_public=True, stats_enabled=True)
+    client.put(f"/admin/api/series/{series_id}/tournaments/{robin}", json={"tier": ""})
+    robin_cat = _category(robin, "B1 Women")
+    people = [
+        {"id": _player(robin, first, last), "name": f"{first} {last}"}
+        for first, last in (("Ada", "Nowak"), ("Ewa", "Lis"), ("Ola", "Kot"))
+    ]
+    group_id = _group(robin, "B1 Women", [p["id"] for p in people], robin_cat["id"], play_format="round_robin")
+    with database.db_conn() as conn:
+        _match(conn, robin, people[0], people[1], group_id=group_id, phase="Grupowa")
+        _match(conn, robin, people[0], people[2], group_id=group_id, phase="Grupowa")
+        _match(conn, robin, people[1], people[2], group_id=group_id, phase="Grupowa")
+        conn.commit()
+    _assert_singles_places_match_profile(client, series_id, robin, [p["id"] for p in people])
+
+    third = _tournament("Third Profile", is_public=True, stats_enabled=True)
+    client.put(f"/admin/api/series/{series_id}/tournaments/{third}", json={"tier": ""})
+    third_cat = _category(third, "B1 Women")
+    four = [
+        {"id": _player(third, "Ada", "Nowak"), "name": "Ada Nowak"},
+        {"id": _player(third, "Ewa", "Lis"), "name": "Ewa Lis"},
+        {"id": _player(third, "Ola", "Kot"), "name": "Ola Kot"},
+        {"id": _player(third, "Iza", "Bak"), "name": "Iza Bak"},
+    ]
+    database.save_bracket_groups(third, [
+        {"name": "B1 Women — Grupa A", "players": [four[0]["id"], four[2]["id"]], "tournament_category_id": third_cat["id"]},
+        {"name": "B1 Women — Grupa B", "players": [four[1]["id"], four[3]["id"]], "tournament_category_id": third_cat["id"]},
+    ])
+    groups = {row["name"]: row["id"] for row in database.fetch_bracket_groups(third)}
+    with database.db_conn() as conn:
+        _match(
+            conn, third, four[0], four[2], group_id=groups["B1 Women — Grupa A"], winner=four[0]["name"],
+            sets=[
+                {"set_number": 1, "player1_games": 6, "player2_games": 1},
+                {"set_number": 2, "player1_games": 6, "player2_games": 1},
+            ],
+        )
+        _match(
+            conn, third, four[1], four[3], group_id=groups["B1 Women — Grupa B"], winner=four[1]["name"],
+            sets=[
+                {"set_number": 1, "player1_games": 6, "player2_games": 4},
+                {"set_number": 2, "player1_games": 6, "player2_games": 4},
+            ],
+        )
+        conn.commit()
+    database.save_bracket_knockout(third, [
+        {"phase": "B1 Women — Półfinał", "position": 1, "player1_name": four[0]["name"], "player2_name": four[3]["name"],
+         "winner_name": four[0]["name"], "score_summary": "6:1  6:1"},
+        {"phase": "B1 Women — Półfinał", "position": 2, "player1_name": four[1]["name"], "player2_name": four[2]["name"],
+         "winner_name": four[1]["name"], "score_summary": "6:2  6:2"},
+        {"phase": "B1 Women — Finał", "position": 1, "player1_name": four[0]["name"], "player2_name": four[1]["name"],
+         "winner_name": four[0]["name"], "score_summary": "6:3  6:3"},
+    ])
+    _assert_singles_places_match_profile(client, series_id, third, [p["id"] for p in four])
+
+    grouped = _tournament("Place Profile", is_public=True, stats_enabled=True)
+    client.put(f"/admin/api/series/{series_id}/tournaments/{grouped}", json={"tier": ""})
+    group_cat = _category(grouped, "B1 Women")
+    p1 = {"id": _player(grouped, "Ada", "Nowak"), "name": "Ada Nowak"}
+    p2 = {"id": _player(grouped, "Ewa", "Lis"), "name": "Ewa Lis"}
+    _group(grouped, "B1 Women — Grupa A", [p1["id"], p2["id"]], group_cat["id"])
+    database.save_bracket_knockout(grouped, [
+        {"phase": "B1 Women — Grupa 1. miejsc", "position": 1, "player1_name": p1["name"], "player2_name": p2["name"],
+         "winner_name": p1["name"], "score_summary": "6:4  6:4"},
+    ])
+    _assert_singles_places_match_profile(client, series_id, grouped, [p1["id"], p2["id"]])
+

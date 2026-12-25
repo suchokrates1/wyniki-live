@@ -72,3 +72,11 @@ def match_group_name(row: dict[str, Any], groups: dict[int, str]) -> str:
 def ended_word(reason: Any) -> str:
     text = str(reason or "normal").strip().lower()
     return text or "normal"
+
+
+def court_label(court_id: Any, courts: dict[str, str]) -> str:
+    """A real court name. The office writes results on a virtual court `office-<id>`."""
+    key = str(court_id or "")
+    if not key or key.startswith("office-"):
+        return ""
+    return courts.get(key) or key

@@ -33,6 +33,7 @@ KNOCKOUT_COLUMNS = (
 COURT_COLUMNS = ("kort_id", "name", "tournament_id")
 PLACING_COLUMNS = ("tournament_id", "player_id", "band")
 RESTRICTION_COLUMNS = ("global_player_id", "country")
+ENTRANT_COLUMNS = ("id", "tournament_id", "player_id", "team_id")
 
 
 def _marks(ids: list[int]) -> str:
@@ -77,6 +78,7 @@ def load_series_export(series_id: int) -> dict[str, Any] | None:
         empty: dict[str, list] = {
             "categories": [], "entries": [], "teams": [], "matches": [], "groups": [],
             "group_members": [], "knockout": [], "courts": [], "placings": [], "restrictions": [],
+            "entrants": [],
         }
         if not ids:
             return {**header, "tournaments": [], **empty}
@@ -84,9 +86,16 @@ def load_series_export(series_id: int) -> dict[str, Any] | None:
         categories = _select(cursor, "tournament_categories", CATEGORY_COLUMNS, f"tournament_id IN ({marks})", ids)
         entries = _select(cursor, "players", ENTRY_COLUMNS, f"tournament_id IN ({marks})", ids)
         teams = _select(cursor, "tournament_teams", TEAM_COLUMNS, f"tournament_id IN ({marks})", ids)
+        entrants = _select(cursor, "entrants", ENTRANT_COLUMNS, f"tournament_id IN ({marks})", ids)
         matches = _select(
             cursor, "matches", MATCH_COLUMNS,
-            f"tournament_id IN ({marks}) AND LOWER(COALESCE(finish_reason, 'normal')) != 'test'",
+            f"""tournament_id IN ({marks})
+                AND LOWER(COALESCE(finish_reason, 'normal')) != 'test'
+                AND NOT (
+                    LOWER(COALESCE(status, '')) = 'abandoned'
+                    AND winner_entrant_id IS NULL
+                    AND TRIM(COALESCE(winner_name, '')) = ''
+                )""",
             ids,
         )
         groups = _select(cursor, "bracket_groups", GROUP_COLUMNS, f"tournament_id IN ({marks})", ids)
@@ -123,4 +132,5 @@ def load_series_export(series_id: int) -> dict[str, Any] | None:
         "courts": courts,
         "placings": placings,
         "restrictions": restrictions,
+        "entrants": entrants,
     }

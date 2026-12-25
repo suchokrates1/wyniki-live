@@ -10,20 +10,18 @@ from .profile_subject import ProfileSubject
 from .series_export_score import set_details
 
 
-def _subject(entry: dict[str, Any], extra_ids: set[int] | None = None) -> ProfileSubject:
-    entry_id = int(entry["id"])
-    ids = {entry_id, *(extra_ids or ())}
+def _subject(entry: dict[str, Any], entrant_ids: set[int], category: str) -> ProfileSubject:
     name = str(entry.get("name") or f"{entry.get('first_name') or ''} {entry.get('last_name') or ''}").strip()
     return ProfileSubject(
-        id=entry_id,
+        id=int(entry["id"]),
         full_name=name,
         first_name=str(entry.get("first_name") or ""),
         last_name=str(entry.get("last_name") or ""),
         gender=str(entry.get("gender") or ""),
-        category=str(entry.get("category") or ""),
+        category=category,
         country=str(entry.get("country") or ""),
         global_id=entry.get("global_player_id"),
-        entrant_ids=ids,
+        entrant_ids=entrant_ids,
     )
 
 
@@ -95,10 +93,56 @@ def bracket_for(tournament: dict[str, Any], loaded: dict[str, Any]) -> dict[str,
     }
 
 
+def _labels(tournament_id: int, loaded: dict[str, Any]) -> dict[int, str]:
+    return {
+        int(row["id"]): str(row["label"] or "")
+        for row in loaded["categories"] if int(row["tournament_id"]) == tournament_id
+    }
+
+
+def _entrant_of_player(loaded: dict[str, Any], player_id: int) -> int | None:
+    for row in loaded.get("entrants") or []:
+        if row.get("player_id") and int(row["player_id"]) == player_id:
+            return int(row["id"])
+    return None
+
+
+def _entrant_of_team(loaded: dict[str, Any], team_id: int) -> int | None:
+    for row in loaded.get("entrants") or []:
+        if row.get("team_id") and int(row["team_id"]) == team_id:
+            return int(row["id"])
+    return None
+
+
+def _category_for_entrant(tournament_id: int, loaded: dict[str, Any], entrant_id: int | None, labels: dict[int, str]) -> str:
+    if not entrant_id:
+        return ""
+    groups = {int(row["id"]): row for row in loaded["groups"] if int(row["tournament_id"]) == tournament_id}
+    for member in loaded["group_members"]:
+        if member.get("entrant_id") and int(member["entrant_id"]) == entrant_id:
+            group = groups.get(int(member["group_id"]))
+            if group and group.get("tournament_category_id") and int(group["tournament_category_id"]) in labels:
+                return labels[int(group["tournament_category_id"])]
+            if group:
+                return str(group.get("name") or "").split(" — ")[0].strip()
+    for slot in loaded["knockout"]:
+        if int(slot["tournament_id"]) != tournament_id:
+            continue
+        if entrant_id not in {slot.get("entrant1_id"), slot.get("entrant2_id")}:
+            continue
+        if slot.get("category_id") and int(slot["category_id"]) in labels:
+            return labels[int(slot["category_id"])]
+        phase = str(slot.get("phase") or "")
+        if " — " in phase:
+            return phase.split(" — ")[0].strip()
+    return ""
+
+
 def placing_rows(tournament: dict[str, Any], loaded: dict[str, Any]) -> list[dict[str, Any]]:
     tid = int(tournament["id"])
     entries = [row for row in loaded["entries"] if int(row["tournament_id"]) == tid]
     teams = [row for row in loaded["teams"] if int(row["tournament_id"]) == tid]
+    labels = _labels(tid, loaded)
     if int(tournament.get("results_external") or 0) == 1:
         bands = {
             int(row["player_id"]): str(row["band"] or "")
@@ -109,9 +153,10 @@ def placing_rows(tournament: dict[str, Any], loaded: dict[str, Any]) -> list[dic
             band = bands.get(int(entry["id"]), "")
             if not band:
                 continue
+            entrant = _entrant_of_player(loaded, int(entry["id"]))
             rows.append({
                 "tournament_id": tid,
-                "category": str(entry.get("category") or ""),
+                "category": _category_for_entrant(tid, loaded, entrant, labels),
                 "place": band,
                 "entry_id": int(entry["id"]),
                 "team_id": "",
@@ -119,40 +164,42 @@ def placing_rows(tournament: dict[str, Any], loaded: dict[str, Any]) -> list[dic
             })
         return rows
     bracket = bracket_for(tournament, loaded)
-    team_of_player = {}
-    for team in teams:
-        team_of_player[int(team["player1_id"])] = team
-        team_of_player[int(team["player2_id"])] = team
-    seen_teams: set[int] = set()
     rows = []
     for entry in entries:
-        team = team_of_player.get(int(entry["id"]))
-        extra = {int(team["id"])} if team else set()
-        _medal, _phase, place = finish_of(bracket, _subject(entry, extra))
+        entrant = _entrant_of_player(loaded, int(entry["id"]))
+        category = _category_for_entrant(tid, loaded, entrant, labels)
+        _medal, _phase, place = finish_of(bracket, _subject(entry, {entrant} if entrant else set(), category))
         if place is None:
-            continue
-        if team:
-            team_id = int(team["id"])
-            if team_id in seen_teams:
-                continue
-            seen_teams.add(team_id)
-            rows.append({
-                "tournament_id": tid,
-                "category": str(entry.get("category") or ""),
-                "place": place,
-                "entry_id": "",
-                "team_id": team_id,
-                "name": str(team.get("display_name") or ""),
-            })
             continue
         rows.append({
             "tournament_id": tid,
-            "category": str(entry.get("category") or ""),
+            "category": category,
             "place": place,
             "entry_id": int(entry["id"]),
             "team_id": "",
             "name": str(entry.get("name") or ""),
         })
+    by_id = {int(row["id"]): row for row in entries}
+    for team in teams:
+        entrant = _entrant_of_team(loaded, int(team["id"]))
+        category = labels.get(int(team["category_id"]), "") if team.get("category_id") else ""
+        if not category:
+            category = _category_for_entrant(tid, loaded, entrant, labels)
+        stand_in = by_id.get(int(team["player1_id"])) or {"id": team["player1_id"], "name": team.get("display_name")}
+        _medal, _phase, place = finish_of(
+            bracket, _subject(stand_in, {entrant} if entrant else set(), category), pairs=True,
+        )
+        if place is None:
+            continue
+        rows.append({
+            "tournament_id": tid,
+            "category": category,
+            "place": place,
+            "entry_id": "",
+            "team_id": int(team["id"]),
+            "name": str(team.get("display_name") or ""),
+        })
+
     def _order(row: dict[str, Any]) -> tuple:
         place = row["place"]
         number = int(place) if isinstance(place, int) or str(place).isdigit() else 99

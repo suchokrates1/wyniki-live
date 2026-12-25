@@ -19,8 +19,9 @@ PLAYER_CSV = (
 )
 MATCH_CSV = (
     "tournament_id", "match_id", "category", "phase", "round", "group",
-    "side_a_id", "side_a_name", "side_b_id", "side_b_name", "sets",
-    "winner_id", "winner_name", "ended", "court", "started_at", "ended_at", "status",
+    "side_a_entry_id", "side_a_team_id", "side_a_name",
+    "side_b_entry_id", "side_b_team_id", "side_b_name", "sets",
+    "winner_side", "winner_name", "ended", "court", "started_at", "ended_at", "status",
 )
 PLACING_CSV = ("tournament_id", "category", "place", "entry_id", "team_id", "name")
 
@@ -44,15 +45,21 @@ players.csv
   Names stay.
 
 matches.csv
-  tournament_id, match_id, category, phase, round, group, both sides (ids and names),
-  sets (the public score, including tie-breaks), winner_id, winner_name, ended
-  (normal, walkover, retirement, bye, and the other words the scoring code uses),
-  court, started_at and ended_at in UTC, status. A match played on court and a result
-  typed in the office are the same match row. A bye with no match row is listed once.
+  tournament_id, match_id, category, phase, round, group,
+  side_a_entry_id or side_a_team_id, side_a_name, side_b_entry_id or side_b_team_id,
+  side_b_name, sets (the public score, including tie-breaks), winner_side (a, b, or
+  empty), winner_name, ended (normal, walkover, retirement, bye, and the other words
+  the scoring code uses), court, started_at and ended_at in UTC, status. Join a side
+  to players.csv by entry_id, or to the pair by team_id. A match played on court and a
+  result typed in the office are the same match row. A bye with no match row is listed
+  once. An office result with no court leaves court empty. An abandoned start with no
+  winner is left out.
 
 placings.csv
-  tournament_id, category, place (a number, or a band such as W, F, SF on a tournament
-  whose results were entered as bands), entry_id or team_id, name.
+  tournament_id, category (the tournament category label, not the player's class),
+  place (a number, or a band such as W, F, SF on a tournament whose results were
+  entered as bands), entry_id or team_id, name. A person who played singles and
+  doubles has a singles row; the pair has its own row.
 
 Left out, on purpose
   Birth date and age, photos, e-mails, phones, accounts, court PINs, umpire names and
