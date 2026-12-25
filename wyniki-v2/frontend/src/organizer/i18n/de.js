@@ -271,4 +271,10 @@ export default {
   logLogo: "Logo gespeichert",
   logLogoRemove: "Logo entfernt",
   logAdmin: "Änderung durch einen Administrator",
+  exportTitle: "Seriendaten",
+  exportButton: "Daten herunterladen (CSV und JSON)",
+  exportHint: "Turniere, Spieler, Spiele und Plätze dieser Serie. Geburtsdaten, Kontakte und interne Notizen bleiben außerhalb der Datei.",
+  exportBusy: "Download wird vorbereitet…",
+  exportDone: "Die Datei der Serie wurde heruntergeladen.",
+  exportFailed: "Die Seriendaten konnten nicht heruntergeladen werden. Versuchen Sie es erneut.",
 };

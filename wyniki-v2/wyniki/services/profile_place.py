@@ -18,16 +18,19 @@ from .teams import PLAY_FORMAT_ROUND_ROBIN, normalize_play_format
 _MEDAL = {1: "gold", 2: "silver", 3: "bronze"}
 
 
-def finish_of(bracket: dict, subject) -> tuple[str | None, str | None, int | None]:
-    """The medal, the round that decided the finish, and the place (1 is first)."""
+def finish_of(bracket: dict, subject, *, pairs: bool = False) -> tuple[str | None, str | None, int | None]:
+    """The medal, the round that decided the finish, and the place (1 is first).
+
+    The public profile leaves `pairs` false: a doubles slot is not that person's singles finish.
+    """
     if _table_decides(bracket, subject):
         place = _table_place(bracket, subject)
         if not place:
             return None, None, None
         return _MEDAL.get(place), None, place
-    medal, phase, place = _from_knockout(bracket, subject)
+    medal, phase, place = _from_knockout(bracket, subject, pairs=pairs)
     if place is None:
-        grouped = _from_place_groups(bracket, subject)
+        grouped = _from_place_groups(bracket, subject, pairs=pairs)
         if grouped:
             place, phase = grouped
             medal = _MEDAL.get(place)
@@ -122,13 +125,13 @@ def _entrant_of_name(slots: list[dict]) -> dict[str, int]:
     return found
 
 
-def _from_place_groups(bracket: dict, subject) -> tuple[int, str] | None:
+def _from_place_groups(bracket: dict, subject, *, pairs: bool = False) -> tuple[int, str] | None:
     """The place from a finished "Grupa N. miejsc". First of the first group is 1st."""
     for phase, slots in (bracket or {}).get("knockout", {}).items():
         rank = place_group_rank(phase)
         if not rank:
             continue
-        if not any(not _is_pair(slot) and _subject_in_slot(subject, slot) for slot in slots):
+        if not any((pairs or not _is_pair(slot)) and _subject_in_slot(subject, slot) for slot in slots):
             continue
         ordered = ordered_place_group(slots, table_order((bracket.get("tournament") or {}).get("table_order")))
         if not ordered:
@@ -142,7 +145,7 @@ def _from_place_groups(bracket: dict, subject) -> tuple[int, str] | None:
     return None
 
 
-def _from_knockout(bracket: dict, subject) -> tuple[str | None, str | None, int | None]:
+def _from_knockout(bracket: dict, subject, *, pairs: bool = False) -> tuple[str | None, str | None, int | None]:
     medal = None
     phase_found = None
     place = None
@@ -150,7 +153,7 @@ def _from_knockout(bracket: dict, subject) -> tuple[str | None, str | None, int 
         if _is_side_draw(phase):
             continue
         for slot in slots:
-            if _is_pair(slot):
+            if not pairs and _is_pair(slot):
                 continue
             if not _subject_in_slot(subject, slot):
                 continue
