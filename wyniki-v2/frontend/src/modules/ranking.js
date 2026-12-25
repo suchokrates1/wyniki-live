@@ -88,6 +88,14 @@ export function searchRankingRows(ranking, { search = '', country = '' } = {}) {
   return rows;
 }
 
+/** The same search, kept under the category headings; a category without a match is left out. */
+export function searchRankingCategories(ranking, filters) {
+  const found = searchRankingRows(ranking, filters);
+  return (ranking?.categories || [])
+    .map((category) => ({ ...category, top: found.filter((row) => row.category === category) }))
+    .filter((category) => category.top.length);
+}
+
 export function rankingCountryOptions(ranking) {
   const map = {};
   for (const row of flattenRankingRows(ranking)) {

@@ -87,15 +87,71 @@ test('search looks through every category and says when nobody matches', async (
   await open(page, themeOf(testInfo), 'ranking/B4M');
   const search = page.getByRole('searchbox', { name: 'Szukaj w rankingu' });
   await search.fill('lukasz');
-  await expect(page.getByRole('heading', { name: '1 wynik' })).toBeVisible();
+  await expect(panel(page).locator('.rk-hits')).toHaveText('1 wynik');
+  await expect(panel(page).locator('.rk-top h3')).toHaveText(['Kobiety B1']);
   await expect(page.getByRole('link', { name: 'Łukasz Nowak' })).toBeVisible();
   await axe(page);
   await search.fill('nobody');
-  await expect(page.getByRole('heading', { name: '0 wyników' })).toBeVisible();
-  await expect(panel(page).locator('table')).toBeHidden();
+  await expect(panel(page).locator('.rk-hits')).toHaveText('0 wyników');
+  await expect(panel(page).locator('table')).toHaveCount(0);
   await page.getByRole('button', { name: 'Mężczyźni B2' }).click();
   await expect(search).toHaveValue('');
   await expect(page).toHaveURL(/#ranking(%2F|\/)B2M$/);
+});
+
+test('the country list narrows while typing, works from the keyboard and closes on Escape', async ({ page }, testInfo) => {
+  await open(page, themeOf(testInfo));
+  const button = page.locator('#ranking-country-button');
+  const input = page.getByRole('combobox', { name: 'Kraj' });
+  await expect(button).toHaveAccessibleName('Kraj: Wszystkie kraje');
+  await button.press('Enter');
+  await expect(input).toBeFocused();
+  await expect(page.locator('#ranking-country-list').getByRole('option')).toHaveText(['Wszystkie kraje', 'Polska']);
+  await expect(input).toHaveAttribute('aria-activedescendant', 'ranking-country-all');
+  await axe(page);
+  expect(await sideways(page)).toBeLessThanOrEqual(1);
+
+  await input.fill('xyz');
+  await expect(page.locator('#ranking-country-list').getByRole('option')).toHaveCount(0);
+  await expect(page.locator('.rk-country__popup p')).toHaveText('Nie ma takiego kraju');
+  await input.press('Escape');
+  await expect(input).toBeHidden();
+  await expect(button).toBeFocused();
+
+  await button.press('Enter');
+  await input.press('ArrowDown');
+  await expect(input).toHaveAttribute('aria-activedescendant', 'ranking-country-PL');
+  await input.fill('POL');
+  await expect(page.locator('#ranking-country-list').getByRole('option')).toHaveText(['Polska']);
+  await input.press('Enter');
+  await expect(button).toBeFocused();
+  await expect(button).toHaveAccessibleName('Kraj: Polska');
+  await expect(panel(page).locator('.rk-hits')).toHaveText(/^\d+ wynik/);
+  await expect(panel(page).locator('.rk-top h3')).toHaveCount(8);
+  await expect(panel(page).locator('.rk-top').first().locator('tbody')).toHaveCount(25);
+  await expect(panel(page).locator('.rk-top').first().locator('.rk-place').nth(2)).toHaveText('4');
+  await axe(page);
+
+  await button.click();
+  await page.locator('#ranking-country-list').getByRole('option', { name: 'Wszystkie kraje' }).click();
+  await expect(panel(page).locator('.rk-top')).toHaveCount(8);
+  await button.click();
+  await page.getByRole('heading', { name: 'Ranking', exact: true }).click();
+  await expect(input).toBeHidden();
+});
+
+test('on a wide screen the category buttons are in one row, with the search to their right', async ({ page }, testInfo) => {
+  for (const [width, rows] of [[1920, 1], [1400, 1], [1120, 1], [1000, 3]]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, themeOf(testInfo));
+    const tops = await panel(page).locator('.rk-btn').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(tops).toHaveLength(9);
+    expect(new Set(tops).size, `${width} px`).toBe(rows);
+    const [buttons, search] = await Promise.all(['.rk-pick', '.rk-find'].map((part) => panel(page).locator(part).boundingBox()));
+    if (width >= 1400) expect(search.x, 'the search is to the right').toBeGreaterThan(buttons.x + buttons.width);
+    else expect(search.y, 'the search is below').toBeGreaterThanOrEqual(buttons.y + buttons.height);
+    expect(await sideways(page)).toBeLessThanOrEqual(1);
+  }
 });
 
 for (const width of [760, 390, 320]) {

@@ -6,20 +6,52 @@
 .rk-head p { margin: 0; font-size: 17px; color: var(--muted); }
 .rk-sample { margin: 24px 0 0; padding: 12px 16px; border: 2px solid var(--text); border-radius: 6px; font-weight: 650; }
 
-/* choice of list: one line per gender, so eight buttons read as two short rows */
+/* choice of list: one line per gender where the width is short */
 .rk-pick { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; align-items: center; margin: 0 0 20px; }
 .rk-pick__top { grid-column: 1 / -1; }
 .rk-pick__line { display: contents; }
 .rk-pick__name { font-weight: 650; }
 .rk-pick__set { display: flex; gap: 8px; }
+/* wide enough for all of it: one row, so the list starts higher */
+@media (min-width: 1120px) {
+  .rk-pick { display: flex; gap: 0 36px; }
+  .rk-pick__line { display: flex; align-items: center; gap: 14px; }
+}
 .rk-btn { min-height: 44px; min-width: 60px; padding: 0 16px; border: 1px solid var(--text-dim); border-radius: 6px; background: var(--bg); color: var(--text); font: 650 17px/1 var(--font-sans); cursor: pointer; }
 .rk-btn[aria-pressed="true"] { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-on); }
-.rk-btn:focus-visible, .rk a:focus-visible, .rk input:focus-visible, .rk select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.rk-btn:focus-visible, .rk a:focus-visible, .rk input:focus-visible, .rk-country__button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .rk-find { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 32px; }
-.rk-find input, .rk-find select { min-height: 48px; padding: 0 14px; border: 1px solid var(--text-dim); border-radius: 6px; background: var(--bg); color: var(--text); font: 400 17px/1.2 var(--font-sans); }
+.rk-find > input, .rk-country__button, .rk-country__popup input { min-height: 48px; padding: 0 14px; border: 1px solid var(--text-dim); border-radius: 6px; background: var(--bg); color: var(--text); font: 400 17px/1.2 var(--font-sans); }
 .rk-find input::placeholder { color: var(--muted); opacity: 1; }
-.rk-find input { flex: 1 1 260px; max-width: 420px; }
+.rk-find > input { flex: 1 1 260px; max-width: 420px; }
+
+/* the country filter: a button, and under it a field that narrows the list */
+.rk-country, .rk-country * { box-sizing: border-box; }
+.rk-country { position: relative; width: 210px; }
+.rk-country__button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; cursor: pointer; }
+.rk-country__button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-country__button svg { flex: none; width: 14px; height: 14px; }
+.rk-country__popup { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: min(320px, calc(100vw - 24px)); padding: 10px; border: 1px solid var(--text-dim); border-radius: 8px; background: var(--bg); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.rk-country__popup:focus { outline: none; }
+.rk-country__popup input { width: 100%; }
+.rk-country__popup p { margin: 12px 4px 4px; }
+.rk-country__popup ul { max-height: min(316px, 45vh); margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.rk-country__popup li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 6px; font-size: 17px; cursor: pointer; }
+.rk-country__popup li img { flex: none; width: 28px; height: 21px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); }
+.rk-country__popup li[aria-selected="true"] { background: var(--card); outline: 2px solid var(--focus); outline-offset: -2px; font-weight: 650; }
+
+/* a desktop window: the search stands to the right of the buttons, in the same row */
+@media (min-width: 1400px) {
+  .rk-tools { display: flex; align-items: center; justify-content: space-between; gap: 28px; margin-bottom: 32px; }
+  .rk-tools .rk-pick { flex: none; gap: 0 24px; margin: 0; }
+  .rk-tools .rk-pick__line { gap: 10px; }
+  .rk-tools .rk-pick__set { gap: 6px; }
+  .rk-tools .rk-btn { min-width: 52px; padding: 0 12px; }
+  .rk-tools .rk-find { flex: 0 1 560px; flex-wrap: nowrap; min-width: 0; margin: 0; }
+  .rk-tools .rk-find > input { flex: 1 1 0; min-width: 0; max-width: none; }
+  .rk-tools .rk-country { flex: none; width: 188px; }
+}
 
 /* a full list stops at a width where the eye can still follow a row from the name to the points */
 .rk-full { max-width: 1080px; }
@@ -28,6 +60,8 @@
 .rk-tops { display: grid; grid-template-columns: 1fr 1fr; gap: 44px 48px; }
 .rk-top h3, .rk-full h3 { margin: 0 0 10px; font-size: 24px; line-height: 1.2; font-weight: 700; }
 .rk-more { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; color: var(--accent); font-weight: 650; text-underline-offset: 3px; }
+
+.rk-hits { margin: 0 0 20px; font-size: 18px; font-weight: 650; }
 
 .rk table { width: 100%; border-collapse: collapse; }
 .rk caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -99,8 +133,9 @@
   .rk-pick { gap: 8px 10px; margin-bottom: 14px; }
   .rk-pick__set .rk-btn { flex: 1; min-width: 0; padding: 0 4px; }
   .rk-find { gap: 8px; margin-bottom: 26px; }
-  .rk-find input { flex: 3 1 0; min-width: 0; }
-  .rk-find select { flex: 2 1 0; min-width: 0; padding: 0 8px; }
+  .rk-find > input { flex: 3 1 0; min-width: 0; }
+  .rk-country { flex: 2 1 0; width: auto; min-width: 0; }
+  .rk-country__button { padding: 0 8px; gap: 4px; }
   .rk-details { display: none; }
   .rk-only { display: inline-block; }
   .rk-under { gap: 6px 8px; }
@@ -116,7 +151,7 @@
 /* very narrow, or a phone with much larger text: the filters stack instead of squeezing */
 @media (max-width: 340px) {
   .rk-pick { grid-template-columns: 1fr; }
-  .rk-find :is(input, select) { flex: 1 1 100%; }
+  .rk-find > * { flex: 1 1 100%; }
 }
 
 /* the start page and the menu with a fourth tab */

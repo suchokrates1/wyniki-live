@@ -5,9 +5,11 @@ import {
   findCategory,
   rankingCountryOptions,
   rankingHasData,
+  searchRankingCategories,
   searchRankingRows,
   topRows,
 } from './ranking.js';
+import { createRankingCountries } from './rankingCountries.js';
 import { createRankingTexts } from './rankingTexts.js';
 import { decideStartPage } from './startPage.js';
 
@@ -22,6 +24,7 @@ function safeLocalStorage() {
 export function createRankingView() {
   return {
     ...createRankingTexts(),
+    ...createRankingCountries(),
     ranking: null,
     rankingLoading: false,
     rankingError: null,
@@ -45,7 +48,9 @@ export function createRankingView() {
       return rankingCountryOptions(this.ranking);
     },
 
+    /** The top of every category, or under the same headings everyone who matches the search. */
     rankingOverviewCategories() {
+      if (this.rankingSearchActive()) return searchRankingCategories(this.ranking, this.rankingFilters());
       return (this.ranking?.categories || []).map((category) => ({
         ...category,
         top: topRows(category.rows, 10),
@@ -60,11 +65,12 @@ export function createRankingView() {
       return Boolean(String(this.rankingSearch || '').trim() || this.rankingCountry);
     },
 
+    rankingFilters() {
+      return { search: this.rankingSearch, country: this.rankingCountry };
+    },
+
     rankingSearchRows() {
-      return searchRankingRows(this.ranking, {
-        search: this.rankingSearch,
-        country: this.rankingCountry,
-      });
+      return searchRankingRows(this.ranking, this.rankingFilters());
     },
 
     rankingGroups() {

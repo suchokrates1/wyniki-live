@@ -18,6 +18,7 @@
                 </div>
 
                 <div x-show="ranking">
+                    <div class="rk-tools">
                     <div class="rk-pick" role="group" :aria-label="rankingText().chooseCategory">
                         <div class="rk-pick__top">
                             <button type="button" class="rk-btn" :aria-pressed="rankingChosen('') ? 'true' : 'false'"
@@ -39,60 +40,47 @@
                     <div class="rk-find">
                         <input type="search" id="ranking-search-input" :aria-label="rankingText().search" :placeholder="rankingText().searchPlaceholder"
                                x-model="rankingSearch" @input="onRankingSearchInput()">
-                        <template x-if="activeTab === 'ranking'">
-                            <select id="ranking-country-select" :aria-label="rankingText().country"
-                                    x-model="rankingCountry" @change="announceRankingHits()">
-                                <option value="" x-text="rankingText().allCountries"></option>
-                                <template x-for="opt in rankingCountryChoices()" :key="forKey('rkc', opt.code)">
-                                    <option :value="opt.code" x-text="rankingCountryName(opt.code)"></option>
-                                </template>
-                            </select>
-                        </template>
+                        <div class="rk-country" @click.outside="closeCountries()" @keydown.escape.stop="closeCountries(true)"
+                             @focusout="$el.contains($event.relatedTarget) || closeCountries()">
+                            <button type="button" id="ranking-country-button" class="rk-country__button" aria-controls="ranking-country-popup"
+                                    :aria-expanded="countryOpen ? 'true' : 'false'" :aria-label="rankingText().country + ': ' + countryChosenName()"
+                                    @click="countryOpen ? closeCountries() : openCountries()">
+                                <span x-text="countryChosenName()"></span>
+                                <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                            </button>
+                            <div class="rk-country__popup" id="ranking-country-popup" x-show="countryOpen" tabindex="-1">
+                                <input type="text" id="ranking-country-input" role="combobox" aria-autocomplete="list" aria-expanded="true" autocomplete="off" spellcheck="false"
+                                       aria-controls="ranking-country-list" :aria-activedescendant="countryActiveId()"
+                                       :aria-label="rankingText().country" :placeholder="rankingText().countryPlaceholder"
+                                       x-model="countryQuery" @input="narrowCountryList()"
+                                       @keydown.down.prevent="moveCountry(1)" @keydown.up.prevent="moveCountry(-1)" @keydown.enter.prevent="chooseCountry()">
+                                <ul id="ranking-country-list" role="listbox" :aria-label="rankingText().country" x-show="countryOptions().length">
+                                    <template x-for="(option, index) in (countryOpen ? countryOptions() : [])" :key="forKey('rkc', option.code)">
+                                        <li role="option" :id="countryOptionId(option)" :aria-selected="index === countryActive ? 'true' : 'false'"
+                                            @click="chooseCountry(option)" @mousemove="countryActive = index">
+                                            <img x-show="option.code" :src="codeToFlag(option.code)" alt="" width="28" height="21">
+                                            <span x-text="option.name"></span>
+                                        </li>
+                                    </template>
+                                </ul>
+                                <p x-show="!countryOptions().length" x-text="rankingText().countryNone"></p>
+                            </div>
+                            <span class="sr-only" aria-live="polite" x-text="countryHits"></span>
+                        </div>
+                    </div>
                     </div>
                     <p class="sr-only" aria-live="polite" x-text="rankingSearchHits"></p>
 
-                    <template x-if="rankingSearchActive()">
-                    <section class="rk-full">
-                        <h3 x-text="formatCountedHits(rankingSearchRows().length)"></h3>
-                        <table x-show="rankingSearchRows().length">
-                            <caption x-text="rankingText().searchResults"></caption>
-                            <thead>
-                                <tr>
-                                    <th scope="col" class="rk-num" x-text="rankingText().place"></th>
-                                    <th scope="col" x-text="rankingText().player"></th>
-                                    <th scope="col" x-text="rankingText().category"></th>
-                                    <th scope="col" class="rk-num" x-text="rankingText().points"></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <template x-for="row in rankingSearchRows()" :key="forKey('rks', row.category.code, row.global_player_id)">
-                                    <tr>
-                                        <td class="rk-place" x-text="rankingNumber(row.place)"></td>
-                                        <th scope="row"><span class="rk-player">
-                                            <span class="rk-name">
-                                                <a x-show="!row.profile_hidden" :id="'ranking-player-' + row.category.code + '-' + row.global_player_id"
-                                                   :href="rankingPlayerHref(row)" @click="rememberRankingPlace(row, row.category.code)" x-text="row.name"></a>
-                                                <span class="rk-plain" x-show="row.profile_hidden" x-text="row.name"></span>
-                                            </span>
-                                            <img x-show="row.country" :src="codeToFlag(row.country)" :alt="rankingCountryName(row.country)" width="28" height="21">
-                                        </span></th>
-                                        <td x-text="rankingCategoryLabel(row.category)"></td>
-                                        <td class="rk-num rk-pts" x-text="rankingNumber(row.points)"></td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                        </table>
-                    </section>
-                    </template>
+                    <p class="rk-hits" x-show="rankingSearchActive()" x-text="formatCountedHits(rankingSearchRows().length)"></p>
 
-                    <template x-if="!rankingSearchActive() && !rankingFullCategory()">
+                    <template x-if="rankingSearchActive() || !rankingFullCategory()">
                     <div class="rk-tops">
                         <template x-for="category in rankingOverviewCategories()" :key="forKey('rov', category.code)">
                             <section class="rk-top" x-data="{ rankingFull: false, rankingTableRows: category.top, rankingTableKey: category.code, rankingTableCaption: '' }"
                                      x-effect="rankingTableRows = category.top; rankingTableCaption = rankingCategoryLabel(category) + ', ' + rankingAsOfText()">
                                 <h3 x-text="rankingCategoryLabel(category)"></h3>
 <!-- include: src/pages/public/rankingTable.html -->
-                                <a class="rk-more" :href="'#ranking/' + category.code" @click.prevent="openRankingList(category.code)"
+                                <a class="rk-more" x-show="!rankingSearchActive()" :href="'#ranking/' + category.code" @click.prevent="openRankingList(category.code)"
                                    x-text="(rankingText().fullList || 'Full list: {category}').replace('{category}', rankingCategoryLabel(category))"></a>
                             </section>
                         </template>
