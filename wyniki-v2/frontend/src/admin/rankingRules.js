@@ -17,6 +17,12 @@ export const TIE_BREAKS = [
 ];
 export const ORDER_LABELS = ['Najpierw', 'Potem', 'Następnie', 'Na końcu'];
 
+export const YEARLY_LIMITS = [
+  { key: 'best_per_year', label: 'Ile wyników na rok', hint: 'Najlepsze z każdego roku.' },
+  { key: 'home_best_per_year', label: 'Ile wyników na rok we własnym kraju', hint: 'Turnieje za granicą nie wchodzą do tego limitu.' },
+  { key: 'events_per_country_year', label: 'Ile turniejów jednego kraju na rok', hint: 'Gdy będzie więcej, zobaczysz ostrzeżenie. Punkty zostają.' },
+];
+
 const GROUP_ROWS = [1, 2, 3, 4, 5, 6];
 const TIE_SLOTS = 3;
 let lastKey = 0;
@@ -42,6 +48,7 @@ export function emptyTier(code = '', tier = {}) {
     code,
     label: text(tier.label),
     best: text(tier.best),
+    yearly: Object.fromEntries(YEARLY_LIMITS.map(({ key }) => [key, text(tier[key])])),
     round: Object.fromEntries(ROUNDS.map((round) => [round.code, text(tier.points?.round?.[round.code])])),
     place: (tier.points?.place || []).join(', '),
     sources: tier.sources ? [...tier.sources] : null,
@@ -81,6 +88,7 @@ function tierRules(tier) {
     label: tier.label.trim(),
     points: { ...(Object.keys(round).length ? { round } : {}), ...(place.length ? { place } : {}) },
     best: String(tier.best).trim() ? fieldNumber(tier.best) : null,
+    ...Object.fromEntries(YEARLY_LIMITS.filter(({ key }) => String(tier.yearly[key]).trim()).map(({ key }) => [key, fieldNumber(tier.yearly[key])])),
     ...(tier.sources ? { sources: [...tier.sources] } : {}),
   };
 }
@@ -163,6 +171,8 @@ export function rulePlace(path, tiers) {
     if (place) return { label: `${name}, punkty za miejsca${place[1] ? `, ${Number(place[1]) + 1}. miejsce` : ''}`, field: `${base}-place` };
     if (rest.startsWith('points')) return { label: `${name}, punkty`, field: `${base}-W` };
     if (rest === 'best') return { label: `${name}, ile wyników`, field: `${base}-best` };
+    const yearly = YEARLY_LIMITS.find(({ key }) => rest === key);
+    if (yearly) return { label: `${name}, ${yearly.label.toLowerCase()}`, field: `${base}-${yearly.key}` };
     if (rest === 'label') return { label: `${name}, nazwa`, field: `${base}-label` };
     return { label: name, field: `${base}-code` };
   }

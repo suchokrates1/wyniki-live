@@ -55,6 +55,8 @@ class PlayerResult:
     gender: str
     class_confirmed: bool
     finish: Finish
+    country: str = ""  # of the player
+    host_country: str = ""  # of the tournament
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,9 @@ class Tier:
     place_points: tuple[Decimal, ...] | None
     best: int | None
     sources: tuple[str, ...] | None
+    best_per_year: int | None = None
+    home_best_per_year: int | None = None
+    events_per_country_year: int | None = None
 
 
 @dataclass(frozen=True)
@@ -117,6 +122,9 @@ class Problem:
             "no_source": f"{who} in {self.tournament} draw {self.draw} has no scoring source",
             "no_newest_category": f"{who} has no single newest category",
             "no_date": f"tournament {self.tournament} has no date",
+            "too_many_events": f"too many tournaments of one country in a year, {self.value}: {self.tournament}",
+            "no_host_country": f"tournament {self.tournament} has no country, so its results count as home results",
+            "no_player_country": f"{who} has no country in {self.tournament}, so the result counts as a home result",
             "not_linked": f"{who} in {self.tournament} is not linked to the player database",
         }[self.code]
 

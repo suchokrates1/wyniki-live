@@ -11,7 +11,7 @@ const RULES = {
   window: { type: 'rolling', weeks: 52 },
   tiers: {
     SMALL: { label: 'Small events', points: { round: { W: 40, F: 20.5 } }, best: null },
-    BIG: { label: 'Big events', points: { round: { W: 90, F: 70 }, place: [90, 70, 40.25] }, best: 2, sources: ['round'] },
+    BIG: { label: 'Big events', points: { round: { W: 90, F: 70 }, place: [90, 70, 40.25] }, best: 2, sources: ['round'], best_per_year: 2, home_best_per_year: 1, events_per_country_year: 3 },
   },
   sources: ['place', 'round', 'group_place'],
   group_places: { 3: 12, 4: 16 },
@@ -54,6 +54,7 @@ test('a problem from the server points at its field', () => {
   const big = tiers[0].key;
   assert.deepEqual(rulePlace('tiers.BIG.points.round.F', tiers), { label: 'Ranga Big events, Finał', field: `rk-tier-${big}-F` });
   assert.deepEqual(rulePlace('tiers.BIG.points.place[2]', tiers), { label: 'Ranga Big events, punkty za miejsca, 3. miejsce', field: `rk-tier-${big}-place` });
+  assert.deepEqual(rulePlace('tiers.BIG.home_best_per_year', tiers), { label: 'Ranga Big events, ile wyników na rok we własnym kraju', field: `rk-tier-${big}-home_best_per_year` });
   assert.equal(rulePlace('tiers', []).field, 'rk-add-tier');
   assert.equal(rulePlace('window.weeks', tiers).field, 'rk-window');
   assert.equal(ruleMessage('must be at most 156'), 'najwyżej 156');

@@ -36,7 +36,7 @@ Booleans are not numbers. NaN and infinity are refused.
 |---|---|
 | `format_version` | Must be `1`. |
 | `window` | `{"type":"rolling","weeks":N}` or `{"type":"seasons","count":N}`. Rolling: `as_of - N*7 days < date <= as_of`, `N` at most 156. Seasons: calendar years `as_of.year-N+1` .. `as_of.year`, `N` at most 4, and `date <= as_of`. |
-| `tiers` | Invented codes such as `BIG` and `SMALL`. Each has `label`, `points` (`round` and/or `place`), `best` (`N` or `null`), and optionally its own `sources`. |
+| `tiers` | Invented codes such as `BIG` and `SMALL`. Each has `label`, `points` (`round` and/or `place`), `best` (`N` or `null`), and optionally its own `sources` and the yearly limits below. |
 | `sources` | Ordered list from `place`, `round`, `place_as_round`, `group_place`. The first source that gives a value decides. A place past the end of the place table gives `0`. |
 | `group_places` | Required exactly when `group_place` is used. Example: `{"3": 12, "4": 16}`. |
 | `best_total` | How many results may count after each tier's `best`. `null` for no limit. |
@@ -45,6 +45,17 @@ Booleans are not numbers. NaN and infinity are refused.
 | `unscored_finishers` | `keep_places` or `close_up`. Close-up changes only the place points are read from. |
 | `class_change` | `separate` keeps points in the class that earned them. `carry` puts them in the newest class up to `as_of`. |
 | `tie_break` | Ordered list from `best_result`, `more_tournaments`, `fewer_tournaments`, `latest_result`. May be empty. Remaining ties share a place. |
+
+Three optional limits of a tier work on calendar years, each a whole number of at least 1:
+
+- `best_per_year`: how many results of one year count.
+- `home_best_per_year`: the same, only for tournaments in the player's own country. Results
+  abroad are outside this limit. An unknown country counts as home, and is a problem only when
+  that takes a result away.
+- `events_per_country_year`: how many tournaments one country may have in a year. More is a
+  problem to settle by hand; the points stay, because the engine cannot know which one counts.
+
+They apply first, then `best`, then `best_total`.
 
 Points are numbers of at least 0 with at most two decimals, and they must not rise from a
 better finish to a worse one. `place[0]` is first place. Rounds are `W`, `F`, `SF`, `QF`,

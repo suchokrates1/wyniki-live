@@ -6,7 +6,7 @@ import { adminFetch } from './auth.js';
 import { pluralPl } from './plural.js';
 import {
   codeProblems, draftFromFile, draftToRules, emptyTier, ORDER_LABELS, placeList, ROUNDS, ruleMessage, rulePlace,
-  rulesToDraft, sameRules, SOURCES, TIE_BREAKS, usesGroupPlace,
+  rulesToDraft, sameRules, SOURCES, TIE_BREAKS, usesGroupPlace, YEARLY_LIMITS,
 } from './rankingRules.js';
 import { dateRange } from '../organizer/route.js';
 
@@ -36,6 +36,9 @@ export function problemText(problem) {
     no_source: `${who}, ${where}: zasady nie mówią, ile punktów dać za ten wynik.`,
     no_newest_category: `${who}: nie wiadomo, która kategoria jest najnowsza.`,
     no_date: `${where}: turniej nie ma daty.`,
+    too_many_events: `Za dużo turniejów jednego kraju w roku (${String(problem.value || '').replace('>', 'przy limicie')}): ${problem.tournament}. Zostaw „Liczy się” tylko przy właściwych.`,
+    no_host_country: `${where}: turniej nie ma kraju. Jego wyniki liczą się jak turniej we własnym kraju.`,
+    no_player_country: `${who}, ${where}: brak kraju zawodnika. Wynik liczy się jak turniej we własnym kraju.`,
     not_linked: `${who}, ${where}: brak powiązania z bazą zawodników.`,
   }[problem.code] || `${who}, ${where}: nie udało się policzyć punktów.`;
 }
@@ -69,6 +72,7 @@ export function createRankingView() {
     rkRounds: ROUNDS,
     rkSources: SOURCES,
     rkTieBreaks: TIE_BREAKS,
+    rkYearlyLimits: YEARLY_LIMITS,
     rkOrderLabels: ORDER_LABELS,
     rkCategoryName: categoryName,
     rkProblemText: problemText,

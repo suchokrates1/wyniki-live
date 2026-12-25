@@ -59,6 +59,8 @@ def result(
     round=None,
     group_place=None,
     tournament_id=1,
+    country="",
+    host="",
 ):
     return PlayerResult(
         global_player_id=player_id,
@@ -73,6 +75,8 @@ def result(
         gender=gender,
         class_confirmed=confirmed,
         finish=finish(place, round, group_place),
+        country=country,
+        host_country=host,
     )
 
 

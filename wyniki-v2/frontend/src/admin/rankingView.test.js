@@ -19,6 +19,7 @@ test('a problem names the tournament and what to do; an unknown one still reads'
   assert.match(problemText({ code: 'unknown_tier', tournament: 'Hill Open', value: 'HUGE' }), /Hill Open: ranga „HUGE” nie istnieje/);
   assert.match(problemText({ code: 'unknown_tier', tournament: 'Hill Open', value: '' }), /nie ma rangi/);
   assert.match(problemText({ code: 'no_source', player: 'Ada North', tournament: 'Hill Open', draw: 'B1K' }), /Ada North, Hill Open \(Kobiety B1\)/);
+  assert.match(problemText({ code: 'too_many_events', tournament: 'Hill Open, North Cup', value: 'NO 2026: 2 > 1' }), /\(NO 2026: 2 przy limicie 1\): Hill Open, North Cup\./);
   assert.match(problemText({ code: 'new', player: 'Ada North', tournament: 'Hill Open' }), /nie udało się/);
 });
 

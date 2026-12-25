@@ -13,6 +13,7 @@ from ..database.classifications import classes_in_label, normalize_class, normal
 from .placement_draws import rounds_reached
 from .profile_place import _category_of, played_finish
 from .ranking_engine import Finish, PlayerResult, Problem
+from .series_export import _country, _restricted_ids
 from .series_export_placings import _category_for_entrant, _entrant_of_player, _labels, _subject, bracket_for
 
 
@@ -29,6 +30,12 @@ def group_places(bracket: dict[str, Any], category: str, advanced: Collection[in
         for index, entrant in enumerate(order):
             places.setdefault(entrant, index + 1)
     return places
+
+
+def country_code(value: Any) -> str:
+    """A two-letter code. Anything else says nothing certain, so it counts as not filled in."""
+    text = str(value or "").strip().upper()
+    return text if len(text) == 2 and text.isascii() and text.isalpha() else ""
 
 
 def _day(tournament: dict[str, Any]) -> date | None:
@@ -49,6 +56,7 @@ def results_of_series(
     """Every finish of the counting tournaments, and what could not be read."""
     results: list[PlayerResult] = []
     problems: list[Problem] = []
+    restricted = _restricted_ids(loaded)
     for tournament in loaded["tournaments"]:
         tid = int(tournament["id"])
         if tid not in counting:
@@ -77,6 +85,8 @@ def results_of_series(
                 gender=normalize_gender(entry.get("gender")),
                 class_confirmed=int(player) not in provisional,
                 finish=finish,
+                country=country_code(_country(entry, restricted)),
+                host_country=country_code(tournament.get("country")),
             ))
     return results, problems
 

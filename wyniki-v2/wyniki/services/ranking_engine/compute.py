@@ -7,6 +7,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from .home_limits import counts_as_home, country_problems
 from .close_up import scoring_places, unscored_by_rules
 from .numbers import emit_points
 from .payload import (
@@ -43,6 +44,7 @@ def compute_ranking(
     duplicates = _duplicate_keys(windowed, problems)
     unknown_tiers = _unknown_tiers(windowed, rules, problems)
     scored = _score_window(windowed, rules, duplicates, unknown_tiers, problems)
+    problems.extend(country_problems(windowed, rules))
     by_player_category = _place_in_categories(snapshot, scored, rules, as_of, problems)
     payload = empty_payload(seasons_touched(rules.window, as_of))
     seasons = payload["seasons"]
@@ -141,6 +143,7 @@ def _score_one(
         place=item.finish.place,
         points=points,
         eligible=eligible,
+        at_home=counts_as_home(item),
     )
 
 

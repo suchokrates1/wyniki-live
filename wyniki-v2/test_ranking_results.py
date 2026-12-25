@@ -40,20 +40,20 @@ def _loaded():
 
     return {
         "tournaments": [
-            {"id": 7, "name": "Hill Open", "start_date": "2026-06-08", "end_date": "2026-06-10", "tier": "BIG", "results_external": 0},
+            {"id": 7, "name": "Hill Open", "start_date": "2026-06-08", "end_date": "2026-06-10", "tier": "BIG", "results_external": 0, "country": "no"},
             {"id": 8, "name": "Friendly", "start_date": "2026-06-08", "end_date": "2026-06-10", "tier": "BIG", "results_external": 0},
         ],
         "categories": [{"id": 70, "tournament_id": 7, "label": "B1 Women", "is_doubles": 0}],
         "entries": [
             {"id": 100 + n, "tournament_id": 7, "global_player_id": None if n == 6 else 500 + n, "name": f"P{n}",
-             "first_name": "", "last_name": f"P{n}", "country": "", "gender": "K", "category": "B1"} for n in people
+             "first_name": "", "last_name": f"P{n}", "country": "SE", "gender": "K", "category": "B1"} for n in people
         ] + [{"id": 199, "tournament_id": 7, "global_player_id": 599, "name": "Never Drawn", "first_name": "", "last_name": "",
               "country": "", "gender": "K", "category": "B1"}],
         "entrants": [{"id": n, "tournament_id": 7, "player_id": 100 + n, "team_id": None} for n in people],
         "groups": [{"id": 1, "tournament_id": 7, "name": "B1 Women — Grupa A", "play_format": "groups_knockout", "tournament_category_id": 70},
                    {"id": 2, "tournament_id": 7, "name": "B1 Women — Grupa B", "play_format": "groups_knockout", "tournament_category_id": 70}],
         "group_members": [{"group_id": 1 if n in (1, 2, 5) else 2, "player_name": f"P{n}", "entrant_id": n} for n in people],
-        "matches": [], "teams": [], "placings": [],
+        "matches": [], "teams": [], "placings": [], "restrictions": [{"global_player_id": 503}],
         "knockout": [match("Półfinał", 1, 4), match("Półfinał", 3, 2), match("Finał", 1, 3)],
     }
 
@@ -67,6 +67,8 @@ def test_rounds_places_and_group_places_of_a_drawn_tournament():
     assert found[505].finish == Finish(None, None, 3)
     assert not found[502].class_confirmed and found[501].class_confirmed
     assert found[501].draw_classes == ("B1",) and found[501].player_class == "B1" and found[501].gender == "K"
+    # a country the player hid is not used either
+    assert [(found[n].country, found[n].host_country) for n in (501, 503)] == [("SE", "NO"), ("", "NO")]
     # the sixth is not in the player database: said aloud, not dropped in silence
     assert [str(item) for item in problems] == ["P6 in Hill Open is not linked to the player database"]
 

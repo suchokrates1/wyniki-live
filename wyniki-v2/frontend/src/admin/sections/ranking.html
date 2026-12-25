@@ -32,7 +32,7 @@
         <p class="adm-card__hint" x-show="!rkFilled().length">Nikt nie ma punktów. Sprawdź rangi turniejów i okres w zasadach.</p>
         <details class="rk-box rk-box--warn" x-show="rkPreview.problems.length" open>
           <summary>Do sprawdzenia: <span x-text="rkPreview.problems.length"></span></summary>
-          <p class="adm-card__hint">Te wyniki nie dostały punktów. Reszta rankingu jest policzona.</p>
+          <p class="adm-card__hint">Popraw te rzeczy i przelicz jeszcze raz. Reszta rankingu jest policzona.</p>
           <ul class="rk-problems">
             <template x-for="(problem, index) in rkPreview.problems" :key="index"><li x-text="rkProblemText(problem)"></li></template>
           </ul>
@@ -146,6 +146,13 @@
                 <label class="adm-field__label" :for="'rk-tier-' + tier.key + '-best'">Ile wyników tej rangi</label>
                 <input class="adm-input" :id="'rk-tier-' + tier.key + '-best'" inputmode="numeric" x-model="tier.best" placeholder="wszystkie">
               </div>
+              <template x-for="limit in rkYearlyLimits" :key="limit.key">
+                <div class="adm-field">
+                  <label class="adm-field__label" :for="'rk-tier-' + tier.key + '-' + limit.key" x-text="limit.label"></label>
+                  <input class="adm-input" :id="'rk-tier-' + tier.key + '-' + limit.key" inputmode="numeric" x-model="tier.yearly[limit.key]" placeholder="bez limitu" :aria-describedby="'rk-tier-' + tier.key + '-' + limit.key + '-hint'">
+                  <span class="adm-field__hint" :id="'rk-tier-' + tier.key + '-' + limit.key + '-hint'" x-text="limit.hint"></span>
+                </div>
+              </template>
             </div>
             <fieldset class="rk-set">
               <legend>Punkty za rundę</legend>

@@ -42,7 +42,8 @@ _TOP = (
     "class_change",
     "tie_break",
 )
-_TIER = ("label", "points", "best", "sources")
+_YEARLY = ("best_per_year", "home_best_per_year", "events_per_country_year")
+_TIER = ("label", "points", "best", "sources", *_YEARLY)
 _POINTS = ("round", "place")
 
 
@@ -170,7 +171,8 @@ def _read_tier(code: str, raw: Any, path: str, problems: list[str]) -> Tier | No
     best = read_limit(data.get("best"), f"{path}.best", problems) if "best" in data else _missing()
     sources = read_sources(data.get("sources"), f"{path}.sources", problems) if "sources" in data else None
     round_points, place_points = _read_points(data.get("points"), f"{path}.points", problems) if "points" in data else (None, None)
-    if label is None or is_bad(best) or "best" not in data or ("sources" in data and sources is None):
+    yearly = {key: read_positive_int(data[key], f"{path}.{key}", problems) for key in _YEARLY if key in data}
+    if label is None or None in yearly.values() or is_bad(best) or "best" not in data or ("sources" in data and sources is None):
         return None
     if "points" not in data or (round_points is None and place_points is None):
         return None
@@ -181,6 +183,7 @@ def _read_tier(code: str, raw: Any, path: str, problems: list[str]) -> Tier | No
         place_points=place_points,
         best=best if isinstance(best, int) or best is None else None,
         sources=sources,
+        **yearly,
     )
 
 

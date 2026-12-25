@@ -102,6 +102,22 @@ test('rules are edited and saved whole; unsaved ones are not used', async ({ pag
   expect(sent.at(-1).body.rules).toEqual(wanted);
 });
 
+test('yearly limits of a tier are set, explained and saved; empty ones stay out', async ({ page }) => {
+  const sent = await openRanking(page);
+  await page.locator('summary').filter({ hasText: 'Big events' }).click();
+  const box = page.locator('details').filter({ hasText: 'Big events' });
+  const home = box.getByRole('textbox', { name: 'Ile wyników na rok we własnym kraju' });
+  await expect(home).toHaveAccessibleDescription('Turnieje za granicą nie wchodzą do tego limitu.');
+  await home.fill('1');
+  await box.getByRole('textbox', { name: 'Ile turniejów jednego kraju na rok' }).fill('3');
+  await check(page);
+  await page.getByRole('button', { name: 'Zapisz zasady' }).click();
+  await expect(page.getByText('zapisane 03.12.2026')).toBeVisible();
+  const wanted = structuredClone(RULES);
+  Object.assign(wanted.tiers[1000], { home_best_per_year: 1, events_per_country_year: 3 });
+  expect(sent.at(-1).body.rules).toEqual(wanted);
+});
+
 test('a refused rule leads to its field', async ({ page }) => {
   await openRanking(page, { answer: { '/ranking/rules': { status: 400, json: { error: 'Invalid rules', problems: [{ path: 'tiers.SMALL.points.round.F', message: 'must not rise above tiers.SMALL.points.round.W' }] } } } });
   await page.getByRole('button', { name: 'Zapisz zasady' }).click();
