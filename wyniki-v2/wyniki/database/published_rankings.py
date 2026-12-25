@@ -56,6 +56,41 @@ def newest_published_ranking(series_id: int) -> dict[str, Any] | None:
     }
 
 
+def previous_real_ranking(series_id: int, before: str) -> dict[str, Any] | None:
+    """The payload of the last publication for a day before this one. A sample is not a ranking."""
+    with db_conn() as conn:
+        row = conn.execute(
+            """
+            SELECT payload FROM published_rankings
+            WHERE series_id = ? AND is_sample = 0 AND as_of < ?
+            ORDER BY as_of DESC, id DESC LIMIT 1
+            """,
+            (int(series_id), before),
+        ).fetchone()
+    return None if row is None else json.loads(row["payload"])
+
+
+def list_publications(series_id: int) -> list[dict[str, Any]]:
+    """Every publication without its rows, in the order the page would show them."""
+    with db_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, as_of, published_at, is_sample FROM published_rankings
+            WHERE series_id = ? ORDER BY published_at DESC, id DESC
+            """,
+            (int(series_id),),
+        ).fetchall()
+    return [{**dict(row), "is_sample": bool(row["is_sample"])} for row in rows]
+
+
+def delete_publication(series_id: int, ranking_id: int) -> bool:
+    with db_conn() as conn:
+        cursor = conn.execute(
+            "DELETE FROM published_rankings WHERE id = ? AND series_id = ?", (int(ranking_id), int(series_id)))
+        conn.commit()
+        return cursor.rowcount > 0
+
+
 def ranking_player_rows(player_ids: list[int]) -> dict[int, dict[str, Any]]:
     """Name, country and restriction flags for every listed player, in one query."""
     wanted = [int(item) for item in player_ids if item]

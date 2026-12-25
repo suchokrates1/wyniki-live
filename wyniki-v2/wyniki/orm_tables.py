@@ -114,6 +114,15 @@ class PublishedRanking(db.Model):
     payload = text_column(required=True)
 
 
+class RankingRules(db.Model):
+    __tablename__ = "ranking_rules"
+    __table_args__ = (db.Index("idx_ranking_rules_series", "series_id", "id"), AI)
+    id = id_column()
+    series_id = fk_column("series", required=True)
+    saved_at = text_column(required=True)
+    rules = text_column(required=True)
+
+
 class MemberTournament(db.Model):
     __tablename__ = "member_tournaments"
     series_id = pk_column("series")

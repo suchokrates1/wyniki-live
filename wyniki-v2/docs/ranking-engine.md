@@ -19,6 +19,13 @@ only when matches decided it (`placement_draws.py`): semifinal losers without a 
 have a round and no place. Whoever advanced stood ahead in the group of whoever did not. A
 consolation draw gives no place.
 
+## In the admin panel
+
+Turnieje → Ranking does the same without a file. The rules of a series are rows of
+`ranking_rules`: every save adds one and the newest is in force. A preview stores nothing.
+Publishing works the ranking out again and is refused when it differs from the preview
+(`fingerprint`). Movement is measured against the last real publication for an earlier day.
+
 ## Rules document
 
 `parse_rules(data)` returns a frozen object or raises `RulesError`. `RulesError.problems`

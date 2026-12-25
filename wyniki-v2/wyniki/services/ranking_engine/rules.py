@@ -148,6 +148,10 @@ def _read_tiers(value: Any, problems: list[str]) -> dict[str, Tier] | None:
             add(problems, "tiers", "tier codes must be non-empty text")
             ok = False
             continue
+        if len(code) > 20 or code != code.strip():
+            add(problems, path, "a tier code has at most 20 characters and no spaces around it")
+            ok = False
+            continue
         tier = _read_tier(str(code), raw, path, problems)
         if tier is None:
             ok = False

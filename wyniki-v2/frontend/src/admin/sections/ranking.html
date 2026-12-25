@@ -1,0 +1,268 @@
+<div class="adm-stack">
+  <section class="adm-card" aria-labelledby="rk-calc-title">
+    <div class="adm-card__head">
+      <h2 id="rk-calc-title" class="adm-card__title" tabindex="-1">Przelicz i opublikuj</h2>
+    </div>
+    <p class="adm-empty" x-show="!seriesList.length">Nie ma jeszcze żadnej serii. Dodaj ją w zakładce Serie i konta.</p>
+    <div class="rk-bar" x-show="seriesList.length">
+      <div class="adm-field rk-bar__series">
+        <label class="adm-field__label" for="rk-series">Seria</label>
+        <select class="adm-input" id="rk-series" x-ref="rkSeries" @change="changeRankingSeries($event.target.value)">
+          <template x-for="item in seriesList" :key="item.id">
+            <option :value="item.id" x-text="item.name" :selected="String(item.id) === String(rkSeriesId)"></option>
+          </template>
+        </select>
+      </div>
+      <div class="adm-field">
+        <label class="adm-field__label" for="rk-as-of">Ranking na dzień</label>
+        <input class="adm-input" type="date" id="rk-as-of" x-model="rkAsOf" @change="rkForget()">
+      </div>
+      <label class="rk-check">
+        <input type="checkbox" x-model="rkSample" @change="rkForget()">
+        <span>Przykładowy, do pokazania wyglądu</span>
+      </label>
+      <button type="button" class="adm-btn adm-btn--primary" :aria-disabled="Boolean(rkBusy)" @click="previewRanking()">Przelicz</button>
+    </div>
+    <p class="rk-status" role="status" x-text="rkStatus"></p>
+    <p class="adm-modal__error" role="alert" x-show="rkError" x-text="rkError"></p>
+
+    <template x-if="rkPreview">
+      <div class="rk-preview">
+        <h3 id="rk-preview-title" class="rk-title" tabindex="-1" x-text="(rkPreview.is_sample ? 'Przykładowy ranking na ' : 'Ranking na ') + rkDate(rkPreview.as_of)"></h3>
+        <p class="adm-card__hint" x-show="!rkFilled().length">Nikt nie ma punktów. Sprawdź rangi turniejów i okres w zasadach.</p>
+        <details class="rk-box rk-box--warn" x-show="rkPreview.problems.length" open>
+          <summary>Do sprawdzenia: <span x-text="rkPreview.problems.length"></span></summary>
+          <p class="adm-card__hint">Te wyniki nie dostały punktów. Reszta rankingu jest policzona.</p>
+          <ul class="rk-problems">
+            <template x-for="(problem, index) in rkPreview.problems" :key="index"><li x-text="rkProblemText(problem)"></li></template>
+          </ul>
+        </details>
+        <template x-for="(category, index) in rkFilled()" :key="category.code">
+          <details class="rk-box" :open="index === 0">
+            <summary><span x-text="rkCategoryName(category.code)"></span> <span class="rk-box__count" x-text="rkPeople(category.rows.length)"></span></summary>
+            <table class="rk-table">
+              <caption class="sr-only" x-text="'Ranking: ' + rkCategoryName(category.code)"></caption>
+              <thead><tr><th scope="col">Miejsce</th><th scope="col">Zawodnik</th><th scope="col">Zmiana</th><th scope="col" class="rk-table__num">Punkty</th></tr></thead>
+              <tbody>
+                <template x-for="row in category.rows" :key="row.global_player_id">
+                  <tr><td x-text="row.place"></td><th scope="row" x-text="row.name"></th><td class="rk-table__move" x-text="rkMoveText(row)"></td><td class="rk-table__num" x-text="String(row.points).replace('.', ',')"></td></tr>
+                </template>
+              </tbody>
+            </table>
+          </details>
+        </template>
+        <div class="adm-card__footer" x-show="rkFilled().length">
+          <button type="button" class="adm-btn adm-btn--primary" :aria-disabled="Boolean(rkBusy)" @click="publishRanking()">Opublikuj ten ranking</button>
+        </div>
+      </div>
+    </template>
+  </section>
+
+  <template x-if="rkData && rkDraft">
+    <div class="adm-stack">
+      <section class="adm-card" aria-labelledby="rk-events-title">
+        <div class="adm-card__head"><h2 id="rk-events-title" class="adm-card__title">Turnieje</h2></div>
+        <p class="adm-card__hint">Ranga decyduje, ile punktów daje turniej. Zmiana zapisuje się od razu.</p>
+        <ul class="adm-rows rk-events" role="list">
+          <template x-for="row in rkData.tournaments" :key="row.id">
+            <li class="adm-row">
+              <div class="adm-row__main">
+                <div class="adm-row__title"><span class="adm-row__name" x-text="row.name"></span><span class="adm-chip adm-chip--sim" x-show="row.is_simulation">symulacja, nie liczy się</span></div>
+                <div class="adm-row__meta" x-text="[rkDates(row.start_date, row.end_date), row.city].filter(Boolean).join(', ')"></div>
+              </div>
+              <div class="adm-row__actions" x-show="!row.is_simulation">
+                <label class="rk-check">
+                  <input type="checkbox" :checked="Boolean(row.counts_for_ranking)" @change="setRankingTournament(row, { counts_for_ranking: $event.target.checked })">
+                  <span>Liczy się<span class="sr-only" x-text="' do rankingu: ' + row.name"></span></span>
+                </label>
+                <label class="sr-only" :for="'rk-event-' + row.id" x-text="'Ranga: ' + row.name"></label>
+                <select class="adm-input" :id="'rk-event-' + row.id" @change="setRankingTournament(row, { tier: $event.target.value })">
+                  <template x-for="tier in rkTierOptions(row.tier)" :key="tier.value">
+                    <option :value="tier.value" x-text="tier.label" :selected="tier.value === (row.tier || '')"></option>
+                  </template>
+                </select>
+              </div>
+            </li>
+          </template>
+        </ul>
+        <p class="adm-empty" x-show="!rkData.tournaments.length">Seria nie ma jeszcze turniejów. Dodaj je w zakładce Serie i konta.</p>
+      </section>
+
+      <section class="adm-card" aria-labelledby="rk-rules-title">
+        <div class="adm-card__head">
+          <h2 id="rk-rules-title" class="adm-card__title">Zasady</h2>
+          <span class="adm-chip" :class="'adm-chip--' + rkRulesState().tone" x-text="rkRulesState().text"></span>
+          <div class="adm-card__actions">
+            <label class="adm-btn rk-file" for="rk-import">Wczytaj z pliku<input class="sr-only" type="file" id="rk-import" accept=".json,application/json" @change="importRankingRules($event)"></label>
+            <button type="button" class="adm-btn" x-show="rkData.rules" @click="exportRankingRules()">Pobierz do pliku</button>
+          </div>
+        </div>
+        <template x-if="rkRuleProblems.length">
+          <div id="rk-rule-problems" class="rk-box rk-box--warn" tabindex="-1" role="group" aria-labelledby="rk-rule-problems-title">
+            <h3 id="rk-rule-problems-title" class="rk-title">Zasady nie są zapisane. Popraw:</h3>
+            <ul class="rk-problems">
+              <template x-for="(problem, index) in rkRuleProblems" :key="index">
+                <li><button type="button" class="adm-link rk-goto" @click="rkFocus(problem.field)" x-text="problem.label + ': ' + problem.message"></button></li>
+              </template>
+            </ul>
+          </div>
+        </template>
+
+        <h3 class="rk-title">Które wyniki się liczą</h3>
+        <div class="adm-grid">
+          <div class="adm-field">
+            <label class="adm-field__label" for="rk-window-type">Okres liczymy w</label>
+            <select class="adm-input" id="rk-window-type" x-model="rkDraft.windowType" @change="rkDraft.windowSize = rkDraft.windowType === 'rolling' ? '52' : '1'">
+              <option value="rolling">tygodniach wstecz</option>
+              <option value="seasons">latach kalendarzowych</option>
+            </select>
+          </div>
+          <div class="adm-field">
+            <label class="adm-field__label" for="rk-window" x-text="rkDraft.windowType === 'rolling' ? 'Ile tygodni (do 156)' : 'Ile lat (do 4)'"></label>
+            <input class="adm-input" id="rk-window" inputmode="numeric" x-model="rkDraft.windowSize">
+          </div>
+          <div class="adm-field">
+            <label class="adm-field__label" for="rk-best-total">Ile najlepszych wyników łącznie</label>
+            <input class="adm-input" id="rk-best-total" inputmode="numeric" x-model="rkDraft.bestTotal" placeholder="wszystkie" aria-describedby="rk-best-total-hint">
+            <span class="adm-field__hint" id="rk-best-total-hint">Puste pole: liczą się wszystkie.</span>
+          </div>
+        </div>
+
+        <h3 class="rk-title">Rangi i punkty</h3>
+        <p class="adm-card__hint" x-show="!rkDraft.tiers.length">Dodaj pierwszą rangę, na przykład mistrzostwa świata.</p>
+        <template x-for="tier in rkDraft.tiers" :key="tier.key">
+          <details class="rk-box" :open="!tier.code">
+            <summary><span x-text="tier.label || 'Nowa ranga'"></span> <span class="rk-box__count" x-text="tier.code"></span></summary>
+            <div class="adm-grid">
+              <div class="adm-field">
+                <label class="adm-field__label" :for="'rk-tier-' + tier.key + '-label'">Nazwa rangi</label>
+                <input class="adm-input" :id="'rk-tier-' + tier.key + '-label'" x-model="tier.label" autocomplete="off">
+              </div>
+              <div class="adm-field">
+                <label class="adm-field__label" :for="'rk-tier-' + tier.key + '-code'">Krótki kod</label>
+                <input class="adm-input" :id="'rk-tier-' + tier.key + '-code'" x-model="tier.code" maxlength="20" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="adm-field">
+                <label class="adm-field__label" :for="'rk-tier-' + tier.key + '-best'">Ile wyników tej rangi</label>
+                <input class="adm-input" :id="'rk-tier-' + tier.key + '-best'" inputmode="numeric" x-model="tier.best" placeholder="wszystkie">
+              </div>
+            </div>
+            <fieldset class="rk-set">
+              <legend>Punkty za rundę</legend>
+              <div class="rk-rounds">
+                <template x-for="round in rkRounds" :key="round.code">
+                  <div class="adm-field">
+                    <label class="adm-field__label" :for="'rk-tier-' + tier.key + '-' + round.code" x-text="round.label"></label>
+                    <input class="adm-input" :id="'rk-tier-' + tier.key + '-' + round.code" inputmode="decimal" x-model="tier.round[round.code]">
+                  </div>
+                </template>
+              </div>
+            </fieldset>
+            <div class="adm-field">
+              <label class="adm-field__label" :for="'rk-tier-' + tier.key + '-place'">Punkty za miejsca, od pierwszego</label>
+              <textarea class="adm-input rk-places" rows="2" :id="'rk-tier-' + tier.key + '-place'" x-model="tier.place" :aria-describedby="'rk-tier-' + tier.key + '-hint'"></textarea>
+              <span class="adm-field__hint" :id="'rk-tier-' + tier.key + '-hint'">Oddziel przecinkami, ułamki pisz z kropką. Wpisane: <span x-text="rkPlaceCount(tier)"></span>.</span>
+            </div>
+            <p class="adm-card__hint" x-show="tier.sources">Ta ranga ma własną kolejność źródeł punktów: <span x-text="(tier.sources || []).map((name) => rkSources.find((item) => item.value === name)?.label || name).join(', potem ')"></span>. <button type="button" class="adm-link rk-goto" @click="tier.sources = null">Użyj wspólnej</button></p>
+            <button type="button" class="adm-btn adm-btn--danger" @click="removeRankingTier(tier)">Usuń rangę<span class="sr-only" x-text="' ' + tier.label"></span></button>
+          </details>
+        </template>
+        <button type="button" class="adm-btn" id="rk-add-tier" @click="addRankingTier()">Dodaj rangę</button>
+
+        <fieldset class="rk-set">
+          <legend>Za co są punkty</legend>
+          <p class="adm-card__hint">Decyduje pierwsza rzecz z listy, którą o zawodniku wiadomo.</p>
+          <div class="adm-grid">
+            <template x-for="(source, index) in rkDraft.sources" :key="index">
+              <div class="adm-field">
+                <label class="adm-field__label" :for="'rk-source-' + index" x-text="rkOrderLabels[index]"></label>
+                <select class="adm-input" :id="'rk-source-' + index" @change="rkDraft.sources[index] = $event.target.value">
+                  <option value="" :selected="!source">nic</option>
+                  <template x-for="item in rkSources" :key="item.value"><option :value="item.value" x-text="item.label" :selected="item.value === source"></option></template>
+                </select>
+              </div>
+            </template>
+          </div>
+        </fieldset>
+        <fieldset class="rk-set" x-show="rkUsesGroup()">
+          <legend>Kto nie wyszedł z grupy</legend>
+          <p class="adm-card__hint">Które miejsce w turnieju daje miejsce w grupie. Puste pole: bez punktów.</p>
+          <div class="rk-rounds">
+            <template x-for="row in rkDraft.group" :key="row.place">
+              <div class="adm-field">
+                <label class="adm-field__label" :for="'rk-group-' + row.place" x-text="row.place + '. w grupie'"></label>
+                <input class="adm-input" :id="'rk-group-' + row.place" inputmode="numeric" x-model="row.value">
+              </div>
+            </template>
+          </div>
+        </fieldset>
+
+        <h3 class="rk-title">Kategorie wzroku</h3>
+        <label class="rk-check"><input type="checkbox" x-model="rkDraft.confirmed"><span>Punkty tylko przy potwierdzonej kategorii wzroku</span></label>
+        <div class="adm-grid">
+          <div class="adm-field">
+            <label class="adm-field__label" for="rk-outside">Start poza swoją kategorią</label>
+            <select class="adm-input" id="rk-outside" x-model="rkDraft.outside">
+              <option value="none">bez punktów</option>
+              <option value="own_category">punkty do własnej kategorii</option>
+            </select>
+          </div>
+          <div class="adm-field">
+            <label class="adm-field__label" for="rk-unscored">Gdy ktoś wyżej nie dostaje punktów</label>
+            <select class="adm-input" id="rk-unscored" x-model="rkDraft.unscored">
+              <option value="keep_places">miejsca zostają</option>
+              <option value="close_up">następni przesuwają się w górę</option>
+            </select>
+          </div>
+          <div class="adm-field">
+            <label class="adm-field__label" for="rk-class-change">Po zmianie kategorii punkty</label>
+            <select class="adm-input" id="rk-class-change" x-model="rkDraft.classChange">
+              <option value="separate">zostają w starej</option>
+              <option value="carry">przechodzą do nowej</option>
+            </select>
+          </div>
+        </div>
+
+        <fieldset class="rk-set">
+          <legend>Przy równej liczbie punktów wyżej jest</legend>
+          <div class="adm-grid">
+            <template x-for="(name, index) in rkDraft.tieBreak" :key="index">
+              <div class="adm-field">
+                <label class="adm-field__label" :for="'rk-tie-' + index" x-text="rkOrderLabels[index]"></label>
+                <select class="adm-input" :id="'rk-tie-' + index" @change="rkDraft.tieBreak[index] = $event.target.value">
+                  <option value="" :selected="!name">nic, miejsce wspólne</option>
+                  <template x-for="item in rkTieBreaks" :key="item.value"><option :value="item.value" x-text="item.label" :selected="item.value === name"></option></template>
+                </select>
+              </div>
+            </template>
+          </div>
+        </fieldset>
+        <div class="adm-card__footer">
+          <button type="button" class="adm-btn adm-btn--primary" :aria-disabled="Boolean(rkBusy)" @click="saveRankingRules()">Zapisz zasady</button>
+        </div>
+      </section>
+
+      <section class="adm-card" aria-labelledby="rk-history-title">
+        <div class="adm-card__head"><h2 id="rk-history-title" class="adm-card__title" tabindex="-1">Opublikowane rankingi</h2></div>
+        <ul class="adm-rows" role="list">
+          <template x-for="(item, index) in rkData.publications" :key="item.id">
+            <li class="adm-row">
+              <div class="adm-row__main">
+                <div class="adm-row__title">
+                  <span class="adm-row__name" x-text="'Na dzień ' + rkDate(item.as_of)"></span>
+                  <span class="adm-chip adm-chip--ok" x-show="index === 0">na stronie serii</span>
+                  <span class="adm-chip adm-chip--warn" x-show="item.is_sample">przykładowy</span>
+                </div>
+                <div class="adm-row__meta" x-text="'Opublikowany ' + rkDate(item.published_at)"></div>
+              </div>
+              <div class="adm-row__actions">
+                <button type="button" class="adm-btn adm-btn--danger" @click="withdrawRanking(item, index)">Usuń<span class="sr-only" x-text="' ranking na dzień ' + rkDate(item.as_of)"></span></button>
+              </div>
+            </li>
+          </template>
+        </ul>
+        <p class="adm-empty" x-show="!rkData.publications.length">Jeszcze nic. Przelicz ranking i opublikuj go powyżej.</p>
+      </section>
+    </div>
+  </template>
+</div>

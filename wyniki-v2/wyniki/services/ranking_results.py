@@ -12,7 +12,7 @@ from typing import Any
 from ..database.classifications import classes_in_label, normalize_class, normalize_gender
 from .placement_draws import rounds_reached
 from .profile_place import _category_of, played_finish
-from .ranking_engine import Finish, PlayerResult
+from .ranking_engine import Finish, PlayerResult, Problem
 from .series_export_placings import _category_for_entrant, _entrant_of_player, _labels, _subject, bracket_for
 
 
@@ -45,10 +45,10 @@ def _held_class(entry: dict[str, Any], classes: list[str]) -> str:
 
 def results_of_series(
     loaded: dict[str, Any], counting: Collection[int], provisional: Collection[int] = (),
-) -> tuple[list[PlayerResult], list[str]]:
-    """Every finish of the counting tournaments, and sentences about what could not be read."""
+) -> tuple[list[PlayerResult], list[Problem]]:
+    """Every finish of the counting tournaments, and what could not be read."""
     results: list[PlayerResult] = []
-    problems: list[str] = []
+    problems: list[Problem] = []
     for tournament in loaded["tournaments"]:
         tid = int(tournament["id"])
         if tid not in counting:
@@ -56,12 +56,12 @@ def results_of_series(
         name = str(tournament.get("name") or "")
         day = _day(tournament)
         if day is None:
-            problems.append(f"tournament {name} has no date")
+            problems.append(Problem("no_date", name))
             continue
         for entry, category, finish in _finishes(tournament, loaded):
             player = entry.get("global_player_id")
             if not player:
-                problems.append(f"{entry.get('name')} in {name} is not linked to the player database")
+                problems.append(Problem("not_linked", name, category, player=str(entry.get("name") or "")))
                 continue
             classes = sorted(classes_in_label(category))
             results.append(PlayerResult(

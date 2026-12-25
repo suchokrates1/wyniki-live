@@ -257,7 +257,7 @@ def test_unknown_tier_class_gender_and_duplicate_are_problems():
         result(5, key="lake", name="Lake Cup", when="2026-06-04", round="F"),
     ]
     outcome = compute_ranking(results, parsed(), AS_OF)
-    text = " ".join(outcome.problems)
+    text = " ".join(map(str, outcome.problems))
     assert text.count("unknown tier") == 1
     assert "unknown class" in text
     assert "unknown gender" in text

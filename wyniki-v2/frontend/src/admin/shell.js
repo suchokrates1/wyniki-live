@@ -7,7 +7,7 @@
  */
 
 export const ADMIN_SECTIONS = [
-  { id: 'turnieje', label: 'Turnieje', short: 'Turnieje', tabs: ['tournaments', 'series'] },
+  { id: 'turnieje', label: 'Turnieje', short: 'Turnieje', tabs: ['tournaments', 'series', 'ranking'] },
   { id: 'zawodnicy', label: 'Zawodnicy', short: 'Zawodnicy', tabs: ['global_players', 'players', 'player_reviews', 'profile_reports'] },
   { id: 'korty', label: 'Korty i tablety', short: 'Korty', tabs: ['courts', 'devices'] },
   { id: 'overlay', label: 'Overlay TV', short: 'Overlay', tabs: ['settings'] },
@@ -29,7 +29,7 @@ export const MORE_ENTRIES = [
 ];
 
 export const SECTION_HEADINGS = {
-  turnieje: ['Turnieje', 'zakładanie, dane, aktywacja, serie organizatorów'],
+  turnieje: ['Turnieje', 'zakładanie, dane, aktywacja, serie organizatorów, ranking'],
   zawodnicy: ['Zawodnicy', 'baza, zgłoszenia, kategorie'],
   korty: ['Korty i tablety', 'PIN-y, przypisanie, bateria'],
   overlay: ['Overlay TV', 'to, co widzi widz na transmisji'],
@@ -40,6 +40,7 @@ export const SECTION_HEADINGS = {
 export const SECTION_TAB_LABELS = {
   tournaments: 'Lista turniejów',
   series: 'Serie i konta',
+  ranking: 'Ranking',
   global_players: 'Baza zawodników',
   players: 'Zgłoszenia do turnieju',
   player_reviews: 'Do sprawdzenia',
@@ -152,6 +153,7 @@ export function createAdminShell() {
       if (tab === 'devices') this.loadDevices?.();
       if (tab === 'profile_reports') this.loadProfileReports?.();
       if (tab === 'panic') this.loadPanic?.();
+      if (tab === 'ranking') this.openRanking?.();
       if (tab === 'settings') this.$nextTick?.(() => { this.updateCanvasScale?.(); this._fitPreviewNames?.(); });
     },
 

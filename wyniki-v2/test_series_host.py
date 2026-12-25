@@ -507,7 +507,7 @@ def test_migration_adds_host_on_an_existing_database(tmp_path):
         ran = migrate(connection)
         assert ran == [
             "add_series_host", "add_series_brand", "player_data_restrictions",
-            "add_push_subscription_series", "published_rankings",
+            "add_push_subscription_series", "published_rankings", "ranking_rules",
         ]
         row = connection.execute("SELECT host FROM series WHERE slug = 'old-tour'").fetchone()
         assert row == ("",)

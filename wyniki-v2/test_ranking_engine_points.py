@@ -86,7 +86,7 @@ def test_a_missing_round_falls_through_and_no_source_is_a_problem():
         AS_OF,
     )
     assert outcome.payload["categories"][0]["rows"] == []
-    assert any("no scoring source" in item for item in outcome.problems)
+    assert any("no scoring source" in str(item) for item in outcome.problems)
 
 
 def test_a_tier_may_replace_the_general_sources():

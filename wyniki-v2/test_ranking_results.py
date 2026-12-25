@@ -68,7 +68,7 @@ def test_rounds_places_and_group_places_of_a_drawn_tournament():
     assert not found[502].class_confirmed and found[501].class_confirmed
     assert found[501].draw_classes == ("B1",) and found[501].player_class == "B1" and found[501].gender == "K"
     # the sixth is not in the player database: said aloud, not dropped in silence
-    assert problems == ["P6 in Hill Open is not linked to the player database"]
+    assert [str(item) for item in problems] == ["P6 in Hill Open is not linked to the player database"]
 
 
 @pytest.fixture()

@@ -95,9 +95,35 @@ class Rules:
     tie_break: tuple[str, ...]
 
 
+@dataclass(frozen=True, order=True)
+class Problem:
+    """Something that could not be scored. As text it is a sentence for a person; a page can
+    build its own sentence, in its own language, from the parts."""
+
+    code: str
+    tournament: str = ""
+    draw: str = ""
+    player_id: int | None = None
+    player: str = ""
+    value: str = ""
+
+    def __str__(self) -> str:
+        who = self.player or f"player {self.player_id}"
+        return {
+            "duplicate": f"{who} is listed twice in {self.tournament} draw {self.draw}",
+            "unknown_tier": f"tournament {self.tournament} has unknown tier {self.value}",
+            "unknown_class": f"{who} has unknown class {self.value}",
+            "unknown_gender": f"{who} has unknown gender {self.value}",
+            "no_source": f"{who} in {self.tournament} draw {self.draw} has no scoring source",
+            "no_newest_category": f"{who} has no single newest category",
+            "no_date": f"tournament {self.tournament} has no date",
+            "not_linked": f"{who} in {self.tournament} is not linked to the player database",
+        }[self.code]
+
+
 @dataclass(frozen=True)
 class RankingOutcome:
-    """The payload the ranking page draws, plus sentences for what could not be scored."""
+    """The payload the ranking page draws, plus what could not be scored."""
 
     payload: dict[str, Any]
-    problems: list[str]
+    problems: list[Problem]

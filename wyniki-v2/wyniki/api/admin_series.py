@@ -200,7 +200,10 @@ def attach(series_id: int, tournament_id: int):
     if not fetch_tournament(tournament_id):
         return jsonify({"error": "Tournament not found"}), 404
     data = _body()
-    series.attach_tournament(series_id, tournament_id, str(data.get("tier") or ""), data.get("counts_for_ranking", True) is not False)
+    # what the request leaves out stays as it is: a new tier must not switch the counting back on
+    known = next((row for row in series.series_tournaments(series_id) if row["id"] == tournament_id), {})
+    counts = data.get("counts_for_ranking", known.get("counts_for_ranking", 1))
+    series.attach_tournament(series_id, tournament_id, str(data.get("tier", known.get("tier")) or ""), counts not in (False, 0))
     return jsonify(series.get_series(series_id))
 
 

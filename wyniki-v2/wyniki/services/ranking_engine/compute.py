@@ -23,6 +23,7 @@ from .types import (
     GENDERS,
     SIGHT_CLASSES,
     PlayerResult,
+    Problem,
     RankingOutcome,
     Rules,
 )
@@ -37,7 +38,7 @@ def compute_ranking(
 ) -> RankingOutcome:
     """Rank every category from the given results. Inputs are read, never changed."""
     snapshot = tuple(sorted(results, key=repr))  # a duplicate must not depend on input order
-    problems: list[str] = []
+    problems: list[Problem] = []
     windowed = [item for item in snapshot if in_window(item.date, rules.window, as_of)]
     duplicates = _duplicate_keys(windowed, problems)
     unknown_tiers = _unknown_tiers(windowed, rules, problems)
@@ -49,11 +50,11 @@ def compute_ranking(
         code = category["code"]
         rows = _category_rows(by_player_category.get(code, {}), rules, seasons, previous, code)
         category["rows"] = rows
-    unique = sorted(set(problems))
+    unique = sorted(set(problems), key=lambda item: (item.code, item.tournament, item.draw, item.player_id or 0, item.value))
     return RankingOutcome(payload=payload, problems=unique)
 
 
-def _duplicate_keys(windowed: list[PlayerResult], problems: list[str]) -> set[tuple[int, str, str]]:
+def _duplicate_keys(windowed: list[PlayerResult], problems: list[Problem]) -> set[tuple[int, str, str]]:
     seen: dict[tuple[int, str, str], int] = {}
     duplicates: set[tuple[int, str, str]] = set()
     for item in windowed:
@@ -63,18 +64,18 @@ def _duplicate_keys(windowed: list[PlayerResult], problems: list[str]) -> set[tu
         if count > 1:
             duplicates.add((player_id, tournament_key, draw))
             name = next(item.name for item in windowed if item.tournament_key == tournament_key)
-            problems.append(f"player {player_id} is listed twice in {name} draw {draw}")
+            problems.append(Problem("duplicate", name, draw, player_id))
     return duplicates
 
 
-def _unknown_tiers(windowed: list[PlayerResult], rules: Rules, problems: list[str]) -> set[str]:
+def _unknown_tiers(windowed: list[PlayerResult], rules: Rules, problems: list[Problem]) -> set[str]:
     unknown: dict[str, str] = {}
     for item in windowed:
         if item.tier not in rules.tiers:
             unknown[item.tournament_key] = item.name
     for key in sorted(unknown):
         tier = next(item.tier for item in windowed if item.tournament_key == key)
-        problems.append(f"tournament {unknown[key]} has unknown tier {tier}")
+        problems.append(Problem("unknown_tier", unknown[key], value=tier))
     return set(unknown)
 
 
@@ -83,7 +84,7 @@ def _score_window(
     rules: Rules,
     duplicates: set[tuple[int, str, str]],
     unknown_tiers: set[str],
-    problems: list[str],
+    problems: list[Problem],
 ) -> list[tuple[PlayerResult, ScoredResult]]:
     by_draw: dict[tuple[str, str], list[PlayerResult]] = defaultdict(list)
     for item in windowed:
@@ -103,16 +104,16 @@ def _score_one(
     rules: Rules,
     duplicates: set[tuple[int, str, str]],
     unknown_tiers: set[str],
-    problems: list[str],
+    problems: list[Problem],
 ) -> ScoredResult:
     points: Decimal | None
     eligible = False
     known_person = item.player_class in SIGHT_CLASSES and item.gender in GENDERS
     if not known_person:
         if item.player_class not in SIGHT_CLASSES:
-            problems.append(f"player {item.global_player_id} has unknown class {item.player_class}")
+            problems.append(Problem("unknown_class", player_id=item.global_player_id, value=item.player_class))
         if item.gender not in GENDERS:
-            problems.append(f"player {item.global_player_id} has unknown gender {item.gender}")
+            problems.append(Problem("unknown_gender", player_id=item.global_player_id, value=item.gender))
         points = None
     elif (item.global_player_id, item.tournament_key, item.draw) in duplicates:
         points = None
@@ -124,9 +125,7 @@ def _score_one(
         tier = rules.tiers[item.tier]
         value = points_for(item.finish, tier, rules, scoring_place=scoring_place)
         if value is None:
-            problems.append(
-                f"player {item.global_player_id} in {item.name} draw {item.draw} has no scoring source"
-            )
+            problems.append(Problem("no_source", item.name, item.draw, item.global_player_id))
             points = None
         else:
             points = value
@@ -150,7 +149,7 @@ def _place_in_categories(
     scored: list[tuple[PlayerResult, ScoredResult]],
     rules: Rules,
     as_of: date,
-    problems: list[str],
+    problems: list[Problem],
 ) -> dict[str, dict[int, list[ScoredResult]]]:
     newest = _newest_categories(snapshot, as_of, rules, problems)
     placed: dict[str, dict[int, list[ScoredResult]]] = {code: defaultdict(list) for code in CATEGORY_CODES}
@@ -166,7 +165,7 @@ def _newest_categories(
     snapshot: tuple[PlayerResult, ...],
     as_of: date,
     rules: Rules,
-    problems: list[str],
+    problems: list[Problem],
 ) -> dict[int, str | None]:
     if rules.class_change != "carry":
         return {}
@@ -183,7 +182,7 @@ def _newest_categories(
             if item.date == latest and item.player_class in SIGHT_CLASSES and item.gender in GENDERS
         }
         if len(codes) != 1:
-            problems.append(f"player {player_id} has no single newest category")
+            problems.append(Problem("no_newest_category", player_id=player_id))
             newest[player_id] = None
         else:
             newest[player_id] = next(iter(codes))
