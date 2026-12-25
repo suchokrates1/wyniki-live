@@ -79,3 +79,17 @@ test('the notifications panel save button passes axe', async ({ page }, testInfo
     .analyze();
   expect(results.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
 });
+
+test('the header colour reaches both window edges without sideways scrolling', async ({ page }, testInfo) => {
+  if (!testInfo.project.name.includes('phone')) await page.setViewportSize({ width: 1600, height: 900 });
+  await open(page, testInfo.project.name.includes('dark') ? 'dark' : 'light');
+  const { width, height } = await page.locator('.header').evaluate((el) => ({
+    width: document.documentElement.clientWidth, height: Math.round(el.getBoundingClientRect().height),
+  }));
+  const patch = (x, y) => page.screenshot({ clip: { x, y, width: 3, height: 3 } });
+  const inside = await patch(Math.round(width / 2), 2);
+  expect((await patch(0, 2)).equals(inside), 'left edge').toBe(true);
+  expect((await patch(width - 3, 2)).equals(inside), 'right edge').toBe(true);
+  expect((await patch(0, height + 10)).equals(inside), 'below the header is the page').toBe(false);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+});
