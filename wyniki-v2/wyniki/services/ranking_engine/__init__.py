@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from .compute import compute_ranking
 from .rules import parse_rules
-from .types import Finish, PlayerResult, Problem, RankingOutcome, RulesError
+from .types import Finish, MatchRecord, PlayerResult, Problem, RankingOutcome, RulesError
 
 __all__ = [
     "Finish",
+    "MatchRecord",
     "PlayerResult",
     "Problem",
     "RankingOutcome",

@@ -40,6 +40,15 @@ class Finish:
 
 
 @dataclass(frozen=True)
+class MatchRecord:
+    """What the player's matches in one draw say. A walkover is a match nobody played."""
+
+    played: bool
+    won: bool
+    walkover_won: bool
+
+
+@dataclass(frozen=True)
 class PlayerResult:
     """One player in one draw of one tournament, as the ranking engine reads it."""
 
@@ -57,6 +66,8 @@ class PlayerResult:
     finish: Finish
     country: str = ""  # of the player
     host_country: str = ""  # of the tournament
+    draw_size: int | None = None  # players drawn; None: as many as there are results
+    record: MatchRecord | None = None  # None: only the finish is known
 
 
 @dataclass(frozen=True)
@@ -66,6 +77,15 @@ class Window:
     type: WindowType
     weeks: int | None
     count: int | None
+
+
+@dataclass(frozen=True)
+class NoWin:
+    """Fixed points for a player who won no match, whatever round they lost in."""
+
+    points: Decimal
+    without_play: Decimal
+    walkover_wins: bool
 
 
 @dataclass(frozen=True)
@@ -81,6 +101,9 @@ class Tier:
     best_per_year: int | None = None
     home_best_per_year: int | None = None
     events_per_country_year: int | None = None
+    min_entries: int | None = None
+    no_win: NoWin | None = None
+    beyond_total: bool = False
 
 
 @dataclass(frozen=True)
@@ -125,6 +148,7 @@ class Problem:
             "too_many_events": f"too many tournaments of one country in a year, {self.value}: {self.tournament}",
             "no_host_country": f"tournament {self.tournament} has no country, so its results count as home results",
             "no_player_country": f"{who} has no country in {self.tournament}, so the result counts as a home result",
+            "no_matches": f"tournament {self.tournament} has no matches, so nobody is known to have won none",
             "not_linked": f"{who} in {self.tournament} is not linked to the player database",
         }[self.code]
 

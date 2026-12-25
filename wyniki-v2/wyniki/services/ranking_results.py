@@ -5,14 +5,16 @@ choose what an unplayed place is worth.
 """
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Collection
 from datetime import date
 from typing import Any
 
 from ..database.classifications import classes_in_label, normalize_class, normalize_gender
+from .match_records import match_records
 from .placement_draws import rounds_reached
 from .profile_place import _category_of, played_finish
-from .ranking_engine import Finish, PlayerResult, Problem
+from .ranking_engine import Finish, MatchRecord, PlayerResult, Problem
 from .series_export import _country, _restricted_ids
 from .series_export_placings import _category_for_entrant, _entrant_of_player, _labels, _subject, bracket_for
 
@@ -66,7 +68,7 @@ def results_of_series(
         if day is None:
             problems.append(Problem("no_date", name))
             continue
-        for entry, category, finish in _finishes(tournament, loaded):
+        for entry, category, finish, size, record in _finishes(tournament, loaded):
             player = entry.get("global_player_id")
             if not player:
                 problems.append(Problem("not_linked", name, category, player=str(entry.get("name") or "")))
@@ -87,36 +89,43 @@ def results_of_series(
                 finish=finish,
                 country=country_code(_country(entry, restricted)),
                 host_country=country_code(tournament.get("country")),
+                draw_size=size,
+                record=record,
             ))
     return results, problems
 
 
-def _finishes(tournament: dict[str, Any], loaded: dict[str, Any]) -> list[tuple[dict[str, Any], str, Finish]]:
+def _finishes(
+    tournament: dict[str, Any], loaded: dict[str, Any],
+) -> list[tuple[dict[str, Any], str, Finish, int, MatchRecord | None]]:
+    """Each entry with a finish: its category, how many were drawn there, and what its matches say."""
     tid = int(tournament["id"])
     entries = [row for row in loaded["entries"] if int(row["tournament_id"]) == tid]
     labels = _labels(tid, loaded)
     if int(tournament.get("results_external") or 0) == 1:
         bands = {int(row["player_id"]): str(row["band"] or "") for row in loaded["placings"] if int(row["tournament_id"]) == tid}
-        return [
-            (entry, _category(tid, loaded, entry, labels), Finish(None, bands[int(entry["id"])], None))
-            for entry in entries if bands.get(int(entry["id"]))
-        ]
+        placed = [(entry, _category(tid, loaded, entry, labels)) for entry in entries if bands.get(int(entry["id"]))]
+        sizes = Counter(category for _entry, category in placed)
+        return [(entry, category, Finish(None, bands[int(entry["id"])], None), sizes[category], None) for entry, category in placed]
     bracket = bracket_for(tournament, loaded)
-    known: dict[str, tuple[dict[int, str], dict[int, int]]] = {}
-    found = []
+    known: dict[str, tuple[dict[int, str], dict[int, int], dict[int, MatchRecord]]] = {}
+    drawn = []
     for entry in entries:
         entrant = _entrant_of_player(loaded, int(entry["id"]))
         category = _category(tid, loaded, entry, labels)
-        if not entrant or not category:
-            continue  # entered, but never drawn into a singles category
+        if entrant and category:  # otherwise entered, but never drawn into a singles category
+            drawn.append((entry, entrant, category))
+    sizes = Counter(category for _entry, _entrant, category in drawn)
+    found: list[tuple[dict[str, Any], str, Finish, int, MatchRecord | None]] = []
+    for entry, entrant, category in drawn:
         if category not in known:
             reached = rounds_reached(bracket, category)
-            known[category] = (reached, group_places(bracket, category, reached))
-        rounds, in_group = known[category]
+            known[category] = (reached, group_places(bracket, category, reached), match_records(bracket, category))
+        rounds, in_group, records = known[category]
         _medal, _phase, place = played_finish(bracket, _subject(entry, {entrant}, category))
         finish = Finish(place, rounds.get(entrant), in_group.get(entrant))
         if finish != Finish(None, None, None):
-            found.append((entry, category, finish))
+            found.append((entry, category, finish, sizes[category], records.get(entrant, MatchRecord(False, False, False))))
     return found
 
 

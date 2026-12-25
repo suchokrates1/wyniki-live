@@ -102,7 +102,7 @@ test('rules are edited and saved whole; unsaved ones are not used', async ({ pag
   expect(sent.at(-1).body.rules).toEqual(wanted);
 });
 
-test('yearly limits of a tier are set, explained and saved; empty ones stay out', async ({ page }) => {
+test('limits of a tier and points without a win are set, explained and saved; empty ones stay out', async ({ page }) => {
   const sent = await openRanking(page);
   await page.locator('summary').filter({ hasText: 'Big events' }).click();
   const box = page.locator('details').filter({ hasText: 'Big events' });
@@ -110,11 +110,21 @@ test('yearly limits of a tier are set, explained and saved; empty ones stay out'
   await expect(home).toHaveAccessibleDescription('Turnieje za granicą nie wchodzą do tego limitu.');
   await home.fill('1');
   await box.getByRole('textbox', { name: 'Ile turniejów jednego kraju na rok' }).fill('3');
+  await box.getByRole('textbox', { name: 'Ile osób w kategorii co najmniej' }).fill('5');
+  const beyond = box.getByLabel('Liczy się dodatkowo, ponad limit najlepszych wyników łącznie');
+  await expect(beyond).toBeHidden();
+  await page.getByLabel('Ile najlepszych wyników łącznie').fill('6');
+  await beyond.check();
+  const none = box.getByRole('group', { name: 'Kto nie wygrał żadnego meczu' });
+  await none.getByLabel('Grał i przegrał').fill('1,5');
+  await none.getByLabel('Nie rozegrał żadnego meczu').fill('0');
+  await none.getByLabel('Wygrana walkowerem to też wygrana').uncheck();
   await check(page);
   await page.getByRole('button', { name: 'Zapisz zasady' }).click();
   await expect(page.getByText('zapisane 03.12.2026')).toBeVisible();
   const wanted = structuredClone(RULES);
-  Object.assign(wanted.tiers[1000], { home_best_per_year: 1, events_per_country_year: 3 });
+  Object.assign(wanted.tiers[1000], { home_best_per_year: 1, events_per_country_year: 3, min_entries: 5, beyond_total: true, no_win: { points: 1.5, without_play: 0, walkover_wins: false } });
+  wanted.best_total = 6;
   expect(sent.at(-1).body.rules).toEqual(wanted);
 });
 

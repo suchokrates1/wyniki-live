@@ -146,14 +146,15 @@
                 <label class="adm-field__label" :for="'rk-tier-' + tier.key + '-best'">Ile wyników tej rangi</label>
                 <input class="adm-input" :id="'rk-tier-' + tier.key + '-best'" inputmode="numeric" x-model="tier.best" placeholder="wszystkie">
               </div>
-              <template x-for="limit in rkYearlyLimits" :key="limit.key">
+              <template x-for="limit in rkTierLimits" :key="limit.key">
                 <div class="adm-field">
                   <label class="adm-field__label" :for="'rk-tier-' + tier.key + '-' + limit.key" x-text="limit.label"></label>
-                  <input class="adm-input" :id="'rk-tier-' + tier.key + '-' + limit.key" inputmode="numeric" x-model="tier.yearly[limit.key]" placeholder="bez limitu" :aria-describedby="'rk-tier-' + tier.key + '-' + limit.key + '-hint'">
+                  <input class="adm-input" :id="'rk-tier-' + tier.key + '-' + limit.key" inputmode="numeric" x-model="tier.limits[limit.key]" placeholder="bez limitu" :aria-describedby="'rk-tier-' + tier.key + '-' + limit.key + '-hint'">
                   <span class="adm-field__hint" :id="'rk-tier-' + tier.key + '-' + limit.key + '-hint'" x-text="limit.hint"></span>
                 </div>
               </template>
             </div>
+            <label class="rk-check" x-show="String(rkDraft.bestTotal).trim() || tier.beyond"><input type="checkbox" x-model="tier.beyond"><span>Liczy się dodatkowo, ponad limit najlepszych wyników łącznie</span></label>
             <fieldset class="rk-set">
               <legend>Punkty za rundę</legend>
               <div class="rk-rounds">
@@ -170,6 +171,21 @@
               <textarea class="adm-input rk-places" rows="2" :id="'rk-tier-' + tier.key + '-place'" x-model="tier.place" :aria-describedby="'rk-tier-' + tier.key + '-hint'"></textarea>
               <span class="adm-field__hint" :id="'rk-tier-' + tier.key + '-hint'">Oddziel przecinkami, ułamki pisz z kropką. Wpisane: <span x-text="rkPlaceCount(tier)"></span>.</span>
             </div>
+            <fieldset class="rk-set">
+              <legend>Kto nie wygrał żadnego meczu</legend>
+              <p class="adm-card__hint">Stałe punkty zamiast punktów za rundę lub miejsce. Puste pola: punkty jak dla innych.</p>
+              <div class="adm-grid">
+                <div class="adm-field">
+                  <label class="adm-field__label" :for="'rk-tier-' + tier.key + '-no-win'">Grał i przegrał</label>
+                  <input class="adm-input" :id="'rk-tier-' + tier.key + '-no-win'" inputmode="decimal" x-model="tier.noWin.points">
+                </div>
+                <div class="adm-field">
+                  <label class="adm-field__label" :for="'rk-tier-' + tier.key + '-without'">Nie rozegrał żadnego meczu</label>
+                  <input class="adm-input" :id="'rk-tier-' + tier.key + '-without'" inputmode="decimal" x-model="tier.noWin.without">
+                </div>
+              </div>
+              <label class="rk-check"><input type="checkbox" x-model="tier.noWin.walkover"><span>Wygrana walkowerem to też wygrana</span></label>
+            </fieldset>
             <p class="adm-card__hint" x-show="tier.sources">Ta ranga ma własną kolejność źródeł punktów: <span x-text="(tier.sources || []).map((name) => rkSources.find((item) => item.value === name)?.label || name).join(', potem ')"></span>. <button type="button" class="adm-link rk-goto" @click="tier.sources = null">Użyj wspólnej</button></p>
             <button type="button" class="adm-btn adm-btn--danger" @click="removeRankingTier(tier)">Usuń rangę<span class="sr-only" x-text="' ' + tier.label"></span></button>
           </details>

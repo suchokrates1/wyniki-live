@@ -56,10 +56,11 @@ def choose_counted(results: list[ScoredResult], rules: Rules) -> set[tuple[str, 
     for item in eligible:
         by_tier.setdefault(item.tier, []).append(item)
     kept: list[ScoredResult] = []
+    beyond: list[ScoredResult] = []
     for tier_code, items in by_tier.items():
         tier = rules.tiers[tier_code]
-        kept.extend(_best_of_years(sorted(items, key=result_sort_key), tier)[:tier.best])
+        (beyond if tier.beyond_total else kept).extend(_best_of_years(sorted(items, key=result_sort_key), tier)[:tier.best])
     kept.sort(key=result_sort_key)
     if rules.best_total is not None:
         kept = kept[: rules.best_total]
-    return {(item.tournament_key, item.draw) for item in kept}
+    return {(item.tournament_key, item.draw) for item in [*kept, *beyond]}

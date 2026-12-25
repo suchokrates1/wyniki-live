@@ -11,7 +11,7 @@ const RULES = {
   window: { type: 'rolling', weeks: 52 },
   tiers: {
     SMALL: { label: 'Small events', points: { round: { W: 40, F: 20.5 } }, best: null },
-    BIG: { label: 'Big events', points: { round: { W: 90, F: 70 }, place: [90, 70, 40.25] }, best: 2, sources: ['round'], best_per_year: 2, home_best_per_year: 1, events_per_country_year: 3 },
+    BIG: { label: 'Big events', points: { round: { W: 90, F: 70 }, place: [90, 70, 40.25] }, best: 2, sources: ['round'], best_per_year: 2, home_best_per_year: 1, events_per_country_year: 3, min_entries: 5, beyond_total: true, no_win: { points: 1, without_play: 0, walkover_wins: false } },
   },
   sources: ['place', 'round', 'group_place'],
   group_places: { 3: 12, 4: 16 },
@@ -32,6 +32,16 @@ test('rules survive the form unchanged', () => {
 
 test('the tier worth most comes first, whatever order the server sent', () => {
   assert.deepEqual(rulesToDraft(RULES).tiers.map((tier) => tier.code), ['BIG', 'SMALL']);
+});
+
+test('a half-filled pair of fixed points goes to the server, an empty one stays out', () => {
+  const draft = rulesToDraft(RULES);
+  draft.tiers[1].noWin.points = '1';
+  assert.deepEqual(draftToRules(draft).tiers.SMALL.no_win, { points: 1, without_play: '', walkover_wins: true });
+  draft.tiers[1].noWin.points = ' ';
+  assert.equal('no_win' in draftToRules(draft).tiers.SMALL, false);
+  const off = { ...RULES, tiers: { SMALL: { ...RULES.tiers.SMALL, beyond_total: false } } };
+  assert.ok(draftFromFile(JSON.stringify(off)));
 });
 
 test('a file the form cannot hold whole is refused, not trimmed', () => {
@@ -55,6 +65,7 @@ test('a problem from the server points at its field', () => {
   assert.deepEqual(rulePlace('tiers.BIG.points.round.F', tiers), { label: 'Ranga Big events, Finał', field: `rk-tier-${big}-F` });
   assert.deepEqual(rulePlace('tiers.BIG.points.place[2]', tiers), { label: 'Ranga Big events, punkty za miejsca, 3. miejsce', field: `rk-tier-${big}-place` });
   assert.deepEqual(rulePlace('tiers.BIG.home_best_per_year', tiers), { label: 'Ranga Big events, ile wyników na rok we własnym kraju', field: `rk-tier-${big}-home_best_per_year` });
+  assert.equal(rulePlace('tiers.BIG.no_win.points', tiers).field, `rk-tier-${big}-no-win`);
   assert.equal(rulePlace('tiers', []).field, 'rk-add-tier');
   assert.equal(rulePlace('window.weeks', tiers).field, 'rk-window');
   assert.equal(ruleMessage('must be at most 156'), 'najwyżej 156');

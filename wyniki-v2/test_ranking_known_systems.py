@@ -8,10 +8,11 @@ from pathlib import Path
 import pytest
 
 from test_ranking_engine_helpers import result
-from wyniki.services.ranking_engine import compute_ranking, parse_rules
+from wyniki.services.ranking_engine import MatchRecord, compute_ranking, parse_rules
 
 EXAMPLES = Path(__file__).parent / "docs" / "ranking-examples"
 TODAY = date(2026, 12, 1)
+WON, LOST = MatchRecord(True, True, False), MatchRecord(True, False, False)
 
 
 def _rows(name, results):
@@ -25,7 +26,7 @@ def _rows(name, results):
 def _season(player, finishes):
     """One tournament a fortnight, newest first: (tier, {"round": ...} or {"place": ...})."""
     return [
-        result(player, key=f"t{index}", name=f"Open {index}", when=TODAY - timedelta(weeks=2 * index), tier=tier, **finish)
+        result(player, key=f"t{index}", name=f"Open {index}", when=TODAY - timedelta(weeks=2 * index), tier=tier, **{"record": WON, "size": 32, **finish})
         for index, (tier, finish) in enumerate(finishes)
     ]
 
@@ -59,7 +60,19 @@ def test_pzt_counts_six_and_a_played_third_place_is_the_rounded_average():
     assert _rows("pzt-singles-2026", _season(1, finishes)) == [(1, 1, 249, 6)]
 
 
+def test_a_first_match_lost_and_a_small_draw():
+    def points(name, tier, **finish):
+        return [row[2] for row in _rows(name, _season(1, [(tier, finish)]))]
+
+    assert points("wta-singles-2025", "GS", round="R32", record=LOST) == [10]  # after a bye: first-round points
+    assert points("lta-open-singles", "G3", place=8, record=LOST) == []
+    assert points("lta-open-singles", "G3", place=1, size=4) == [] and points("lta-open-singles", "G3", place=1, size=5) == [1000]
+    assert points("pzt-singles-2026", "4A", round="QF", record=LOST) == [1]
+    assert points("pzt-singles-2026", "7", round="QF", record=LOST) == [0.5]
+    assert points("pzt-singles-2026", "2", round="W", size=7) == [] and points("pzt-singles-2026", "4A", round="W", size=7) == [48]
+
+
 def test_an_old_result_leaves_all_three():
     for name, tier in (("wta-singles-2025", "GS"), ("lta-open-singles", "G1"), ("pzt-singles-2026", "1")):
-        old = [result(1, key="old", name="Old Open", when=TODAY - timedelta(weeks=52), tier=tier, round="W")]
+        old = [result(1, key="old", name="Old Open", when=TODAY - timedelta(weeks=52), tier=tier, round="W", record=WON, size=32)]
         assert _rows(name, old) == []

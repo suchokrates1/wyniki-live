@@ -16,9 +16,7 @@ test that one engine can hold different systems, and they can be loaded in the a
 |---|---|---|---|
 | A tier's surplus results may still count in a shared pool ("best 6 of these, then best 7 of the rest") | yes | | |
 | A result that must count even when it is poor or zero | yes | | |
-| A bonus tournament on top of the limit | Finals | | team championships |
-| Fixed points for losing the first match | byes | | 1 point |
-| Smallest field that counts | | 5 | 8 or 4 |
+| Points for each match won, which the bonus tournaments use | Finals | | team championships |
 | Points for qualifying or a consolation draw added to the main draw | qualifying | one of them | both |
 | Other points when the event is a round robin of the same tier | | | yes |
 | Doubles as part of the sum | | 25% | juniors 50% |
@@ -28,3 +26,9 @@ test that one engine can hold different systems, and they can be loaded in the a
 | Round of 128 | yes | | |
 
 Until then `wta-singles-2025.json` counts the best 18 of all results, the closest the engine can get.
+
+## What was simplified
+
+- PZT gives 1 point for a first match won by walkover in ranks 5 to 7 and treats the next ones as
+  wins; here none of them is a win. A smallest field of 8 is written for ranks 2 and 3, of 4 for 4 and 5.
+- The WTA pays first-round points for a first match lost after a bye: `no_win` says it.

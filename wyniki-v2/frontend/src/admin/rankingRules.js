@@ -17,10 +17,11 @@ export const TIE_BREAKS = [
 ];
 export const ORDER_LABELS = ['Najpierw', 'Potem', 'Następnie', 'Na końcu'];
 
-export const YEARLY_LIMITS = [
+export const TIER_LIMITS = [
   { key: 'best_per_year', label: 'Ile wyników na rok', hint: 'Najlepsze z każdego roku.' },
   { key: 'home_best_per_year', label: 'Ile wyników na rok we własnym kraju', hint: 'Turnieje za granicą nie wchodzą do tego limitu.' },
   { key: 'events_per_country_year', label: 'Ile turniejów jednego kraju na rok', hint: 'Gdy będzie więcej, zobaczysz ostrzeżenie. Punkty zostają.' },
+  { key: 'min_entries', label: 'Ile osób w kategorii co najmniej', hint: 'Gdy jest mniej, nikt nie dostaje punktów.' },
 ];
 
 const GROUP_ROWS = [1, 2, 3, 4, 5, 6];
@@ -48,7 +49,10 @@ export function emptyTier(code = '', tier = {}) {
     code,
     label: text(tier.label),
     best: text(tier.best),
-    yearly: Object.fromEntries(YEARLY_LIMITS.map(({ key }) => [key, text(tier[key])])),
+    limits: Object.fromEntries(TIER_LIMITS.map(({ key }) => [key, text(tier[key])])),
+    beyond: Boolean(tier.beyond_total),
+    beyondGiven: tier.beyond_total !== undefined,
+    noWin: { points: text(tier.no_win?.points), without: text(tier.no_win?.without_play), walkover: tier.no_win?.walkover_wins ?? true },
     round: Object.fromEntries(ROUNDS.map((round) => [round.code, text(tier.points?.round?.[round.code])])),
     place: (tier.points?.place || []).join(', '),
     sources: tier.sources ? [...tier.sources] : null,
@@ -88,7 +92,10 @@ function tierRules(tier) {
     label: tier.label.trim(),
     points: { ...(Object.keys(round).length ? { round } : {}), ...(place.length ? { place } : {}) },
     best: String(tier.best).trim() ? fieldNumber(tier.best) : null,
-    ...Object.fromEntries(YEARLY_LIMITS.filter(({ key }) => String(tier.yearly[key]).trim()).map(({ key }) => [key, fieldNumber(tier.yearly[key])])),
+    ...Object.fromEntries(TIER_LIMITS.filter(({ key }) => String(tier.limits[key]).trim()).map(({ key }) => [key, fieldNumber(tier.limits[key])])),
+    ...(tier.beyond || tier.beyondGiven ? { beyond_total: tier.beyond } : {}),
+    ...(`${tier.noWin.points}${tier.noWin.without}`.trim()
+      ? { no_win: { points: fieldNumber(tier.noWin.points), without_play: fieldNumber(tier.noWin.without), walkover_wins: tier.noWin.walkover } } : {}),
     ...(tier.sources ? { sources: [...tier.sources] } : {}),
   };
 }
@@ -171,8 +178,10 @@ export function rulePlace(path, tiers) {
     if (place) return { label: `${name}, punkty za miejsca${place[1] ? `, ${Number(place[1]) + 1}. miejsce` : ''}`, field: `${base}-place` };
     if (rest.startsWith('points')) return { label: `${name}, punkty`, field: `${base}-W` };
     if (rest === 'best') return { label: `${name}, ile wyników`, field: `${base}-best` };
-    const yearly = YEARLY_LIMITS.find(({ key }) => rest === key);
-    if (yearly) return { label: `${name}, ${yearly.label.toLowerCase()}`, field: `${base}-${yearly.key}` };
+    const limit = TIER_LIMITS.find(({ key }) => rest === key);
+    if (limit) return { label: `${name}, ${limit.label.toLowerCase()}`, field: `${base}-${limit.key}` };
+    if (rest === 'no_win.without_play') return { label: `${name}, punkty bez rozegranego meczu`, field: `${base}-without` };
+    if (rest.startsWith('no_win')) return { label: `${name}, punkty za same porażki`, field: `${base}-no-win` };
     if (rest === 'label') return { label: `${name}, nazwa`, field: `${base}-label` };
     return { label: name, field: `${base}-code` };
   }

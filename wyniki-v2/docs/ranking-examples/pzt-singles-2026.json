@@ -84,7 +84,12 @@
      1
     ]
    },
-   "best": null
+   "best": null,
+   "no_win": {
+    "points": 1,
+    "without_play": 0,
+    "walkover_wins": true
+   }
   },
   "2": {
    "label": "Ranga 2",
@@ -165,7 +170,13 @@
      1
     ]
    },
-   "best": null
+   "best": null,
+   "no_win": {
+    "points": 1,
+    "without_play": 0,
+    "walkover_wins": true
+   },
+   "min_entries": 8
   },
   "3": {
    "label": "Ranga 3",
@@ -246,7 +257,13 @@
      1
     ]
    },
-   "best": null
+   "best": null,
+   "no_win": {
+    "points": 1,
+    "without_play": 0,
+    "walkover_wins": true
+   },
+   "min_entries": 8
   },
   "4A": {
    "label": "Ranga 4A",
@@ -327,7 +344,13 @@
      1
     ]
    },
-   "best": null
+   "best": null,
+   "no_win": {
+    "points": 1,
+    "without_play": 0,
+    "walkover_wins": true
+   },
+   "min_entries": 4
   },
   "4B": {
    "label": "Ranga 4B",
@@ -408,7 +431,13 @@
      1
     ]
    },
-   "best": null
+   "best": null,
+   "no_win": {
+    "points": 1,
+    "without_play": 0,
+    "walkover_wins": true
+   },
+   "min_entries": 4
   },
   "4C": {
    "label": "Ranga 4C",
@@ -489,7 +518,13 @@
      1
     ]
    },
-   "best": null
+   "best": null,
+   "no_win": {
+    "points": 1,
+    "without_play": 0,
+    "walkover_wins": true
+   },
+   "min_entries": 4
   },
   "5A": {
    "label": "Ranga 5A",
@@ -570,7 +605,13 @@
      1
     ]
    },
-   "best": null
+   "best": null,
+   "no_win": {
+    "points": 1,
+    "without_play": 0,
+    "walkover_wins": false
+   },
+   "min_entries": 4
   },
   "5B": {
    "label": "Ranga 5B",
@@ -651,7 +692,13 @@
      1
     ]
    },
-   "best": null
+   "best": null,
+   "no_win": {
+    "points": 1,
+    "without_play": 0,
+    "walkover_wins": false
+   },
+   "min_entries": 4
   },
   "5C": {
    "label": "Ranga 5C",
@@ -732,7 +779,13 @@
      1
     ]
    },
-   "best": null
+   "best": null,
+   "no_win": {
+    "points": 1,
+    "without_play": 0,
+    "walkover_wins": false
+   },
+   "min_entries": 4
   },
   "6": {
    "label": "Ranga 6",
@@ -763,7 +816,12 @@
      1
     ]
    },
-   "best": null
+   "best": null,
+   "no_win": {
+    "points": 1,
+    "without_play": 0,
+    "walkover_wins": false
+   }
   },
   "7": {
    "label": "Ranga 7",
@@ -794,7 +852,12 @@
      0.5
     ]
    },
-   "best": null
+   "best": null,
+   "no_win": {
+    "points": 0.5,
+    "without_play": 0,
+    "walkover_wins": false
+   }
   }
  },
  "sources": [

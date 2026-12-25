@@ -8,8 +8,14 @@ from pathlib import Path
 import pytest
 
 from test_ranking_engine_helpers import rules_dict
-from wyniki.services.ranking_engine import Finish
+from wyniki.services.ranking_engine import Finish, MatchRecord
 from wyniki.services.ranking_results import group_places, results_of_series
+
+
+def _played(first, second, winner, *, phase="Grupowa", reason="normal", sets=(2, 0)):
+    return {"id": first * 10 + second, "tournament_id": 7, "status": "finished", "phase": phase, "finish_reason": reason,
+            "entrant1_id": first, "entrant2_id": second, "winner_entrant_id": winner, "winner_name": "", "player1_name": f"P{first}",
+            "player2_name": f"P{second}", "player1_sets": sets[0], "player2_sets": sets[1], "sets_history": ""}
 
 
 def _script():
@@ -71,6 +77,28 @@ def test_rounds_places_and_group_places_of_a_drawn_tournament():
     assert [(found[n].country, found[n].host_country) for n in (501, 503)] == [("SE", "NO"), ("", "NO")]
     # the sixth is not in the player database: said aloud, not dropped in silence
     assert [str(item) for item in problems] == ["P6 in Hill Open is not linked to the player database"]
+
+
+def test_a_consolation_match_between_group_members_is_not_in_the_group_table():
+    loaded = _loaded()
+    loaded["knockout"] = []
+    loaded["matches"] = [_played(1, 2, 1), _played(2, 5, 2), _played(1, 5, 1)]
+    before = {item.global_player_id: item.finish.group_place for item in results_of_series(loaded, {7})[0]}
+    assert before[501] == 1 and before[502] == 2 and before[505] == 3
+    loaded["matches"] += [{**_played(5, 2, 5, phase=f"B1 Women — Consolation {name}"), "id": 90 + index}
+                          for index, name in enumerate(("Finał", "Półfinał"))]
+    assert {item.global_player_id: item.finish.group_place for item in results_of_series(loaded, {7})[0]} == before
+
+
+def test_what_the_matches_say_about_each_player():
+    loaded = _loaded()
+    loaded["matches"] = [_played(1, 2, 1), _played(2, 5, None, sets=(0, 2)), _played(3, 4, 4, reason="walkover", sets=(0, 0))]
+    found = {item.global_player_id: item for item in results_of_series(loaded, {7})[0]}
+    assert found[501].record == MatchRecord(True, True, False)
+    assert found[502].record == MatchRecord(True, False, False)  # lost in the group and in the semifinal
+    assert found[504].record == MatchRecord(True, False, True)
+    assert found[505].record == MatchRecord(True, True, False)  # no winner written, the sets say it
+    assert {item.draw_size for item in found.values()} == {6}
 
 
 @pytest.fixture()

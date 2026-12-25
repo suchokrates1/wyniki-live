@@ -84,7 +84,13 @@
      400
     ]
    },
-   "best": null
+   "best": null,
+   "min_entries": 5,
+   "no_win": {
+    "points": 0,
+    "without_play": 0,
+    "walkover_wins": false
+   }
   },
   "G1": {
    "label": "Grade 1",
@@ -165,7 +171,13 @@
      400
     ]
    },
-   "best": null
+   "best": null,
+   "min_entries": 5,
+   "no_win": {
+    "points": 0,
+    "without_play": 0,
+    "walkover_wins": false
+   }
   },
   "G2": {
    "label": "Grade 2",
@@ -246,7 +258,13 @@
      300
     ]
    },
-   "best": null
+   "best": null,
+   "min_entries": 5,
+   "no_win": {
+    "points": 0,
+    "without_play": 0,
+    "walkover_wins": false
+   }
   },
   "G3": {
    "label": "Grade 3",
@@ -327,7 +345,13 @@
      100
     ]
    },
-   "best": null
+   "best": null,
+   "min_entries": 5,
+   "no_win": {
+    "points": 0,
+    "without_play": 0,
+    "walkover_wins": false
+   }
   },
   "G4": {
    "label": "Grade 4",
@@ -408,7 +432,13 @@
      48
     ]
    },
-   "best": null
+   "best": null,
+   "min_entries": 5,
+   "no_win": {
+    "points": 0,
+    "without_play": 0,
+    "walkover_wins": false
+   }
   },
   "G5": {
    "label": "Grade 5",
@@ -489,7 +519,13 @@
      20
     ]
    },
-   "best": null
+   "best": null,
+   "min_entries": 5,
+   "no_win": {
+    "points": 0,
+    "without_play": 0,
+    "walkover_wins": false
+   }
   }
  },
  "sources": [

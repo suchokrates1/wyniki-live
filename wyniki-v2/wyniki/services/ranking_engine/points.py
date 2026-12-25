@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from .types import Finish, Rules, Tier
+from .types import Finish, MatchRecord, Rules, Tier
 
 # Place bands used only by the place_as_round source, best first.
 _PLACE_ROUNDS = (
@@ -42,6 +42,15 @@ def points_for(
         if value is not None:
             return value
     return None
+
+
+def points_without_win(record: MatchRecord | None, tier: Tier) -> Decimal | None:
+    """The fixed points of a player who won nothing, or None when the finish decides."""
+    if tier.no_win is None or record is None:
+        return None
+    if record.won or (record.walkover_won and tier.no_win.walkover_wins):
+        return None
+    return tier.no_win.points if record.played else tier.no_win.without_play
 
 
 def _from_source(

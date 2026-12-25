@@ -57,6 +57,15 @@ Three optional limits of a tier work on calendar years, each a whole number of a
 
 They apply first, then `best`, then `best_total`.
 
+Three more, also optional and per tier:
+
+- `min_entries`: a draw with fewer players gives nobody points.
+- `no_win`: `{"points": 1, "without_play": 0, "walkover_wins": true}`, fixed points for a player
+  who won no match, in place of the round or place. `without_play` is for a player whose only
+  matches were walkovers. Groups, the main draw and placement matches count, a consolation draw
+  does not. A tournament without matches keeps the usual points and is named as a problem.
+- `beyond_total`: when true, results of the tier count on top of `best_total`.
+
 Points are numbers of at least 0 with at most two decimals, and they must not rise from a
 better finish to a worse one. `place[0]` is first place. Rounds are `W`, `F`, `SF`, `QF`,
 `R16`, `R32`, `R64`, `Q`.

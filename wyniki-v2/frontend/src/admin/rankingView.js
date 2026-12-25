@@ -4,9 +4,10 @@
  */
 import { adminFetch } from './auth.js';
 import { pluralPl } from './plural.js';
+import { categoryName, problemText } from './rankingProblems.js';
 import {
   codeProblems, draftFromFile, draftToRules, emptyTier, ORDER_LABELS, placeList, ROUNDS, ruleMessage, rulePlace,
-  rulesToDraft, sameRules, SOURCES, TIE_BREAKS, usesGroupPlace, YEARLY_LIMITS,
+  rulesToDraft, sameRules, SOURCES, TIE_BREAKS, usesGroupPlace, TIER_LIMITS,
 } from './rankingRules.js';
 import { dateRange } from '../organizer/route.js';
 
@@ -17,31 +18,7 @@ const ERRORS = {
   'The ranking has changed since the preview': 'Wyniki albo zasady zmieniły się od przeliczenia. Przelicz ranking jeszcze raz.',
   'The ranking is empty': 'Ranking jest pusty, więc nie ma czego opublikować.',
 };
-const SEX = { K: 'Kobiety', M: 'Mężczyźni' };
-
-export const categoryName = (code) => `${SEX[String(code).slice(-1)] || ''} ${String(code).slice(0, -1)}`.trim();
 const people = (count) => `${count} ${pluralPl(count, 'osoba', 'osoby', 'osób')}`;
-
-/** What could not be scored, and what to do about it. */
-export function problemText(problem) {
-  const who = problem.player || 'Zawodnik bez nazwy';
-  const where = `${problem.tournament}${problem.draw ? ` (${categoryName(problem.draw)})` : ''}`;
-  return {
-    duplicate: `${who}: dwa wyniki w jednej kategorii, ${where}. Żaden z nich nie jest pewny.`,
-    unknown_tier: problem.value
-      ? `${where}: ranga „${problem.value}” nie istnieje w zasadach. Wybierz inną w części Turnieje.`
-      : `${where}: turniej nie ma rangi. Wybierz ją w części Turnieje.`,
-    unknown_class: `${who}: nieznana kategoria wzroku „${problem.value}”.`,
-    unknown_gender: `${who}: brak płci w bazie zawodników.`,
-    no_source: `${who}, ${where}: zasady nie mówią, ile punktów dać za ten wynik.`,
-    no_newest_category: `${who}: nie wiadomo, która kategoria jest najnowsza.`,
-    no_date: `${where}: turniej nie ma daty.`,
-    too_many_events: `Za dużo turniejów jednego kraju w roku (${String(problem.value || '').replace('>', 'przy limicie')}): ${problem.tournament}. Zostaw „Liczy się” tylko przy właściwych.`,
-    no_host_country: `${where}: turniej nie ma kraju. Jego wyniki liczą się jak turniej we własnym kraju.`,
-    no_player_country: `${who}, ${where}: brak kraju zawodnika. Wynik liczy się jak turniej we własnym kraju.`,
-    not_linked: `${who}, ${where}: brak powiązania z bazą zawodników.`,
-  }[problem.code] || `${who}, ${where}: nie udało się policzyć punktów.`;
-}
 
 export function moveText(row) {
   if (!row.previous_place) return 'nowy';
@@ -72,7 +49,7 @@ export function createRankingView() {
     rkRounds: ROUNDS,
     rkSources: SOURCES,
     rkTieBreaks: TIE_BREAKS,
-    rkYearlyLimits: YEARLY_LIMITS,
+    rkTierLimits: TIER_LIMITS,
     rkOrderLabels: ORDER_LABELS,
     rkCategoryName: categoryName,
     rkProblemText: problemText,

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { categoryName, moveText, problemText, today } from './rankingView.js';
+import { categoryName, problemText } from './rankingProblems.js';
+import { moveText, today } from './rankingView.js';
 
 test('a category code reads as words', () => {
   assert.equal(categoryName('B1K'), 'Kobiety B1');

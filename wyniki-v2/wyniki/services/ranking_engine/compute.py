@@ -7,8 +7,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from .home_limits import counts_as_home, country_problems
-from .close_up import scoring_places, unscored_by_rules
+from .home_limits import country_problems
 from .numbers import emit_points
 from .payload import (
     assign_places,
@@ -17,7 +16,7 @@ from .payload import (
     result_rows,
     season_points_for,
 )
-from .points import points_for
+from .scoring import score_window
 from .selection import ScoredResult, choose_counted
 from .types import (
     CATEGORY_CODES,
@@ -43,7 +42,7 @@ def compute_ranking(
     windowed = [item for item in snapshot if in_window(item.date, rules.window, as_of)]
     duplicates = _duplicate_keys(windowed, problems)
     unknown_tiers = _unknown_tiers(windowed, rules, problems)
-    scored = _score_window(windowed, rules, duplicates, unknown_tiers, problems)
+    scored = score_window(windowed, rules, duplicates, unknown_tiers, problems)
     problems.extend(country_problems(windowed, rules))
     by_player_category = _place_in_categories(snapshot, scored, rules, as_of, problems)
     payload = empty_payload(seasons_touched(rules.window, as_of))
@@ -79,72 +78,6 @@ def _unknown_tiers(windowed: list[PlayerResult], rules: Rules, problems: list[Pr
         tier = next(item.tier for item in windowed if item.tournament_key == key)
         problems.append(Problem("unknown_tier", unknown[key], value=tier))
     return set(unknown)
-
-
-def _score_window(
-    windowed: list[PlayerResult],
-    rules: Rules,
-    duplicates: set[tuple[int, str, str]],
-    unknown_tiers: set[str],
-    problems: list[Problem],
-) -> list[tuple[PlayerResult, ScoredResult]]:
-    by_draw: dict[tuple[str, str], list[PlayerResult]] = defaultdict(list)
-    for item in windowed:
-        by_draw[(item.tournament_key, item.draw)].append(item)
-    scored: list[tuple[PlayerResult, ScoredResult]] = []
-    for draw_key in sorted(by_draw):
-        group = by_draw[draw_key]
-        places = scoring_places(group, rules)
-        for item, scoring_place in zip(group, places):
-            scored.append((item, _score_one(item, scoring_place, rules, duplicates, unknown_tiers, problems)))
-    return scored
-
-
-def _score_one(
-    item: PlayerResult,
-    scoring_place: int | None,
-    rules: Rules,
-    duplicates: set[tuple[int, str, str]],
-    unknown_tiers: set[str],
-    problems: list[Problem],
-) -> ScoredResult:
-    points: Decimal | None
-    eligible = False
-    known_person = item.player_class in SIGHT_CLASSES and item.gender in GENDERS
-    if not known_person:
-        if item.player_class not in SIGHT_CLASSES:
-            problems.append(Problem("unknown_class", player_id=item.global_player_id, value=item.player_class))
-        if item.gender not in GENDERS:
-            problems.append(Problem("unknown_gender", player_id=item.global_player_id, value=item.gender))
-        points = None
-    elif (item.global_player_id, item.tournament_key, item.draw) in duplicates:
-        points = None
-    elif item.tournament_key in unknown_tiers:
-        points = None
-    elif unscored_by_rules(item, rules):
-        points = Decimal(0)
-    else:
-        tier = rules.tiers[item.tier]
-        value = points_for(item.finish, tier, rules, scoring_place=scoring_place)
-        if value is None:
-            problems.append(Problem("no_source", item.name, item.draw, item.global_player_id))
-            points = None
-        else:
-            points = value
-            eligible = True
-    return ScoredResult(
-        global_player_id=item.global_player_id,
-        tournament_key=item.tournament_key,
-        tournament_id=item.tournament_id,
-        name=item.name,
-        date=item.date,
-        tier=item.tier,
-        draw=item.draw,
-        place=item.finish.place,
-        points=points,
-        eligible=eligible,
-        at_home=counts_as_home(item),
-    )
 
 
 def _place_in_categories(

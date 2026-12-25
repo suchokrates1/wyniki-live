@@ -13,14 +13,12 @@ from .rules_read import (
     read_bool,
     read_choice,
     read_limit,
-    read_place_table,
     read_positive_int,
-    read_round_table,
     read_sources,
-    read_text,
     require_keys,
     unknown_keys,
 )
+from .rules_tier import read_tiers
 from .types import (
     TIE_BREAK_NAMES,
     Rules,
@@ -42,9 +40,6 @@ _TOP = (
     "class_change",
     "tie_break",
 )
-_YEARLY = ("best_per_year", "home_best_per_year", "events_per_country_year")
-_TIER = ("label", "points", "best", "sources", *_YEARLY)
-_POINTS = ("round", "place")
 
 
 def parse_rules(data: Any) -> Rules:
@@ -65,7 +60,7 @@ def parse_rules(data: Any) -> Rules:
         add(problems, "format_version", "must be 1")
     window = _read_window(document.get("window"), problems) if "window" in document else None
     sources = read_sources(document.get("sources"), "sources", problems) if "sources" in document else None
-    tiers = _read_tiers(document.get("tiers"), problems) if "tiers" in document else None
+    tiers = read_tiers(document.get("tiers"), problems) if "tiers" in document else None
     used_group = _uses_group_place(sources, tiers)
     group_places = _read_group_places(document, used_group, problems)
     best_total = read_limit(document.get("best_total"), "best_total", problems) if "best_total" in document else _missing()
@@ -132,76 +127,6 @@ def _read_window(value: Any, problems: list[str]) -> Window | None:
     add(problems, "window.type", 'must be "rolling" or "seasons"')
     unknown_keys(data, ("type", "weeks", "count"), "window", problems)
     return None
-
-
-def _read_tiers(value: Any, problems: list[str]) -> dict[str, Tier] | None:
-    data = as_object(value, "tiers", problems)
-    if data is None:
-        return None
-    if not data:
-        add(problems, "tiers", "must name at least one tier")
-        return None
-    tiers: dict[str, Tier] = {}
-    ok = True
-    for code, raw in data.items():
-        path = f"tiers.{code}"
-        if not isinstance(code, str) or not code:
-            add(problems, "tiers", "tier codes must be non-empty text")
-            ok = False
-            continue
-        if len(code) > 20 or code != code.strip():
-            add(problems, path, "a tier code has at most 20 characters and no spaces around it")
-            ok = False
-            continue
-        tier = _read_tier(str(code), raw, path, problems)
-        if tier is None:
-            ok = False
-        else:
-            tiers[str(code)] = tier
-    return tiers if ok else None
-
-
-def _read_tier(code: str, raw: Any, path: str, problems: list[str]) -> Tier | None:
-    data = as_object(raw, path, problems)
-    if data is None:
-        return None
-    unknown_keys(data, _TIER, path, problems)
-    require_keys(data, ("label", "points", "best"), path, problems)
-    label = read_text(data.get("label"), f"{path}.label", problems) if "label" in data else None
-    best = read_limit(data.get("best"), f"{path}.best", problems) if "best" in data else _missing()
-    sources = read_sources(data.get("sources"), f"{path}.sources", problems) if "sources" in data else None
-    round_points, place_points = _read_points(data.get("points"), f"{path}.points", problems) if "points" in data else (None, None)
-    yearly = {key: read_positive_int(data[key], f"{path}.{key}", problems) for key in _YEARLY if key in data}
-    if label is None or None in yearly.values() or is_bad(best) or "best" not in data or ("sources" in data and sources is None):
-        return None
-    if "points" not in data or (round_points is None and place_points is None):
-        return None
-    return Tier(
-        code=code,
-        label=label,
-        round_points=MappingProxyType(round_points) if round_points is not None else None,
-        place_points=place_points,
-        best=best if isinstance(best, int) or best is None else None,
-        sources=sources,
-        **yearly,
-    )
-
-
-def _read_points(value: Any, path: str, problems: list[str]) -> tuple[dict[str, Any] | None, tuple[Any, ...] | None]:
-    data = as_object(value, path, problems)
-    if data is None:
-        return None, None
-    unknown_keys(data, _POINTS, path, problems)
-    if "round" not in data and "place" not in data:
-        add(problems, path, "must name round or place")
-        return None, None
-    round_points = read_round_table(data["round"], f"{path}.round", problems) if "round" in data else None
-    place_points = read_place_table(data["place"], f"{path}.place", problems) if "place" in data else None
-    if "round" in data and round_points is None:
-        return None, None
-    if "place" in data and place_points is None:
-        return None, None
-    return round_points, place_points
 
 
 def _uses_group_place(sources: tuple[str, ...] | None, tiers: Mapping[str, Tier] | None) -> bool | None:
