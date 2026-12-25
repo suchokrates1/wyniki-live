@@ -3,7 +3,7 @@ import test from 'node:test';
 import { SUPPORTED_LANGUAGES } from '../i18n/locale.js';
 import { applyTranslationPatches } from '../i18n/runtime.js';
 import { TRANSLATIONS, TRANSLATION_PATCHES } from '../i18n/translations.js';
-import { movementText, searchRankingRows } from './ranking.js';
+import { movementText, searchRankingCategories, searchRankingRows } from './ranking.js';
 import { playerNameMatches } from './players.js';
 import { decideStartPage } from './startPage.js';
 
@@ -36,6 +36,10 @@ test('ranking search reuses player matching: any order and no diacritics', () =>
   };
   assert.equal(searchRankingRows(ranking, { search: 'lukasz' }).length, 1);
   assert.equal(searchRankingRows(ranking, { country: 'DE' })[0].name, 'Ada North');
+  ranking.categories.push({ code: 'B2K', rows: [{ name: 'Eve South', country: 'PL', place: 7 }, { name: 'Mia West', country: 'PL', place: 10 }] });
+  const polish = searchRankingCategories(ranking, { country: 'PL' });
+  assert.deepEqual(polish.map((item) => [item.code, item.top.map((row) => row.place)]), [['B1K', [1]], ['B2K', [7, 10]]]);
+  assert.deepEqual(searchRankingCategories(ranking, { country: 'DE' }).map((item) => item.code), ['B1K'], 'no empty headings');
 });
 
 test('the start page is decided once, and only from the bare address', () => {

@@ -59,6 +59,8 @@
   cursor: pointer;
 }
 .adm-btn:hover { background: var(--adm-surface-2); }
+.adm-btn:focus,
+.adm-btn:focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 2px; }
 /* a link dressed as a button: centred like one, no underline */
 a.adm-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box; }
 .adm-btn--primary {

@@ -22,6 +22,7 @@ export default defineConfig({
     baseURL: live || `http://127.0.0.1:${port}`,
     trace: 'retain-on-failure',
     locale: 'pl-PL',
+    contextOptions: { reducedMotion: 'reduce' }, // checks look at a page at rest; motion.spec.js turns movement on
   },
   ...(live ? {} : {
     webServer: {

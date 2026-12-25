@@ -1,24 +1,35 @@
 import { publicApi } from '../api/publicApi.js';
 import { registerCompetitorName } from '../shared/teamDisplay.js';
+import { STANDARD_CATEGORY_KEYS } from '../shared/categories.js';
 import { countedText, countedWord, countryName } from '../shared/plural.js';
+import { focusWhenDrawn } from './focusWhenDrawn.js';
+import { categoryGroups, categoryLabel } from './ranking.js';
 import {
   dedupePlayersList,
   filterPlayersList,
-  getPlayerCategoryOptions,
   getPlayerCountryOptions,
   getPlayerProfileLookupCandidates,
+  groupPlayersByCategory,
   normalizePlayerProfileMode,
   playerListName,
 } from './players.js';
+
+/** "B1K" as the ranking knows it, so both pages share buttons and headings. */
+function standardCategory(code) {
+  return { code, sight_class: code.slice(0, 2), gender: code.slice(2) };
+}
 
 export function createPlayersView() {
   return {
     allPlayers: [],
     filteredPlayers: [],
     playerSearch: '',
-    playerGender: '',
     playerCountry: '',
     playerCategory: '',
+    playerGroups: [],
+    playerHits: '',
+    playerReturn: '',
+    _playerHitsTimer: null,
     playersLoading: false,
     selectedPlayerId: null,
     playerProfile: null,
@@ -28,11 +39,12 @@ export function createPlayersView() {
 
     async fetchAllPlayers() {
       this.playersLoading = true;
+      if (this.allPlayers.length) this.restorePlayerPlace(); // the list is still here: no need to wait for the network
       try {
         const data = await publicApi.getAllPlayers();
         if (!data) {
           this.allPlayers = [];
-          this.filteredPlayers = [];
+          this.filterPlayers();
           return;
         }
         this.allPlayers = dedupePlayersList(Array.isArray(data) ? data : []);
@@ -42,9 +54,10 @@ export function createPlayersView() {
         this.filterPlayers();
       } catch {
         this.allPlayers = [];
-        this.filteredPlayers = [];
+        this.filterPlayers();
       } finally {
         this.playersLoading = false;
+        this.restorePlayerPlace();
       }
     },
 
@@ -56,18 +69,67 @@ export function createPlayersView() {
     filterPlayers() {
       this.filteredPlayers = filterPlayersList(this.allPlayers, {
         search: this.playerSearch,
-        gender: this.playerGender,
         country: this.playerCountry,
         category: this.playerCategory,
       });
+      this.playerGroups = groupPlayersByCategory(this.filteredPlayers);
+    },
+
+    playerSearchActive() {
+      return Boolean(String(this.playerSearch || '').trim() || this.playerCountry);
+    },
+
+    /** The list narrows at once; the number of results is said after a pause in typing. */
+    onPlayerFilterChange() {
+      this.filterPlayers();
+      clearTimeout(this._playerHitsTimer);
+      this._playerHitsTimer = setTimeout(() => {
+        this.playerHits = this.playerSearchActive() ? this.formatCountedHits(this.filteredPlayers.length) : '';
+      }, 400);
+    },
+
+    choosePlayerCategory(code) {
+      clearTimeout(this._playerHitsTimer);
+      this.playerSearch = '';
+      this.playerCountry = '';
+      this.playerHits = '';
+      this.playerCategory = code;
+      this.filterPlayers();
+    },
+
+    playerCategoryChosen(code) {
+      return !this.playerSearchActive() && this.playerCategory === code;
+    },
+
+    playerCategoryButtons() {
+      return categoryGroups({ categories: STANDARD_CATEGORY_KEYS.map(standardCategory) }, this.rankingText());
+    },
+
+    playerGroupLabel(key) {
+      if (!key) return this.profileText('noCategory', 'bez kategorii').replace(/^./, (letter) => letter.toUpperCase());
+      return STANDARD_CATEGORY_KEYS.includes(key)
+        ? categoryLabel(standardCategory(key), this.rankingText())
+        : this.categoryFilterOptionLabel(key);
+    },
+
+    playerHref(player) {
+      return player.global_player_id ? `#players/global/${player.global_player_id}` : `#players/local/${player.id}`;
+    },
+
+    playerLinkId(player) {
+      return `player-link-${player.global_player_id ? 'g' : 'l'}${player.global_player_id || player.id}`;
+    },
+
+    /** Back from a profile: on the player it was opened from, once. */
+    restorePlayerPlace() {
+      const id = this.playerReturn;
+      if (!id || this.selectedPlayerId || this.activeTab !== 'players') return;
+      this.playerReturn = '';
+      focusWhenDrawn(() => document.getElementById(id));
     },
 
     playerCountryOptions() {
       return getPlayerCountryOptions(this.allPlayers);
-    },
-
-    playerCategoryOptions() {
-      return getPlayerCategoryOptions(this.allPlayers);
     },
 
     openPlayerProfile(id, isGlobal = false) {
@@ -178,37 +240,5 @@ export function createPlayersView() {
       const category = bucket.category || this.profileText('noCategory', 'bez kategorii');
       return `${category} – ${names.join(', ')}`;
     },
-
-    choosePlayerGender(gender) {
-      this.playerGender = gender;
-      this.filterPlayers();
-    },
-
-    playerCountryAllLabel() {
-      return (this.tr().playerSection?.allCountries || 'Wszystkie kraje') + ' (' + this.allPlayers.length + ')';
-    },
-
-    playerCategoryAllLabel() {
-      return (this.tr().playerSection?.allCategories || 'Wszystkie kategorie') + ' (' + this.allPlayers.length + ')';
-    },
-
-    playerCountryOptionLabel(opt) {
-      return opt.code + ' (' + opt.count + ')';
-    },
-
-    playerCategoryOptionLabel(opt) {
-      return this.categoryFilterOptionLabel(opt.name) + ' (' + opt.count + ')';
-    },
-
-    playerCardAria(player) {
-      return [this.playerListName(player), player.category, this.matchesCountText(player.matches_played)].filter(Boolean).join(' – ');
-    },
-
-    playerGenderShort(player) {
-      return player.gender === 'M'
-        ? (this.tr().playerSection?.genderShortM || 'M')
-        : (this.tr().playerSection?.genderShortF || 'K');
-    },
-
   };
 }

@@ -272,4 +272,10 @@ export default {
   logLogo: "Logotipas išsaugotas",
   logLogoRemove: "Logotipas pašalintas",
   logAdmin: "Pakeitimą atliko administratorius",
+  exportTitle: "Serijos duomenys",
+  exportButton: "Atsisiųsti duomenis (CSV ir JSON)",
+  exportHint: "Šios serijos turnyrai, žaidėjai, mačai ir vietos. Gimimo datos, kontaktai ir vidinės pastabos į failą nepatenka.",
+  exportBusy: "Ruošiamas atsisiuntimas…",
+  exportDone: "Serijos failas atsisiųstas.",
+  exportFailed: "Nepavyko atsisiųsti serijos duomenų. Bandykite dar kartą.",
 };

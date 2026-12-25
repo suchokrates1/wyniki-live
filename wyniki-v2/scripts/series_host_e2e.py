@@ -37,6 +37,8 @@ def _publish_sample_ranking(database, series_id: int, tournament_id: int) -> Non
         for index in range(count):
             first = "Łukasz" if code == "B1K" and index == 0 else f"Pat{cat_index}"
             last = "Nowak" if code == "B1K" and index == 0 else f"North{index}"
+            if code == "B1K" and index == 6:  # wider than the column of a small phone
+                first, last = "Maksymiliana", "Brzęczyszczykiewicz-Konstantynopolitańczykowska"
             country = "" if code == "B1K" and index == 2 else "PL"
             entry = database.insert_player(
                 tournament_id, f"{first} {last}", sight, country,

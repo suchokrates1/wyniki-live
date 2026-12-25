@@ -1,0 +1,27 @@
+<div class="rk-country" x-data="countryFilter(countryListOf)" @click.outside="closeCountries()" @keydown.escape.stop="closeCountries(true)"
+     @focusout="$el.contains($event.relatedTarget) || closeCountries()">
+    <button type="button" :id="countryKind + '-country-button'" class="rk-country__button" :aria-controls="countryKind + '-country-popup'"
+            :aria-expanded="countryOpen ? 'true' : 'false'" :aria-label="rankingText().country + ': ' + countryChosenName()"
+            @click="countryOpen ? closeCountries() : openCountries()">
+        <span x-text="countryChosenName()"></span>
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    </button>
+    <div class="rk-country__popup" :id="countryKind + '-country-popup'" x-show="countryOpen" tabindex="-1">
+        <input type="text" :id="countryKind + '-country-input'" role="combobox" aria-autocomplete="list" aria-expanded="true" autocomplete="off" spellcheck="false"
+               :aria-controls="countryKind + '-country-list'" :aria-activedescendant="countryActiveId()"
+               :aria-label="rankingText().country" :placeholder="rankingText().countryPlaceholder"
+               x-model="countryQuery" @input="narrowCountryList()"
+               @keydown.down.prevent="moveCountry(1)" @keydown.up.prevent="moveCountry(-1)" @keydown.enter.prevent="chooseCountry()">
+        <ul :id="countryKind + '-country-list'" role="listbox" :aria-label="rankingText().country" x-show="countryOptions().length">
+            <template x-for="(option, index) in (countryOpen ? countryOptions() : [])" :key="forKey('rkc', option.code)">
+                <li role="option" :id="countryOptionId(option)" :aria-selected="index === countryActive ? 'true' : 'false'"
+                    @click="chooseCountry(option)" @mousemove="countryActive = index">
+                    <img x-show="option.code" :src="codeToFlag(option.code)" alt="" width="28" height="21">
+                    <span x-text="option.name"></span>
+                </li>
+            </template>
+        </ul>
+        <p x-show="!countryOptions().length" x-text="rankingText().countryNone"></p>
+    </div>
+    <span class="sr-only" aria-live="polite" x-text="countryHits"></span>
+</div>
