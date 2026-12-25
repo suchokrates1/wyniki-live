@@ -373,7 +373,7 @@ def test_existing_rows_after_the_migration_still_hear_every_tournament(tmp_path,
         connection.commit()
         assert "series_id" not in {row[1] for row in connection.execute("PRAGMA table_info(push_subscriptions)")}
         ran = migrate(connection)
-        assert ran == ["add_push_subscription_series"]
+        assert ran == ["add_push_subscription_series", "published_rankings", "ranking_rules"]
         row = connection.execute("SELECT series_id FROM push_subscriptions WHERE endpoint = ?", (MAIN,)).fetchone()
         assert row == (None,)
     finally:

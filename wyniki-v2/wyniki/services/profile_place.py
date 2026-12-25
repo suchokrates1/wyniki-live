@@ -4,7 +4,8 @@ The category's play system decides the gold. Round robin, once every match is
 played: first in the table. Knockout: the winner of the final. A group played
 before that final does not award a medal. Winning a match "o 5. miejsce" is 5th
 and losing it is 6th. When the semifinals are done and nobody plays for third,
-the two semifinal losers take 3rd and 4th from their group table.
+the two semifinal losers take 3rd and 4th from their group table. Places from 5th down
+also come from the matches between losers of one round, whatever the label (placement_draws).
 """
 from __future__ import annotations
 
@@ -23,6 +24,18 @@ def finish_of(bracket: dict, subject, *, pairs: bool = False) -> tuple[str | Non
 
     The public profile leaves `pairs` false: a doubles slot is not that person's singles finish.
     """
+    medal, phase, place = played_finish(bracket, subject, pairs=pairs)
+    if place is None and not _table_decides(bracket, subject):
+        from .third_from_table import place_from_semifinal_table
+        from_table = place_from_semifinal_table(bracket, subject)
+        if from_table:
+            return _MEDAL.get(from_table), None, from_table
+    return medal, phase, place
+
+
+def played_finish(bracket: dict, subject, *, pairs: bool = False) -> tuple[str | None, str | None, int | None]:
+    """As finish_of, but only a place that matches decided: two semifinal losers who did not
+    play for third have none."""
     if _table_decides(bracket, subject):
         place = _table_place(bracket, subject)
         if not place:
@@ -35,11 +48,25 @@ def finish_of(bracket: dict, subject, *, pairs: bool = False) -> tuple[str | Non
             place, phase = grouped
             medal = _MEDAL.get(place)
     if place is None:
-        from .third_from_table import place_from_semifinal_table
-        from_table = place_from_semifinal_table(bracket, subject)
-        if from_table:
-            return _MEDAL.get(from_table), None, from_table
+        place = _from_placement_draws(bracket, subject, pairs=pairs)
     return medal, phase, place
+
+
+def _from_placement_draws(bracket: dict, subject, *, pairs: bool = False) -> int | None:
+    from .placement_draws import played_places
+
+    categories = {
+        _category_of(phase)
+        for phase, slots in (bracket or {}).get("knockout", {}).items()
+        if " — " in str(phase)
+        and any((pairs or not _is_pair(slot)) and _subject_in_slot(subject, slot) for slot in slots)
+    }
+    for category in sorted(categories):
+        places = played_places(bracket, category)
+        for entrant in _entrant_ids(subject):
+            if entrant in places:
+                return places[entrant]
+    return None
 
 
 def _code(phase: str):

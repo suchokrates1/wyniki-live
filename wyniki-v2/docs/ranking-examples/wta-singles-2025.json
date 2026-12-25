@@ -1,0 +1,119 @@
+{
+ "format_version": 1,
+ "window": {
+  "type": "rolling",
+  "weeks": 52
+ },
+ "tiers": {
+  "GS": {
+   "label": "Grand Slam",
+   "points": {
+    "round": {
+     "W": 2000,
+     "F": 1300,
+     "SF": 780,
+     "QF": 430,
+     "R16": 240,
+     "R32": 130,
+     "R64": 70
+    }
+   },
+   "best": null,
+   "no_win": {
+    "points": 10,
+    "without_play": 10,
+    "walkover_wins": true
+   }
+  },
+  "1000": {
+   "label": "WTA 1000",
+   "points": {
+    "round": {
+     "W": 1000,
+     "F": 650,
+     "SF": 390,
+     "QF": 215,
+     "R16": 120,
+     "R32": 65,
+     "R64": 10
+    }
+   },
+   "best": null,
+   "no_win": {
+    "points": 10,
+    "without_play": 10,
+    "walkover_wins": true
+   }
+  },
+  "500": {
+   "label": "WTA 500",
+   "points": {
+    "round": {
+     "W": 500,
+     "F": 325,
+     "SF": 195,
+     "QF": 108,
+     "R16": 60,
+     "R32": 1
+    }
+   },
+   "best": null,
+   "no_win": {
+    "points": 1,
+    "without_play": 1,
+    "walkover_wins": true
+   }
+  },
+  "250": {
+   "label": "WTA 250",
+   "points": {
+    "round": {
+     "W": 250,
+     "F": 163,
+     "SF": 98,
+     "QF": 54,
+     "R16": 30,
+     "R32": 1
+    }
+   },
+   "best": null,
+   "no_win": {
+    "points": 1,
+    "without_play": 1,
+    "walkover_wins": true
+   }
+  },
+  "125": {
+   "label": "WTA 125",
+   "points": {
+    "round": {
+     "W": 125,
+     "F": 81,
+     "SF": 49,
+     "QF": 27,
+     "R16": 15,
+     "R32": 1
+    }
+   },
+   "best": null,
+   "no_win": {
+    "points": 1,
+    "without_play": 1,
+    "walkover_wins": true
+   }
+  }
+ },
+ "sources": [
+  "round",
+  "place_as_round"
+ ],
+ "best_total": 18,
+ "require_confirmed_class": false,
+ "outside_class": "own_category",
+ "unscored_finishers": "keep_places",
+ "class_change": "separate",
+ "tie_break": [
+  "fewer_tournaments",
+  "best_result"
+ ]
+}

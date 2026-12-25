@@ -61,6 +61,7 @@ export function createLiveRuntimeView() {
     // When set, the scores on screen came from storage, not from the server.
     staleSince: null,
     tournamentName: null,
+    snapshotUnreachable: false,
     tournamentQuickInfo: null,
     _eventSource: null,
     _sseRetryTimer: null,
@@ -72,12 +73,16 @@ export function createLiveRuntimeView() {
         const data = await publicApi.getSnapshot();
         this.applySnapshot(data);
         this.staleSince = null;
-        this.loading = false;
         this.lastUpdate = new Date();
         this.error = null;
+        this.snapshotUnreachable = false;
         saveSnapshot(safeLocalStorage(), data);
         this.fetchTournamentQuickInfo();
+        await this.fetchRanking?.();
+        this.loading = false;
+        this.applyStartPage?.();
       } catch (err) {
+        this.snapshotUnreachable = true;
         // Offline, or the server is unreachable. Showing the last scores we had,
         // clearly marked with when they are from, beats showing an error page.
         const cached = loadSnapshot(safeLocalStorage());
@@ -88,7 +93,9 @@ export function createLiveRuntimeView() {
         } else {
           this.error = err.message;
         }
+        await this.fetchRanking?.();
         this.loading = false;
+        this.applyStartPage?.();
       }
     },
 

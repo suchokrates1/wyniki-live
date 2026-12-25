@@ -25,6 +25,7 @@ from wyniki.api.admin_player_restrictions import blueprint as player_restriction
 from wyniki.api.umpire_api import blueprint as umpire_api_blueprint
 from wyniki.api.panic import admin_blueprint as panic_admin_blueprint, umpire_blueprint as panic_umpire_blueprint
 from wyniki.api.devices import blueprint as devices_admin_blueprint
+from wyniki.api.admin_ranking import blueprint as ranking_admin_blueprint
 from wyniki.api.admin_series import blueprint as series_admin_blueprint
 from wyniki.api.series_export import admin_blueprint as series_export_admin_blueprint
 from wyniki.api.series_export import organizer_blueprint as series_export_organizer_blueprint
@@ -38,6 +39,7 @@ from wyniki.api.profile_reports import admin_blueprint as profile_reports_admin_
 from wyniki.api.overlay_api import blueprint as overlay_api_blueprint
 from wyniki.api.brackets import bracket_public_bp, bracket_admin_bp
 from wyniki.api.lector import blueprint as lector_blueprint
+from wyniki.api.ranking import blueprint as ranking_blueprint
 from wyniki.services.api_auth import require_admin_access
 from wyniki.init_state import initialize_state
 
@@ -159,6 +161,7 @@ def create_app() -> Flask:
     app.register_blueprint(panic_admin_blueprint)
     app.register_blueprint(devices_admin_blueprint)
     app.register_blueprint(series_admin_blueprint)
+    app.register_blueprint(ranking_admin_blueprint)
     app.register_blueprint(series_export_admin_blueprint)
     app.register_blueprint(series_export_organizer_blueprint)
     app.register_blueprint(tournament_logo_admin_blueprint)
@@ -172,6 +175,7 @@ def create_app() -> Flask:
     app.register_blueprint(profile_reports_admin_blueprint)
     app.register_blueprint(overlay_api_blueprint)
     app.register_blueprint(lector_blueprint)
+    app.register_blueprint(ranking_blueprint)
     app.register_blueprint(bracket_public_bp)
     app.register_blueprint(bracket_admin_bp)
     

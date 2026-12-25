@@ -67,9 +67,10 @@ export function createSeriesView() {
     seriesInvite: null,
     seriesError: '',
     seriesContact: '',
-
-    seriesTiers() {
-      return [{ value: '', label: 'bez rangi' }, ...TIERS.map((tier) => ({ value: tier, label: tierLabel(tier) }))];
+    // rules of a series may name other tiers; the one a tournament has is always listed
+    seriesTiers(current = '') {
+      const codes = current && !TIERS.includes(current) ? [current, ...TIERS] : TIERS;
+      return [{ value: '', label: 'bez rangi' }, ...codes.map((tier) => ({ value: tier, label: tierLabel(tier) }))];
     },
     seriesRoles() { return ROLE_OPTIONS; },
     seriesLanguages() { return LANGUAGES; },
@@ -77,9 +78,7 @@ export function createSeriesView() {
     seriesTierLabel: tierLabel,
     seriesDates: dateRange,
 
-    seriesAttachable(item) {
-      return attachableTournaments(this.tournaments, item);
-    },
+    seriesAttachable(item) { return attachableTournaments(this.tournaments, item); },
 
     memberDraft(item) {
       if (!this.seriesMemberDraft[item.id]) this.seriesMemberDraft[item.id] = { email: '', name: '', role: 'editor', language: 'en' };

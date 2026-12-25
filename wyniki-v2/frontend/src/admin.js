@@ -7,6 +7,7 @@ import './styles/admin.css';
 import './styles/admin-list.css';
 import './styles/admin-forms.css';
 import './styles/admin-courts.css';
+import './styles/admin-ranking.css';
 import './styles/overlay-canvas.css';
 import { createAuthAdmin, goToAdminLogin, hasAdminSession } from './admin/auth.js';
 import { createCourtsAdmin } from './admin/courts.js';
@@ -53,6 +54,8 @@ import { createChangeLogView } from './admin/changeLogView.js';
 import { createSeriesView } from './admin/seriesView.js';
 import { createSeriesExport } from './admin/seriesExport.js';
 import seriesHtml from './admin/sections/series.html?raw';
+import { createRankingView } from './admin/rankingView.js';
+import rankingHtml from './admin/sections/ranking.html?raw';
 import { createPlayerReviewsView } from './admin/playerReviewsView.js';
 import playerReviewsHtml from './admin/sections/playerReviews.html?raw';
 import { createProfileReportsView } from './admin/profileReportsView.js';
@@ -88,6 +91,7 @@ mountAdminPartial('admin-director-panel', directorPanelHtml);
 mountAdminPartial('admin-tournament-players', tournamentPlayersHtml);
 mountAdminPartial('admin-logo-crop', logoCropHtml);
 mountAdminPartial('admin-series', seriesHtml);
+mountAdminPartial('admin-ranking', rankingHtml);
 mountAdminPartial('admin-player-reviews', playerReviewsHtml);
 mountAdminPartial('admin-profile-reports', profileReportsHtml);
 
@@ -158,6 +162,7 @@ Alpine.data('adminApp', () => mergeAdminModules(
   createChangeLogView(),
   createSeriesView(),
   createSeriesExport(),
+  createRankingView(),
   createPlayerReviewsView(),
   createProfileReportsView(),
   createPluralView(),

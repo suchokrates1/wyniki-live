@@ -1,0 +1,5 @@
+<span class="rk-move" :class="'rk-move--' + rankingMoveKind(row)">
+    <svg x-show="rankingMoveAmount(row)" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1l5 9H1z"/></svg>
+    <span x-show="rankingMoveAmount(row)" aria-hidden="true" x-text="rankingNumber(rankingMoveAmount(row))"></span>
+    <span :class="{ 'sr-only': rankingMoveAmount(row) }" x-text="rankingMoveText(row)"></span>
+</span>
