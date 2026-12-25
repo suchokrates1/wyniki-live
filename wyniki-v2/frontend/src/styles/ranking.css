@@ -103,8 +103,10 @@
 [data-theme="dark"] .rk tbody tr.rk-first > * { box-shadow: inset 0 1px 0 var(--header-control-border), inset 0 -1px 0 var(--header-control-border); }
 
 /* details */
-.rk-open { min-height: 44px; padding: 0 12px; border: 1px solid var(--text-dim); border-radius: 6px; background: transparent; color: inherit; font: 600 16px/1 var(--font-sans); cursor: pointer; }
+.rk-open { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--text-dim); border-radius: 6px; background: transparent; color: inherit; font: 600 16px/1 var(--font-sans); cursor: pointer; }
 .rk-first .rk-open { border-color: currentColor; }
+.rk-open svg { flex: none; width: 16px; height: 16px; }
+.rk-open[aria-expanded="true"] svg { transform: rotate(180deg); }
 .rk tbody tr.rk-more-row > td { padding: 14px var(--rk-pad) 22px; background: var(--card); }
 .rk-more-row p { margin: 0 0 10px; font-size: 17px; }
 .rk-more-row a { color: var(--accent); }
@@ -114,9 +116,8 @@
 .rk-more-row li span:nth-child(2) { font-weight: 700; }
 .rk-more-row li small { grid-column: 1 / -1; font-size: 15px; color: var(--muted); }
 
-/* in the name's cell on small screens: the change, and on a phone the details button */
+/* in the name's cell on small screens: the change */
 .rk-under { display: none; }
-.rk-only { display: none; }
 @media (max-width: 900px) {
   .rk-tops { grid-template-columns: 1fr; gap: 36px; }
   .rk-wide { display: none; }
@@ -136,12 +137,13 @@
   .rk-find > input { flex: 3 1 0; min-width: 0; }
   .rk-country { flex: 2 1 0; width: auto; min-width: 0; }
   .rk-country__button { padding: 0 8px; gap: 4px; }
-  .rk-details { display: none; }
-  .rk-only { display: inline-block; }
-  .rk-under { gap: 6px 8px; }
+  /* details: only the arrow, at the edge of the row; the whole 44 px square takes the touch */
+  .rk .rk-details { width: 44px; padding: 0; text-align: center; }
+  .rk .rk-pts { padding-right: 2px; }
+  .rk-top .rk-pts { padding-right: var(--rk-pad); }
+  .rk-open { justify-content: center; width: 44px; padding: 0; border: 0; }
+  .rk-open span { display: none; }
   .rk-under .rk-move { font-size: 15px; }
-  .rk-under .rk-open { padding: 0 8px; font-size: 15px; }
-  .rk-full tr.rk-first > .rk-pts { border-radius: 0 8px 8px 0; }
   .rk .rk-place { padding-right: 10px; }
   .rk tbody :is(.rk-place, .rk-pts) { vertical-align: top; }
   .rk .rk-first .rk-player :is(a, .rk-plain) { font-size: 21px; }

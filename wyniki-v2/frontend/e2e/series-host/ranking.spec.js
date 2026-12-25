@@ -179,8 +179,13 @@ for (const width of [760, 390, 320]) {
     await expect(row.getByText('Nowość').filter({ visible: true })).toHaveCount(1);
     const details = page.getByRole('button', { name: 'Szczegóły: Pat0 North4' });
     await expect(details).toHaveCount(1);
+    const box = await details.boundingBox();
+    expect(Math.min(box.width, box.height), 'a real touch target').toBeGreaterThanOrEqual(44);
+    if (width < 640) expect(box.width, 'only the arrow').toBeLessThanOrEqual(48);
     await details.click();
     await expect(panel(page).locator('.rk-more-row')).toContainText('Sezon 2026: 16. Sezon 2025: 4');
+    // measured from the top: a row half under the sticky header would count as a small target
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     expect(await sideways(page)).toBeLessThanOrEqual(1);
     await axe(page);
     await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });

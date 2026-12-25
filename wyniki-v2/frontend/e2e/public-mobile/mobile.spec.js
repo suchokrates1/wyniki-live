@@ -184,7 +184,7 @@ test('history and player filter selects stay clear of the bottom tab bar', async
       spacer.style.height = `${window.innerHeight}px`;
       spacer.dataset.testSpacer = '1';
       document.querySelector('main')?.prepend(spacer);
-      window.scrollTo(0, document.documentElement.scrollHeight);
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
     });
     await selectLocator.scrollIntoViewIfNeeded();
     await selectLocator.focus();
@@ -359,6 +359,19 @@ test.describe('live stack only', () => {
     await expect(page.locator('.header-updated')).toBeVisible();
     await expect(page.locator('.header-updated')).toHaveText(/\d{1,2}:\d{2}/);
   });
+});
+
+test('footer: on a short page it stands right above the bottom bar, on a long one after the content', async ({ page }) => {
+  await open(page, 'players');
+  const gap = () => page.evaluate(() => {
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+    return document.querySelector('.tab-bar').getBoundingClientRect().top - document.querySelector('.vm-footer').getBoundingClientRect().bottom;
+  });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), 'a long page').toBeGreaterThan(0);
+  expect(Math.abs(await gap())).toBeLessThanOrEqual(2);
+  await page.evaluate(() => { document.querySelector('.wrap > main').style.display = 'none'; });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), 'a short page does not scroll').toBeLessThanOrEqual(0);
+  expect(Math.abs(await gap())).toBeLessThanOrEqual(2);
 });
 
 test('footer: the privacy policy and "for organizers" on the left, "powered by" on the right, no last-update line', async ({ page }) => {

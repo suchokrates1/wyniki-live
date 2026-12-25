@@ -72,10 +72,13 @@
   .tab-btn__icon { display: block; }
   body { padding-bottom: calc(var(--m-bottom-nav) + env(safe-area-inset-bottom, 0px)); }
 
-  /* the footer is no longer pinned over the lists: it ends the page, above the bottom bar */
+  /* the footer is no longer pinned over the lists: it ends the page, and on a short page it stands right above the bottom bar */
+  body { box-sizing: border-box; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+  .wrap { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .wrap > main { box-sizing: border-box; width: 100%; padding-bottom: 40px; }
   .vm-footer__legal { min-height: 44px; padding-inline: 4px; }
   .vm-footer {
-    position: static; margin-top: 24px; padding: 14px 12px;
+    position: static; margin-top: auto; padding: 14px 12px;
     flex-wrap: nowrap; gap: 12px; background: transparent; box-shadow: none; border-top: 1px solid var(--line);
   }
 
