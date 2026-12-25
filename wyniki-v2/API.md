@@ -107,6 +107,12 @@ The umpire app's calls are explained in more detail in [UMPIRE_API.md](UMPIRE_AP
 | GET | `/admin/api/series/settings` |  |
 | PUT | `/admin/api/series/settings` |  |
 
+## admin_series_export
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/admin/api/series/<int:series_id>/export` | ZIP of the series tournaments, players, matches and placings. |
+
 ## admin_tournament_logo
 
 | Method | Path | What it does |
@@ -282,6 +288,12 @@ The umpire app's calls are explained in more detail in [UMPIRE_API.md](UMPIRE_AP
 | POST | `/organizer/api/tournaments/<int:tournament_id>/players/add-global` |  |
 | POST | `/organizer/api/tournaments/<int:tournament_id>/players/bulk` |  |
 | POST | `/organizer/api/tournaments/<int:tournament_id>/players/parse-import` |  |
+
+## organizer_series_export
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/organizer/api/series/<int:series_id>/export` | ZIP of the series, for an account that runs the whole series. |
 
 ## organizer_tournaments
 

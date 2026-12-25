@@ -271,4 +271,10 @@ export default {
   logLogo: "Logo salvato",
   logLogoRemove: "Logo rimosso",
   logAdmin: "Modifica fatta da un amministratore",
+  exportTitle: "Dati della serie",
+  exportButton: "Scarica i dati (CSV e JSON)",
+  exportHint: "Tornei, giocatori, partite e piazzamenti di questa serie. Date di nascita, contatti e note interne restano fuori dal file.",
+  exportBusy: "Preparazione del download…",
+  exportDone: "Il file della serie è stato scaricato.",
+  exportFailed: "Non è stato possibile scaricare i dati della serie. Riprova.",
 };

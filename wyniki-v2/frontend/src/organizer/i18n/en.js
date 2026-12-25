@@ -271,4 +271,10 @@ export default {
   logLogo: "Logo saved",
   logLogoRemove: "Logo removed",
   logAdmin: "Change made by an administrator",
+  exportTitle: "Series data",
+  exportButton: "Download data (CSV and JSON)",
+  exportHint: "Tournaments, players, matches and placings of this series. Birth dates, contacts and internal notes stay out of the file.",
+  exportBusy: "Preparing the download…",
+  exportDone: "The series file has been downloaded.",
+  exportFailed: "The series data could not be downloaded. Try again.",
 };
