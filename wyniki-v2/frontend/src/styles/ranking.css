@@ -155,8 +155,14 @@
 }
 
 /* the start page and the menu with a fourth tab */
-.live-no-tournament__links a { color: var(--accent); }
-.live-no-tournament__links { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+.live-no-tournament { margin: 0 auto; padding: clamp(32px, 9vh, 96px) 0; }
+.live-no-tournament .live-tournament-name { margin: 0 0 10px; font-size: 28px; line-height: 1.2; }
+.live-no-tournament .live-no-tournament__text { max-width: 46ch; margin: 0 auto; color: var(--muted); font-size: 18px; text-wrap: balance; }
+.live-no-tournament__links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 28px 0 0; }
+.live-no-tournament__links a { display: inline-flex; align-items: center; justify-content: center; min-width: 150px; min-height: 48px; padding: 0 20px; border: 1px solid var(--text-dim); border-radius: 6px; color: var(--text); font-size: 17px; font-weight: 650; text-decoration: none; }
+.live-no-tournament__links a:first-child { border-color: var(--accent-strong); background: var(--accent-strong); color: var(--accent-on); }
+.live-no-tournament__links a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.live-no-tournament__links a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .tab-btn__label { overflow-wrap: anywhere; hyphens: auto; }
 
 @media (max-width: 640px) {

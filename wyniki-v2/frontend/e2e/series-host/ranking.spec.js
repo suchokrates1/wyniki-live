@@ -140,6 +140,21 @@ test('the country list narrows while typing, works from the keyboard and closes 
   await expect(input).toBeHidden();
 });
 
+test('Live without a tournament says so and offers only what has something to show', async ({ page }, testInfo) => {
+  await page.route(/\/api\/(stream|events)/, (route) => route.abort());
+  await page.route('**/api/snapshot*', (route) => route.fulfill({ json: { courts: {}, tournament_name: null } }));
+  await open(page, themeOf(testInfo), 'live');
+  const empty = page.locator('.live-no-tournament');
+  await expect(empty.getByRole('heading', { name: 'Brak aktywnego turnieju' })).toBeVisible();
+  await expect(page.locator('.live-subnav')).toBeHidden();
+  await expect(empty.getByRole('link')).toHaveText(['Turnieje', 'Ranking']);
+  const [box, links] = await Promise.all([empty.boundingBox(), empty.getByRole('link').evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => [r.left, r.right]))]);
+  expect(Math.abs((links[0][0] + links[1][1]) / 2 - (box.x + box.width / 2)), 'the buttons are centred').toBeLessThanOrEqual(2);
+  await axe(page);
+  await empty.getByRole('link', { name: 'Ranking' }).click();
+  await expect(page.locator('#tab-main-ranking')).toHaveAttribute('aria-selected', 'true');
+});
+
 test('on a wide screen the category buttons are in one row, with the search to their right', async ({ page }, testInfo) => {
   for (const [width, rows] of [[1920, 1], [1400, 1], [1120, 1], [1000, 3]]) {
     await page.setViewportSize({ width, height: 900 });

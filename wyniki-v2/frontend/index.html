@@ -107,17 +107,19 @@
                 </div>
             </template>
             <h2 class="live-tournament-name" x-show="tournamentName" x-text="tournamentName"></h2>
-            <div class="live-no-tournament" x-show="noActiveTournament()" role="status">
-                <h2 class="live-tournament-name" x-text="tr().noActiveTournament?.title"></h2>
-                <p class="live-no-tournament__text" x-text="tr().noActiveTournament?.text"></p>
+            <div class="live-no-tournament" x-show="noActiveTournament()">
+                <div role="status">
+                    <h2 class="live-tournament-name" x-text="tr().noActiveTournament?.title"></h2>
+                    <p class="live-no-tournament__text" x-text="tr().noActiveTournament?.text"></p>
+                </div>
                 <p class="live-no-tournament__links">
                     <a href="#tournaments" @click.prevent="openMainTab('tournaments')" x-text="tr().tabs?.tournaments"></a>
                     <a href="#ranking" x-show="hasRanking" @click.prevent="openMainTab('ranking')" x-text="tr().tabs?.ranking"></a>
                 </p>
             </div>
 
-            <!-- Live sub-navigation cards -->
-            <div class="live-subnav" role="tablist" :aria-label="tr().liveSub?.navLabel || 'Podzakładki Na żywo'" x-init="bindLiveSubnavOverflow($el)">
+            <!-- Live sub-navigation cards: a bracket, a schedule and results need a tournament -->
+            <div class="live-subnav" x-show="!noActiveTournament()" role="tablist" :aria-label="tr().liveSub?.navLabel || 'Podzakładki Na żywo'" x-init="bindLiveSubnavOverflow($el)">
                 <button class="live-subnav__card" id="tab-live-scores" role="tab" aria-controls="panel-live-scores" :aria-selected="liveSubTab === 'scores'" :class="{ 'live-subnav__card--active': liveSubTab === 'scores' }" @click="openLiveSubTab('scores')">
                     <span class="live-subnav__icon" aria-hidden="true">🎾</span>
                     <span class="live-subnav__label" x-text="tr().liveSub?.scores || 'Wyniki live'"></span>
@@ -138,11 +140,13 @@
 
 <!-- include: src/pages/public/liveCourts.html -->
 
+            <div x-show="!noActiveTournament()">
 <!-- include: src/pages/public/liveBracket.html -->
 
 <!-- include: src/pages/public/liveSchedule.html -->
 
 <!-- include: src/pages/public/liveHistory.html -->
+            </div>
             </div><!-- end TAB: LIVE -->
 
             <!-- ======= TAB: TOURNAMENTS (Historia) ======= -->
