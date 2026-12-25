@@ -165,6 +165,9 @@
 }
 /* very narrow, or a phone with much larger text: the filters stack instead of squeezing */
 @media (max-width: 340px) {
+  .rk-player { gap: 6px; }
+  .rk-player :is(a, .rk-plain) { font-size: 16px; }
+  .rk .rk-first .rk-player :is(a, .rk-plain) { font-size: 18px; }
   .rk-pick { grid-template-columns: 1fr; }
   .rk-find > * { flex: 1 1 100%; }
 }
