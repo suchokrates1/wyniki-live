@@ -1,19 +1,14 @@
 import { publicApi } from '../api/publicApi.js';
-import { countryName } from '../shared/plural.js';
 import { loadRanking, saveRanking } from './offlineRanking.js';
 import {
-  categoryLabel,
+  categoryGroups,
   findCategory,
-  formatRankingNumber,
-  movementAmount,
-  movementKind,
-  movementText,
   rankingCountryOptions,
   rankingHasData,
   searchRankingRows,
-  seasonValue,
   topRows,
 } from './ranking.js';
+import { createRankingTexts } from './rankingTexts.js';
 import { decideStartPage } from './startPage.js';
 
 function safeLocalStorage() {
@@ -26,6 +21,7 @@ function safeLocalStorage() {
 
 export function createRankingView() {
   return {
+    ...createRankingTexts(),
     ranking: null,
     rankingLoading: false,
     rankingError: null,
@@ -37,50 +33,13 @@ export function createRankingView() {
     rankingCountry: '',
     rankingSearchHits: '',
     rankingOpen: {},
-    rankingPhone: false,
+    rankingNarrow: false,
     rankingReturn: null,
-    rankingTableRows: [],
-    rankingTableKey: '',
-    rankingTableCaption: '',
     startDecided: false,
     visitorChose: false,
     menuReady: false,
     _rankingSearchTimer: null,
     _rankingPhoneBound: false,
-
-    rankingText() {
-      return this.tr()?.ranking || {};
-    },
-
-    rankingCategoryLabel(category) {
-      return categoryLabel(category, this.rankingText());
-    },
-
-    rankingNumber(value) {
-      return formatRankingNumber(value, this.locale());
-    },
-
-    rankingSeasonCell(row, year) {
-      const value = seasonValue(row, year);
-      if (value == null || value === '') return this.rankingText().noData || 'no data';
-      return this.rankingNumber(value);
-    },
-
-    rankingMoveKind(row) {
-      return movementKind(row?.place, row?.previous_place);
-    },
-
-    rankingMoveAmount(row) {
-      return movementAmount(row?.place, row?.previous_place);
-    },
-
-    rankingMoveText(row) {
-      return movementText(this.lang, row?.place, row?.previous_place, this.rankingText());
-    },
-
-    rankingCountryName(code) {
-      return countryName(this.lang, code);
-    },
 
     rankingCountryChoices() {
       return rankingCountryOptions(this.ranking);
@@ -108,28 +67,12 @@ export function createRankingView() {
       });
     },
 
-    rankingCountedText(row) {
-      const template = this.rankingText().countedOf || '{counted} of {played}';
-      return template
-        .replace('{counted}', this.rankingNumber(row?.tournaments_counted) ?? '')
-        .replace('{played}', this.rankingNumber(row?.tournaments_played) ?? '');
+    rankingGroups() {
+      return categoryGroups(this.ranking, this.rankingText());
     },
 
-    rankingStaleText() {
-      if (!this.rankingStaleSince) return '';
-      const time = this.rankingStaleSince.toLocaleTimeString(this.locale(), { hour: '2-digit', minute: '2-digit' });
-      const template = this.tr()?.pwa?.staleBanner || 'Brak sieci · dane z {time}';
-      return template.replace('{time}', time);
-    },
-
-    rankingAsOfText() {
-      const raw = this.ranking?.as_of;
-      if (!raw) return '';
-      const date = new Date(`${raw}T00:00:00`);
-      const shown = Number.isNaN(date.getTime())
-        ? raw
-        : date.toLocaleDateString(this.locale(), { year: 'numeric', month: 'long', day: 'numeric' });
-      return (this.rankingText().asOf || 'as of {date}').replace('{date}', shown);
+    rankingChosen(code) {
+      return !this.rankingSearchActive() && (this.rankingFullCategory()?.code || '') === code;
     },
 
     rankingDetailsOpen(row) {
@@ -137,15 +80,7 @@ export function createRankingView() {
     },
 
     rankingDetailColspan() {
-      const seasons = this.rankingPhone ? 0 : (this.ranking?.seasons || []).length;
-      const extra = this.rankingPhone ? 0 : 2;
-      return 4 + seasons + extra;
-    },
-
-    prepareRankingTable(category, rows) {
-      this.rankingTableRows = rows || [];
-      this.rankingTableKey = category?.code || '';
-      this.rankingTableCaption = `${this.rankingCategoryLabel(category)}, ${this.rankingAsOfText()}`;
+      return this.rankingNarrow ? 4 : 6 + (this.ranking?.seasons || []).length;
     },
 
     toggleRankingDetails(row) {
@@ -169,8 +104,8 @@ export function createRankingView() {
 
     restoreRankingPlace() {
       const back = this.rankingReturn;
-      if (!back) return;
-      this.rankingCategory = back.category || '';
+      this.rankingReturn = null; // once: a later Back to another list must not land here
+      if (!back || (back.category || '') !== (this.rankingCategory || '')) return;
       this.rankingSearch = back.search || '';
       this.rankingCountry = back.country || '';
       this.$nextTick?.(() => {
@@ -178,6 +113,12 @@ export function createRankingView() {
         const any = keyed || document.querySelector(`[id^="ranking-player-"][id$="-${back.playerId}"]`);
         any?.focus();
       });
+    },
+
+    /** The link that opens a full list disappears with the overview, so focus moves to the list's heading. */
+    openRankingList(code) {
+      this.chooseRankingCategory(code);
+      this.$nextTick?.(() => document.getElementById('ranking-list-heading')?.focus());
     },
 
     chooseRankingCategory(code) {
@@ -202,17 +143,11 @@ export function createRankingView() {
       this.rankingSearchHits = this.formatCountedHits(this.rankingSearchRows().length);
     },
 
-    formatCountedHits(n) {
-      const forms = this.rankingText().hitsForms || {};
-      const form = forms[new Intl.PluralRules(this.locale()).select(n)] || forms.other || '{n}';
-      return String(form).replace('{n}', this.rankingNumber(n) ?? String(n));
-    },
-
     bindRankingPhone() {
       if (this._rankingPhoneBound || typeof window === 'undefined') return;
       this._rankingPhoneBound = true;
-      const media = window.matchMedia('(max-width: 640px)');
-      const apply = () => { this.rankingPhone = media.matches; };
+      const media = window.matchMedia('(max-width: 900px)');
+      const apply = () => { this.rankingNarrow = media.matches; };
       apply();
       media.addEventListener?.('change', apply);
     },

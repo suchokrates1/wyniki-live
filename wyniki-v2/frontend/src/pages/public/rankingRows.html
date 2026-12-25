@@ -1,82 +1,53 @@
 <template x-for="row in rankingTableRows" :key="forKey('rr', rankingTableKey, row.global_player_id)">
     <tbody>
-    <tr>
-        <td class="ranking-num" role="cell" x-text="rankingNumber(row.place)"></td>
-        <td role="cell" x-show="!rankingPhone">
-            <span class="ranking-move" aria-hidden="true" x-text="rankingMoveKind(row) === 'up' ? '▲' : rankingMoveKind(row) === 'down' ? '▼' : rankingMoveKind(row) === 'new' ? '★' : '●'"></span>
-            <span aria-hidden="true" x-show="rankingMoveAmount(row)" x-text="rankingNumber(rankingMoveAmount(row))"></span>
-            <span class="sr-only" x-text="rankingMoveText(row)"></span>
+    <tr :class="{ 'rk-first': row.place === 1 }">
+        <td class="rk-place" x-text="rankingNumber(row.place)"></td>
+        <th scope="row"><span class="rk-player">
+            <span class="rk-name">
+                <a x-show="!row.profile_hidden" :id="'ranking-player-' + rankingTableKey + '-' + row.global_player_id"
+                   :href="rankingPlayerHref(row)" @click="rememberRankingPlace(row, rankingTableKey)" x-text="row.name"></a>
+                <span class="rk-plain" x-show="row.profile_hidden" x-text="row.name"></span>
+                <span class="rk-under">
+<!-- include: src/pages/public/rankingMove.html -->
+                    <button type="button" class="rk-open rk-only" x-show="rankingFull" :aria-expanded="rankingDetailsOpen(row) ? 'true' : 'false'"
+                            :aria-label="rankingDetailsLabel(row)" @click="toggleRankingDetails(row)" x-text="rankingText().detailsCol"></button>
+                </span>
+            </span>
+            <img x-show="row.country" :src="codeToFlag(row.country)" :alt="rankingCountryName(row.country)" width="28" height="21">
+        </span></th>
+        <td class="rk-wide">
+<!-- include: src/pages/public/rankingMove.html -->
         </td>
-        <th scope="row" role="rowheader">
-            <a x-show="!row.profile_hidden" :id="'ranking-player-' + rankingTableKey + '-' + row.global_player_id"
-               :href="rankingPlayerHref(row)" @click="rememberRankingPlace(row, rankingTableKey)">
-                <img class="ranking-flag" x-show="row.country" :src="codeToFlag(row.country)"
-                     :alt="rankingCountryName(row.country)" width="20" height="15">
-                <span x-text="row.name"></span>
-            </a>
-            <span x-show="row.profile_hidden">
-                <img class="ranking-flag" x-show="row.country" :src="codeToFlag(row.country)"
-                     :alt="rankingCountryName(row.country)" width="20" height="15">
-                <span x-text="row.name"></span>
-            </span>
-            <span class="ranking-move-phone" x-show="rankingPhone">
-                <span class="ranking-move" aria-hidden="true" x-text="rankingMoveKind(row) === 'up' ? '▲' : rankingMoveKind(row) === 'down' ? '▼' : rankingMoveKind(row) === 'new' ? '★' : '●'"></span>
-                <span aria-hidden="true" x-show="rankingMoveAmount(row)" x-text="rankingNumber(rankingMoveAmount(row))"></span>
-                <span class="sr-only" x-text="rankingMoveText(row)"></span>
-            </span>
-        </th>
-        <td class="ranking-num" role="cell" x-text="rankingNumber(row.points)"></td>
-        <template x-if="!rankingPhone">
-            <template x-for="year in ranking.seasons" :key="forKey('rys', row.global_player_id, year)">
-                <td class="ranking-num" role="cell" x-text="rankingSeasonCell(row, year)"></td>
-            </template>
+        <td class="rk-num rk-pts" x-text="rankingNumber(row.points)"></td>
+        <template x-for="year in (rankingFull ? ranking?.seasons || [] : [])" :key="forKey('rys', row.global_player_id, year)">
+            <td class="rk-num rk-season rk-wide" x-text="rankingSeasonCell(row, year)"></td>
         </template>
-        <td class="ranking-num" role="cell" x-show="!rankingPhone" x-text="rankingCountedText(row)"></td>
-        <td role="cell">
-            <button type="button" class="filter-btn"
-                    :aria-expanded="rankingDetailsOpen(row) ? 'true' : 'false'"
-                    @click="toggleRankingDetails(row)"
-                    x-text="(rankingText().details || 'Details: {name}').replace('{name}', row.name)"></button>
+        <td class="rk-num rk-season rk-wide" x-show="rankingFull" x-text="rankingCountedText(row)"></td>
+        <td class="rk-num rk-details" x-show="rankingFull">
+            <button type="button" class="rk-open" :aria-expanded="rankingDetailsOpen(row) ? 'true' : 'false'"
+                    :aria-label="rankingDetailsLabel(row)" @click="toggleRankingDetails(row)" x-text="rankingText().detailsCol"></button>
         </td>
     </tr>
-    <tr class="ranking-details" x-show="rankingDetailsOpen(row)" :id="'ranking-details-' + rankingTableKey + '-' + row.global_player_id">
-        <td :colspan="rankingDetailColspan()" role="cell">
-            <p x-show="rankingPhone"><span x-text="rankingText().counted"></span>: <span x-text="rankingCountedText(row)"></span></p>
-            <template x-if="rankingPhone">
-                <p>
-                    <template x-for="year in ranking.seasons" :key="forKey('rdp', row.global_player_id, year)">
-                        <span x-text="((rankingText().season || '{year}').replace('{year}', year)) + ': ' + rankingSeasonCell(row, year) + ' '"></span>
-                    </template>
-                </p>
-            </template>
-            <p x-text="(rankingText().bestPlace || 'Best place: {place}').replace('{place}', rankingNumber(row.best_place) ?? (rankingText().noData || ''))"></p>
-            <table class="ranking-table ranking-table--results">
-                <caption x-text="rankingText().resultsTitle"></caption>
-                <thead>
-                    <tr>
-                        <th scope="col" x-text="rankingText().tournament"></th>
-                        <th scope="col" x-text="rankingText().date"></th>
-                        <th scope="col" x-text="rankingText().resultPlace"></th>
-                        <th scope="col" class="ranking-num" x-text="rankingText().points"></th>
-                        <th scope="col" x-text="rankingText().countedCol"></th>
-                    </tr>
-                </thead>
-                <tbody>
+    <template x-if="rankingFull && rankingDetailsOpen(row)">
+        <tr class="rk-more-row">
+            <td :colspan="rankingDetailColspan()">
+                <p x-show="rankingNarrow" x-text="rankingSeasonsText(row)"></p>
+                <p x-text="(rankingText().bestPlace || 'Best place: {place}').replace('{place}', rankingNumber(row.best_place) ?? (rankingText().noData || ''))"></p>
+                <p class="rk-results" x-show="row.results?.length" x-text="rankingText().resultsTitle"></p>
+                <ul role="list">
                     <template x-for="(result, index) in row.results || []" :key="forKey('res', row.global_player_id, index)">
-                        <tr>
-                            <th scope="row">
+                        <li>
+                            <span>
                                 <a x-show="result.public && result.tournament_id" :href="'#tournaments/' + result.tournament_id + '/bracket'" x-text="result.name"></a>
                                 <span x-show="!result.public || !result.tournament_id" x-text="result.name"></span>
-                            </th>
-                            <td x-text="result.date"></td>
-                            <td x-text="result.place == null ? (rankingText().noData || '') : rankingNumber(result.place)"></td>
-                            <td class="ranking-num" x-text="result.points == null ? (rankingText().noData || '') : rankingNumber(result.points)"></td>
-                            <td x-text="result.counted ? rankingText().countedYes : rankingText().countedNo"></td>
-                        </tr>
+                            </span>
+                            <span x-text="rankingText().points + ': ' + (rankingNumber(result.points) ?? rankingText().noData)"></span>
+                            <small x-text="rankingResultText(result)"></small>
+                        </li>
                     </template>
-                </tbody>
-            </table>
-        </td>
-    </tr>
+                </ul>
+            </td>
+        </tr>
+    </template>
     </tbody>
 </template>

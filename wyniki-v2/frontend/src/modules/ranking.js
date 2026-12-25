@@ -9,8 +9,23 @@ export function categoryLabel(category, texts = {}) {
   if (category?.label) return String(category.label);
   const sight = String(category?.sight_class || '').trim();
   const gender = String(category?.gender || '').toUpperCase();
-  const side = gender === 'M' ? (texts.men || 'men') : (texts.women || 'women');
-  return [sight, side].filter(Boolean).join(' ');
+  return [genderLabel(gender, texts), sight].filter(Boolean).join(' ');
+}
+
+function genderLabel(gender, texts = {}) {
+  if (gender === 'M') return texts.men || 'Men';
+  return gender ? (texts.women || 'Women') : '';
+}
+
+/** One line of buttons per gender; a category with its own name goes on a line without a gender. */
+export function categoryGroups(ranking, texts = {}) {
+  const groups = new Map();
+  for (const category of ranking?.categories || []) {
+    const key = category.label ? '' : String(category.gender || '').toUpperCase();
+    if (!groups.has(key)) groups.set(key, { key, name: genderLabel(key, texts), categories: [] });
+    groups.get(key).categories.push(category);
+  }
+  return [...groups.values()];
 }
 
 export function movementKind(place, previousPlace) {
