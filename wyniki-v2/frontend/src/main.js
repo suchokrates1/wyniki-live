@@ -45,6 +45,7 @@ import './styles/profile.css';
 import './styles/results.css';
 import './styles/series-mark.css';
 import './styles/ranking.css';
+import './styles/motion.css';
 
 function codeToFlag(code) {
   if (!code || code.length < 2) return '';
@@ -175,10 +176,8 @@ Alpine.data('tennisApp', () => ({
       this.selectedPlayerId = null;
       this.playerProfile = null;
       this._profileIsGlobal = false;
-      this.playerSearch = '';
-      this.playerGender = '';
-      this.playerCountry = '';
-      this.playerCategory = '';
+      this.playerReturn = '';
+      this.choosePlayerCategory('');
       await this.fetchAllPlayers();
     }
     this._updateHash();

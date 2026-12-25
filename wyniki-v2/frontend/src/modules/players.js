@@ -47,23 +47,28 @@ export function playerNameMatches(player, search = '') {
   return tokens.every((token) => hay.includes(token));
 }
 
-export function filterPlayersList(players = [], { search = '', gender = '', country = '', category = '' } = {}) {
-  let list = Array.isArray(players) ? players : [];
-  if (String(search || '').trim()) {
-    list = list.filter((player) => playerNameMatches(player, search));
+/** A name or a country is looked for in every category; without them the chosen category decides. */
+export function filterPlayersList(players = [], { search = '', country = '', category = '' } = {}) {
+  const list = Array.isArray(players) ? players : [];
+  const wanted = String(country || '').toUpperCase();
+  if (!String(search || '').trim() && !wanted) {
+    return category ? list.filter((player) => categoryFilterKey(player?.category, player?.gender) === category) : list;
   }
-  if (gender === 'M') {
-    list = list.filter((player) => String(player?.gender || '').toUpperCase() === 'M');
-  } else if (gender === 'F') {
-    list = list.filter((player) => ['K', 'F', 'W'].includes(String(player?.gender || '').toUpperCase()));
+  return list.filter((player) => playerNameMatches(player, search)
+    && (!wanted || String(player?.country || '').toUpperCase() === wanted));
+}
+
+/** The list under category headings, in the order of the buttons; players without a category come last. */
+export function groupPlayersByCategory(players = []) {
+  const groups = new Map();
+  for (const player of players) {
+    const key = categoryFilterKey(player?.category, player?.gender);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(player);
   }
-  if (country) {
-    list = list.filter((player) => String(player?.country || '').toUpperCase() === String(country).toUpperCase());
-  }
-  if (category) {
-    list = list.filter((player) => categoryFilterKey(player?.category, player?.gender) === category);
-  }
-  return list;
+  return [...categoryFilterKeys([...groups.keys()]), '']
+    .filter((key) => groups.has(key))
+    .map((key) => ({ key, players: groups.get(key) }));
 }
 
 export function getPlayerCountryOptions(players = []) {
@@ -73,15 +78,6 @@ export function getPlayerCountryOptions(players = []) {
     if (country) map[country] = (map[country] || 0) + 1;
   }
   return Object.entries(map).sort((a, b) => a[0].localeCompare(b[0])).map(([code, count]) => ({ code, count }));
-}
-
-export function getPlayerCategoryOptions(players = []) {
-  const map = {};
-  for (const player of Array.isArray(players) ? players : []) {
-    const key = categoryFilterKey(player?.category, player?.gender);
-    if (key) map[key] = (map[key] || 0) + 1;
-  }
-  return categoryFilterKeys(Object.keys(map)).map((name) => ({ name, count: map[name] || 0 }));
 }
 
 export function normalizePlayerProfileMode(mode = 'auto') {

@@ -115,7 +115,7 @@ test('the country list narrows while typing, works from the keyboard and closes 
 
   await input.fill('xyz');
   await expect(page.locator('#ranking-country-list').getByRole('option')).toHaveCount(0);
-  await expect(page.locator('.rk-country__popup p')).toHaveText('Nie ma takiego kraju');
+  await expect(page.locator('#ranking-country-popup p')).toHaveText('Nie ma takiego kraju');
   await input.press('Escape');
   await expect(input).toBeHidden();
   await expect(button).toBeFocused();

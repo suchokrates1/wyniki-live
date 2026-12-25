@@ -9,7 +9,8 @@ import {
   searchRankingRows,
   topRows,
 } from './ranking.js';
-import { createRankingCountries } from './rankingCountries.js';
+import { createCountryFilters } from './countryFilter.js';
+import { focusWhenDrawn } from './focusWhenDrawn.js';
 import { createRankingTexts } from './rankingTexts.js';
 import { decideStartPage } from './startPage.js';
 
@@ -21,18 +22,14 @@ function safeLocalStorage() {
   }
 }
 
-/** The list is drawn a few steps after its data arrives, so try each frame, for about a second at most. */
-function focusWhenDrawn(find, tries = 60) {
-  const target = find();
-  target?.focus();
-  if (target && document.activeElement === target) return;
-  if (tries > 0) requestAnimationFrame(() => focusWhenDrawn(find, tries - 1));
+function movementAllowed() {
+  return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches);
 }
 
 export function createRankingView() {
   return {
     ...createRankingTexts(),
-    ...createRankingCountries(),
+    ...createCountryFilters(),
     ranking: null,
     rankingLoading: false,
     rankingError: null,
@@ -44,6 +41,7 @@ export function createRankingView() {
     rankingCountry: '',
     rankingSearchHits: '',
     rankingOpen: {},
+    rankingFolding: {},
     rankingNarrow: false,
     rankingReturn: null,
     startDecided: false,
@@ -99,7 +97,12 @@ export function createRankingView() {
 
     toggleRankingDetails(row) {
       const id = row?.global_player_id;
-      this.rankingOpen = { ...this.rankingOpen, [id]: !this.rankingOpen[id] };
+      const closing = Boolean(this.rankingOpen[id]);
+      this.rankingOpen = { ...this.rankingOpen, [id]: !closing };
+      // the row stays, inert, until it has folded (.rk-closing in motion.css)
+      if (!closing || !movementAllowed()) return;
+      this.rankingFolding = { ...this.rankingFolding, [id]: true };
+      setTimeout(() => { this.rankingFolding = { ...this.rankingFolding, [id]: false }; }, 180);
     },
 
     rankingPlayerHref(row) {

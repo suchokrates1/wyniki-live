@@ -77,7 +77,7 @@
         
         <!-- Loading State -->
         <!-- not announced: the scores follow at once, and "loading" before them is only noise -->
-        <div x-show="loading && !(activeTab === 'ranking' && ranking)" class="loading-state" aria-hidden="true">
+        <div x-show="loading && !(activeTab === 'ranking' && ranking) && !(activeTab === 'players' && allPlayers.length)" class="loading-state" aria-hidden="true">
             <span class="spinner spinner--large"></span>
         </div>
         

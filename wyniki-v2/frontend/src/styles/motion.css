@@ -1,0 +1,21 @@
+/* Movement that shows what a press has changed: short, once, and only for those who have not
+   asked their system for less of it. Nothing here hides or delays content for a screen reader. */
+@media (prefers-reduced-motion: no-preference) {
+  /* tabs, the live page's sections, a player's profile */
+  [role="tabpanel"][id^="panel-"], .pp { animation: page-in .2s ease-out; }
+  /* another category, or people found by the search */
+  .rk-more-row { animation: none; }
+  .rk table { animation: list-in .24s ease-out; }
+
+  .rk-fold { animation: unfold .22s ease-out; }
+  .rk-closing .rk-fold { animation: unfold .18s ease-in reverse forwards; }
+  .rk-open svg, .rk-country__button svg { transition: transform .2s ease-out; }
+  .rk-country__popup { animation: drop-in .16s ease-out; transform-origin: top; }
+  .rk-btn { transition: background-color .15s, border-color .15s, color .15s; }
+
+  @keyframes page-in { from { opacity: 0; } }
+  @keyframes list-in { from { opacity: 0; translate: 0 8px; } }
+  @keyframes unfold { from { grid-template-rows: 0fr; } }
+  @keyframes drop-in { from { opacity: 0; translate: 0 -6px; } }
+}
+.rk-country__button[aria-expanded="true"] svg { transform: rotate(180deg); }

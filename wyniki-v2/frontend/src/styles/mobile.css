@@ -165,33 +165,12 @@
   .schedule-card__badge { font-size: 13px; min-height: 0; padding: 2px 8px; }
   .schedule-card__notes { grid-area: notes; }
 
-  /* ---------- players / history filters: clear of the bottom tab bar ---------- */
-  .section-heading { font-size: 22px; margin: 14px 0 10px; }
-  .player-filters { gap: 8px; margin-bottom: 8px; }
-  .player-filters .player-search { width: 100%; min-height: 48px; }
-  .player-filter-btns { display: flex; gap: 6px; flex-wrap: nowrap; }
-  .player-filter-btns .filter-btn { min-height: 44px; flex: 1 1 0; padding: 6px 8px; }
-  .player-filters--row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .player-filters--row2 .player-dropdown,
   .rsv-field .player-dropdown {
     min-height: 44px; min-width: 0; width: 100%;
     /* keep focused select away from the fixed tab bar when the OS opens the picker */
     scroll-margin-bottom: calc(var(--m-bottom-nav) + 24px + env(safe-area-inset-bottom, 0px));
     scroll-margin-top: calc(var(--m-header, 57px) + 12px);
   }
-
-  .player-list { gap: 0; }
-  .player-card {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px;
-    min-height: 60px; padding: 10px 4px; margin: 0; border: 0; border-bottom: 1px solid var(--line);
-    border-radius: 0; background: transparent; box-shadow: none;
-  }
-  .player-card__main { flex-wrap: wrap; row-gap: 4px; min-width: 0; }
-  .player-card__name { font-size: 17px; font-weight: 700; }
-  .player-card__stats { gap: 10px; }
-  .player-card__stat { display: grid; justify-items: center; min-width: 30px; }
-  .player-card__stat-val { font-size: 16px; font-weight: 700; }
-  .player-card__stat-label { font-size: 11px; }
 
   /* anything pinned stays clear of the bottom bar */
   .toast, .cookie-banner, .consent-banner { bottom: calc(var(--m-bottom-nav) + 12px + env(safe-area-inset-bottom, 0px)); }
@@ -202,4 +181,4 @@
 }
 
 /* no room for the clock next to a logo and three buttons */
-@media (max-width: 350px) { .header-updated { display: none; } }
+@media (max-width: 350px) { .header-updated { display: none; } .vm-footer { flex-wrap: wrap; } }

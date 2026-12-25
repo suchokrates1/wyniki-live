@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { narrowCountries } from './rankingCountries.js';
+import { narrowCountries } from './countryFilter.js';
 
 const options = [
   { code: 'DE', name: 'Niemcy' }, { code: 'ES', name: 'Hiszpania' }, { code: 'GB', name: 'Wielka Brytania' },

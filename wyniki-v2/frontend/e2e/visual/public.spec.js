@@ -68,8 +68,7 @@ test('live scores in the dark theme', async ({ page }) => {
 
 test('a player profile', async ({ page }) => {
   await open(page, 'players');
-  // the rows are .player-card; the old selector matched nothing and the shot was the list
-  await page.locator('.player-card').first().click();
+  await page.locator('#panel-main-players tbody a:visible').first().click();
   await expect(page.locator('.pfv-head')).toBeVisible();
   await settle(page);
   await expect(page).toHaveScreenshot('player-profile.png', { fullPage: true });

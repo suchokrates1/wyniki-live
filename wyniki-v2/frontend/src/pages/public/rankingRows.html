@@ -29,9 +29,10 @@
             </button>
         </td>
     </tr>
-    <template x-if="rankingFull && rankingDetailsOpen(row)">
-        <tr class="rk-more-row">
+    <template x-if="rankingFull && (rankingDetailsOpen(row) || rankingFolding[row.global_player_id])">
+        <tr class="rk-more-row" :class="{ 'rk-closing': !rankingDetailsOpen(row) }" :inert="!rankingDetailsOpen(row)">
             <td :colspan="rankingDetailColspan()">
+                <div class="rk-fold"><div>
                 <p x-show="rankingNarrow" x-text="rankingSeasonsText(row)"></p>
                 <p x-text="(rankingText().bestPlace || 'Best place: {place}').replace('{place}', rankingNumber(row.best_place) ?? (rankingText().noData || ''))"></p>
                 <p class="rk-results" x-show="row.results?.length" x-text="rankingText().resultsTitle"></p>
@@ -47,6 +48,7 @@
                         </li>
                     </template>
                 </ul>
+                </div></div>
             </td>
         </tr>
     </template>

@@ -199,14 +199,10 @@ test('history and player filter selects stay clear of the bottom tab bar', async
   }
 
   await open(page, 'players');
-  const playerCat = page.locator('#player-category-select');
-  await assertSelectClearOfTabBar(playerCat);
-  const catOptions = await playerCat.locator('option').count();
-  if (catOptions > 1) {
-    const value = await playerCat.locator('option').nth(1).getAttribute('value');
-    await playerCat.selectOption(value);
-    await expect(playerCat).toHaveValue(value);
-  }
+  await page.locator('#players-country-button').click();
+  await expect(page.locator('#players-country-input')).toBeFocused();
+  await expect.poll(() => page.evaluate(() => document.querySelector('.tab-bar').getBoundingClientRect().top
+    - document.querySelector('#players-country-popup').getBoundingClientRect().bottom), 'the whole country list is above the tab bar').toBeGreaterThanOrEqual(0);
 
   await open(page, 'live/history');
   const historyCourt = page.locator('#live-history-court');
@@ -287,21 +283,30 @@ test('bracket: categories are one sideways row; picking the last one shows its t
   await expect(page.locator('main')).toContainText(label);
 });
 
-test('players: one row per player, filters in two rows, a row opens the profile', async ({ page }) => {
+test('players: under category headings, categories, search and country narrow the list, a name opens the profile', async ({ page }) => {
   await open(page, 'players');
-  const rows = page.locator('.player-card');
+  const panel = page.locator('#panel-main-players');
+  const rows = panel.locator('tbody tr');
   await expect(rows.first()).toBeVisible();
-  const first = await rows.first().boundingBox();
-  expect(first.height).toBeLessThanOrEqual(96);
-  const filtersBottom = await page.locator('#panel-main-players .player-filters--row2').evaluate((el) => el.getBoundingClientRect().bottom);
-  expect(filtersBottom, 'filters leave room for the list').toBeLessThanOrEqual(330);
-  const name = (await rows.first().locator('.player-card__name').textContent()).trim();
-  await page.locator('#player-search-input').fill(name.split(' ').slice(-1)[0]);
-  await expect(rows.first().locator('.player-card__name')).toContainText(name.split(' ').slice(-1)[0]);
-  await page.locator('.player-filter-btns .filter-btn').nth(2).click();
-  await page.locator('#player-search-input').fill('');
-  await page.locator('.player-filter-btns .filter-btn').nth(0).click();
-  await rows.first().click();
+  const all = await rows.count();
+  expect((await rows.first().boundingBox()).height).toBeLessThanOrEqual(72);
+  const heading = await panel.locator('h3').first().textContent();
+  await panel.getByRole('button', { name: heading, exact: true }).click();
+  await expect(panel.locator('h3')).toHaveText([heading]);
+  const name = (await rows.first().getByRole('link').textContent()).trim();
+  await page.locator('#player-search-input').fill(name.split(' ')[0]);
+  await expect(rows.first()).toContainText(name.split(' ')[0]);
+  await panel.getByRole('button', { name: 'Wszyscy' }).click();
+  await expect(page.locator('#player-search-input')).toHaveValue('');
+  await expect(rows).toHaveCount(all);
+  await page.locator('#players-country-button').click();
+  await page.locator('#players-country-list').getByRole('option').nth(1).click();
+  await expect(panel.locator('.rk-hits')).toBeVisible();
+  await expect(page.locator('#players-country-button')).toBeFocused();
+  await panel.getByRole('button', { name: 'Wszyscy' }).click();
+  const link = rows.first().getByRole('link');
+  const linkId = await link.getAttribute('id');
+  await link.click();
   await expect(page.locator('.pfv-head')).toBeVisible();
   const avatarBox = await page.locator('.pfv-avatar').boundingBox();
   const nameBox = await page.locator('.pfv-name').boundingBox();
@@ -317,6 +322,7 @@ test('players: one row per player, filters in two rows, a row opens the profile'
   }
   await page.getByRole('button', { name: /Powrót|Back/ }).first().click();
   await expect(rows.first()).toBeVisible();
+  await expect(page.locator(`#${linkId}`), 'back on the same player').toBeFocused();
 });
 
 test('player profile and a tournament page pass axe and fit the phone', async ({ page }) => {
