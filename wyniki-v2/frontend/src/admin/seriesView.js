@@ -78,9 +78,7 @@ export function createSeriesView() {
     seriesTierLabel: tierLabel,
     seriesDates: dateRange,
 
-    seriesAttachable(item) {
-      return attachableTournaments(this.tournaments, item);
-    },
+    seriesAttachable(item) { return attachableTournaments(this.tournaments, item); },
 
     memberDraft(item) {
       if (!this.seriesMemberDraft[item.id]) this.seriesMemberDraft[item.id] = { email: '', name: '', role: 'editor', language: 'en' };
