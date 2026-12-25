@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import Any
 
 from .close_up import scoring_places, unscored_by_rules
-from .numbers import add_points, emit_points
+from .numbers import emit_points
 from .payload import (
     assign_places,
     empty_payload,
@@ -36,7 +36,7 @@ def compute_ranking(
     previous: Mapping[str, Any] | None = None,
 ) -> RankingOutcome:
     """Rank every category from the given results. Inputs are read, never changed."""
-    snapshot = tuple(results)
+    snapshot = tuple(sorted(results, key=repr))  # a duplicate must not depend on input order
     problems: list[str] = []
     windowed = [item for item in snapshot if in_window(item.date, rules.window, as_of)]
     duplicates = _duplicate_keys(windowed, problems)
@@ -215,7 +215,7 @@ def _category_rows(
         total = Decimal(0)
         for item in results:
             if (item.tournament_key, item.draw) in counted and item.points is not None:
-                total = add_points(total, item.points)
+                total += item.points
         if total == 0 or not counted:
             continue
         played = {item.tournament_key for item in results}

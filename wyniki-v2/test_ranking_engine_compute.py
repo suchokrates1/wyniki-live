@@ -149,7 +149,7 @@ def test_tie_breaks_and_shared_places():
         result(3, key="e", name="Pond Cup", when="2026-03-01", round="SF"),
     ]
     # Ada 90; Bea 70+40=110; Cora 70+40=110. Bea and Cora tie on points.
-    # best_result: Bea 70, Cora 70, still tied, share place 1; Ada is 3rd? Wait 110 > 90 so Ada is 3rd.
+    # best_result: Bea 70, Cora 70, still tied, so both are 1st and Ada (90) is 3rd.
     payload = compute_ranking(results, rules, AS_OF).payload
     places = {row["global_player_id"]: row["place"] for row in category(payload)["rows"]}
     assert places[2] == 1

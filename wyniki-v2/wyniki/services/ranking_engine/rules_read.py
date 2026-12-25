@@ -59,8 +59,8 @@ def read_limit(value: Any, path: str, problems: list[str]) -> int | None | objec
     """N or null. Returns a sentinel when the value is unusable so the caller can skip it."""
     if value is None:
         return None
-    if not is_int(value) or value < 0:
-        add(problems, path, "must be null or an integer of at least 0")
+    if not is_int(value) or value < 1:
+        add(problems, path, "must be null or an integer of at least 1")
         return _BAD
     return value
 
@@ -82,7 +82,7 @@ def read_choice(value: Any, allowed: Sequence[str], path: str, problems: list[st
 def read_points_number(value: Any, path: str, problems: list[str]):
     number = parse_points(value)
     if number is None:
-        add(problems, path, "must be a number of at least 0 with at most two decimals")
+        add(problems, path, "must be a number from 0 to 1000000 with at most two decimals")
     return number
 
 
@@ -114,6 +114,9 @@ def read_round_table(value: Any, path: str, problems: list[str]) -> dict[str, An
     data = as_object(value, path, problems)
     if data is None:
         return None
+    if not data:
+        add(problems, path, "must not be empty")
+        return None
     unknown_keys(data, ROUNDS, path, problems)
     table: dict[str, Any] = {}
     last = None
@@ -135,6 +138,9 @@ def read_round_table(value: Any, path: str, problems: list[str]) -> dict[str, An
 def read_place_table(value: Any, path: str, problems: list[str]) -> tuple[Any, ...] | None:
     if not isinstance(value, list):
         add(problems, path, "must be a list")
+        return None
+    if not value:
+        add(problems, path, "must not be empty")
         return None
     table: list[Any] = []
     last = None

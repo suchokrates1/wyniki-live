@@ -5,6 +5,10 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 
+# Far above any real table; larger numbers are a typing mistake.
+_MOST_POINTS = Decimal(1_000_000)
+
+
 def is_bool(value: Any) -> bool:
     return isinstance(value, bool)
 
@@ -23,15 +27,11 @@ def parse_points(value: Any) -> Decimal | None:
         number = Decimal(value) if isinstance(value, int) else Decimal(str(value))
     except (InvalidOperation, ValueError):
         return None
-    if number < 0:
+    if number < 0 or number > _MOST_POINTS:
         return None
     if number != number.quantize(Decimal("0.01")):
         return None
     return number
-
-
-def add_points(left: Decimal, right: Decimal) -> Decimal:
-    return left + right
 
 
 def emit_points(value: Decimal) -> int | float:

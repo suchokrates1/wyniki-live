@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from .numbers import add_points, emit_points
+from .numbers import emit_points
 from .selection import ScoredResult
-from .types import CATEGORY_CODES, SIGHT_CLASSES
+from .types import SIGHT_CLASSES
 
 
 def empty_payload(seasons: list[int]) -> dict[str, Any]:
@@ -53,7 +52,7 @@ def season_points_for(results: list[ScoredResult], counted: set[tuple[str, str]]
         if (item.tournament_key, item.draw) not in counted or item.points is None:
             continue
         if item.date.year in totals:
-            totals[item.date.year] = add_points(totals[item.date.year], item.points)
+            totals[item.date.year] += item.points
     answer: dict[str, Any] = {}
     for year in seasons:
         if year not in years_played:
@@ -91,11 +90,3 @@ def assign_places(rows: list[dict[str, Any]], tie_keys: list[tuple]) -> None:
             rows[cursor]["place"] = place
         place += end - index
         index = end
-
-
-def category_order() -> tuple[str, ...]:
-    return CATEGORY_CODES
-
-
-def as_date_text(value: date) -> str:
-    return value.isoformat()

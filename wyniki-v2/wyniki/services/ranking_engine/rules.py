@@ -197,19 +197,20 @@ def _read_points(value: Any, path: str, problems: list[str]) -> tuple[dict[str, 
     return round_points, place_points
 
 
-def _uses_group_place(sources: tuple[str, ...] | None, tiers: Mapping[str, Tier] | None) -> bool:
+def _uses_group_place(sources: tuple[str, ...] | None, tiers: Mapping[str, Tier] | None) -> bool | None:
+    """None when unreadable sources or tiers leave it unknown; those have their own problem."""
     if sources and "group_place" in sources:
         return True
-    if not tiers:
-        return False
-    return any(tier.sources is not None and "group_place" in tier.sources for tier in tiers.values())
+    if tiers is not None and any(tier.sources is not None and "group_place" in tier.sources for tier in tiers.values()):
+        return True
+    return None if sources is None or tiers is None else False
 
 
-def _read_group_places(document: Mapping[str, Any], used: bool, problems: list[str]) -> dict[int, int] | None:
+def _read_group_places(document: Mapping[str, Any], used: bool | None, problems: list[str]) -> dict[int, int] | None:
     if used and "group_places" not in document:
         add(problems, "group_places", "is required when group_place is a source")
         return None
-    if not used and "group_places" in document:
+    if used is False and "group_places" in document:
         add(problems, "group_places", "is only allowed when group_place is a source")
         return None
     if "group_places" not in document:
@@ -221,7 +222,7 @@ def _read_group_places(document: Mapping[str, Any], used: bool, problems: list[s
     ok = True
     for key, value in data.items():
         path = f"group_places.{key}"
-        if not isinstance(key, str) or not key.isdigit() or int(key) < 1:
+        if not isinstance(key, str) or not (key.isascii() and key.isdigit()) or int(key) < 1:
             add(problems, path, "key must be a place of at least 1")
             ok = False
             continue
