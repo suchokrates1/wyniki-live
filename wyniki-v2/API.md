@@ -86,6 +86,16 @@ The umpire app's calls are explained in more detail in [UMPIRE_API.md](UMPIRE_AP
 | POST | `/admin/api/player-reviews/<int:review_id>/accept` |  |
 | POST | `/admin/api/player-reviews/<int:review_id>/revert` |  |
 
+## admin_ranking
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/admin/api/series/<int:series_id>/ranking` |  |
+| POST | `/admin/api/series/<int:series_id>/ranking/preview` | Works the ranking out and stores nothing. |
+| DELETE | `/admin/api/series/<int:series_id>/ranking/publications/<int:ranking_id>` | Deletes one publication; the page then shows the one before it, or no ranking. |
+| POST | `/admin/api/series/<int:series_id>/ranking/publish` | Publishes exactly the previewed ranking: with other results or rules since, it is refused. |
+| PUT | `/admin/api/series/<int:series_id>/ranking/rules` |  |
+
 ## admin_series
 
 | Method | Path | What it does |

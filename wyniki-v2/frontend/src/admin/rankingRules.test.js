@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
@@ -62,4 +63,11 @@ test('a problem from the server points at its field', () => {
 test('an empty or repeated tier code is caught before saving', () => {
   const problems = codeProblems([emptyTier('A'), emptyTier(' A '), emptyTier('')]);
   assert.deepEqual(problems.map((item) => item.message), ['ten kod ma już inna ranga', 'podaj kod rangi']);
+});
+
+test('the published example systems open in the form', () => {
+  const folder = new URL('../../../docs/ranking-examples/', import.meta.url);
+  const files = readdirSync(folder).filter((name) => name.endsWith('.json'));
+  assert.ok(files.length >= 3);
+  for (const name of files) assert.ok(draftFromFile(readFileSync(new URL(name, folder), 'utf8')), name);
 });
