@@ -1,0 +1,56 @@
+<template x-for="row in rankingTableRows" :key="forKey('rr', rankingTableKey, row.global_player_id)">
+    <tbody>
+    <tr :class="{ 'rk-first': row.place === 1 }">
+        <td class="rk-place" x-text="rankingNumber(row.place)"></td>
+        <th scope="row"><span class="rk-player">
+            <span class="rk-name">
+                <a x-show="!row.profile_hidden" :id="'ranking-player-' + rankingTableKey + '-' + row.global_player_id"
+                   :href="rankingPlayerHref(row)" @click="rememberRankingPlace(row, rankingTableKey)" x-text="row.name"></a>
+                <span class="rk-plain" x-show="row.profile_hidden" x-text="row.name"></span>
+                <span class="rk-under">
+<!-- include: src/pages/public/rankingMove.html -->
+                </span>
+            </span>
+            <img x-show="row.country" :src="codeToFlag(row.country)" :alt="rankingCountryName(row.country)" width="28" height="21">
+        </span></th>
+        <td class="rk-wide">
+<!-- include: src/pages/public/rankingMove.html -->
+        </td>
+        <td class="rk-num rk-pts" x-text="rankingNumber(row.points)"></td>
+        <template x-for="year in (rankingFull ? ranking?.seasons || [] : [])" :key="forKey('rys', row.global_player_id, year)">
+            <td class="rk-num rk-season rk-wide" x-text="rankingSeasonCell(row, year)"></td>
+        </template>
+        <td class="rk-num rk-season rk-wide" x-show="rankingFull" x-text="rankingCountedText(row)"></td>
+        <td class="rk-num rk-details" x-show="rankingFull">
+            <button type="button" class="rk-open" :aria-expanded="rankingDetailsOpen(row) ? 'true' : 'false'"
+                    :aria-label="rankingDetailsLabel(row)" @click="toggleRankingDetails(row)">
+                <span x-text="rankingText().detailsCol"></span>
+                <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+        </td>
+    </tr>
+    <template x-if="rankingFull && (rankingDetailsOpen(row) || rankingFolding[row.global_player_id])">
+        <tr class="rk-more-row" :class="{ 'rk-closing': !rankingDetailsOpen(row) }" :inert="!rankingDetailsOpen(row)">
+            <td :colspan="rankingDetailColspan()">
+                <div class="rk-fold"><div><div class="rk-fold__body">
+                <p x-show="rankingNarrow" x-text="rankingSeasonsText(row)"></p>
+                <p x-text="(rankingText().bestPlace || 'Best place: {place}').replace('{place}', rankingNumber(row.best_place) ?? (rankingText().noData || ''))"></p>
+                <p class="rk-results" x-show="row.results?.length" x-text="rankingText().resultsTitle"></p>
+                <ul role="list">
+                    <template x-for="(result, index) in row.results || []" :key="forKey('res', row.global_player_id, index)">
+                        <li>
+                            <span>
+                                <a x-show="result.public && result.tournament_id" :href="'#tournaments/' + result.tournament_id + '/bracket'" x-text="result.name"></a>
+                                <span x-show="!result.public || !result.tournament_id" x-text="result.name"></span>
+                            </span>
+                            <span x-text="rankingText().points + ': ' + (rankingNumber(result.points) ?? rankingText().noData)"></span>
+                            <small x-text="rankingResultText(result)"></small>
+                        </li>
+                    </template>
+                </ul>
+                </div></div></div>
+            </td>
+        </tr>
+    </template>
+    </tbody>
+</template>

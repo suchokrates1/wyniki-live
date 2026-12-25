@@ -103,6 +103,17 @@ class SeriesTournament(db.Model):
     counts_for_ranking = int_column(required=True, default=1, expression="1")
 
 
+class PublishedRanking(db.Model):
+    __tablename__ = "published_rankings"
+    __table_args__ = (db.Index("idx_published_rankings_series", "series_id", "id"), AI)
+    id = id_column()
+    series_id = fk_column("series", required=True)
+    as_of = text_column(required=True)
+    published_at = text_column(required=True)
+    is_sample = int_column(required=True, default=0, expression="0")
+    payload = text_column(required=True)
+
+
 class MemberTournament(db.Model):
     __tablename__ = "member_tournaments"
     series_id = pk_column("series")

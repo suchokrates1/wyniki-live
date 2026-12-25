@@ -14,6 +14,7 @@ export default defineConfig({
   use: {
     baseURL: `http://tour.example:${port}`,
     locale: 'pl-PL',
+    contextOptions: { reducedMotion: 'reduce' }, // checks look at a page at rest; motion.spec.js turns movement on
     launchOptions: {
       args: ['--host-resolver-rules=MAP tour.example 127.0.0.1'],
     },

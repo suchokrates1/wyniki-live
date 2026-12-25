@@ -75,6 +75,7 @@ try {
     for (const lang of languages) {
       for (const route of routes) {
         const context = await browser.newContext({
+          reducedMotion: 'reduce',
           colorScheme: theme === 'dark' ? 'dark' : 'light',
         });
         const page = await context.newPage();

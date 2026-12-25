@@ -71,6 +71,10 @@ export const publicApi = {
     return fetchJson('/api/players/all');
   },
 
+  getRanking() {
+    return fetchJson('/api/ranking', '', { errorMessage: 'Failed to fetch ranking' });
+  },
+
   getPlayerProfile(playerId, isGlobal = false) {
     const query = isGlobal ? '?global=1' : '';
     return fetchJson(`/api/players/${encodeURIComponent(playerId)}/profile`, query);

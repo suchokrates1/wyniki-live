@@ -38,6 +38,7 @@ from wyniki.api.profile_reports import admin_blueprint as profile_reports_admin_
 from wyniki.api.overlay_api import blueprint as overlay_api_blueprint
 from wyniki.api.brackets import bracket_public_bp, bracket_admin_bp
 from wyniki.api.lector import blueprint as lector_blueprint
+from wyniki.api.ranking import blueprint as ranking_blueprint
 from wyniki.services.api_auth import require_admin_access
 from wyniki.init_state import initialize_state
 
@@ -172,6 +173,7 @@ def create_app() -> Flask:
     app.register_blueprint(profile_reports_admin_blueprint)
     app.register_blueprint(overlay_api_blueprint)
     app.register_blueprint(lector_blueprint)
+    app.register_blueprint(ranking_blueprint)
     app.register_blueprint(bracket_public_bp)
     app.register_blueprint(bracket_admin_bp)
     
