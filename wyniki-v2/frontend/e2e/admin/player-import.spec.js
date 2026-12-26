@@ -155,3 +155,30 @@ test('a cancelled preview ignores a late AI answer', async ({ page }) => {
   await expect(dialog).toHaveJSProperty('open', false);
   await expect(dialog.locator('tbody tr').first().locator('input').first()).toHaveValue('');
 });
+
+test('after Escape during an AI request the button works in the next preview', async ({ page }) => {
+  let aiCalls = 0;
+  await openAdmin(page);
+  await page.route(/\/admin\/api\/tournaments\/\d+\/players\/parse-import/, async (route) => {
+    if (route.request().postDataJSON().use_ai !== true) return route.fulfill({ json: LOCAL_PREVIEW });
+    aiCalls += 1;
+    if (aiCalls === 1) return undefined; // the first answer never comes
+    return route.fulfill({ json: { ...LOCAL_PREVIEW, ai_changed_count: 0 } });
+  });
+  await page.locator('.adm-rail__item', { hasText: 'Zawodnicy' }).click();
+  await page.getByRole('tab', { name: 'Zgłoszenia do turnieju' }).click();
+  await page.locator('#adm-entries-tournament').selectOption('32');
+  await page.locator('summary', { hasText: 'Import graczy z pliku tekstowego' }).click();
+  await page.locator('#adm-entry-import').fill('Nowak B1K');
+  const analyse = page.getByRole('button', { name: 'Analizuj i pokaż podsumowanie' });
+  const dialog = page.getByRole('dialog').filter({ hasText: 'Podsumowanie importu graczy' });
+  const ask = dialog.getByRole('button', { name: 'Popraw z pomocą AI' });
+  await analyse.click();
+  await ask.click();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveJSProperty('open', false);
+  await analyse.click();
+  await ask.click();
+  await expect(dialog.getByRole('status')).toContainText('AI nie znalazło poprawek');
+  await expect(ask).toBeFocused();
+});

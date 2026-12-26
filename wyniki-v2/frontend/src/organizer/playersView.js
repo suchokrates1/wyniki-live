@@ -155,6 +155,7 @@ export function createPlayersView() {
         return;
       }
       this.importPreviewSeq += 1;
+      this.importAiBusy = false;
       this.importAiStatus = null;
       this.importAiFailed = false;
       await this._players(async () => {

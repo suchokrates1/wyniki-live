@@ -76,6 +76,7 @@ export function createPlayerImportAdmin() {
         if (!response.ok) throw new Error('Failed to import players');
 
         this.importPreviewSeq += 1;
+        this.importAiBusy = false; // Escape closes the dialog without closeImportPreview()
         this.importAiStatus = '';
         this.importAiFailed = false;
         this.applyImportPreview(await response.json());

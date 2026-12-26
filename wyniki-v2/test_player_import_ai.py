@@ -572,3 +572,25 @@ def test_restricted_country_stays_empty_after_ai_preview_and_import(full_app_wit
     imported = database.fetch_players(other)
     assert imported
     assert not (imported[0].get("country") or "").strip()
+
+
+@pytest.mark.parametrize("line", [
+    "Mira Ostrowska kat. B2 K",
+    "12 Mira Ostrowska B2 K",
+    "Mira Ostrowska B2 K 12.03.1988 tel 600-700-800 mail: mira@example.com",
+])
+def test_labels_and_bare_ordinals_do_not_end_up_in_the_name(line):
+    from wyniki.api.player_import import _parse_import_players_text
+
+    players, skipped = _parse_import_players_text(line)
+    assert [(p["first_name"], p["last_name"], p["category"], p["gender"]) for p in players] == [
+        ("Mira", "Ostrowska", "B2", "K"),
+    ]
+    assert skipped == []
+
+
+def test_ai_may_split_words_joined_by_a_slash_but_not_add_any():
+    from wyniki.api.player_import_clean import name_words_occur_in_line
+
+    assert name_words_occur_in_line("Mira", "Ostrowska", "Ostrowska/Mira")
+    assert not name_words_occur_in_line("Ewa", "Ostrowska", "Ostrowska/Mira")

@@ -27,7 +27,9 @@ _LABELLED_NOISE = re.compile(
 _BIRTH_YEAR = re.compile(
     r'(?i)\b(?:ur\.?|urodz(?:ony|ona|enia)?\.?|born|birth(?:\s*date)?|dob)\s*[:.]?\s*\d{4}\b'
 )
-_ORDINAL = re.compile(r'^\s*\d+[.)]\s*')
+_ORDINAL = re.compile(r'^\s*(?:\d+[.)]\s*|\d{1,3}\s+(?=[^\W\d_]))')
+_CATEGORY_LABEL = re.compile(r'(?i)\b(?:kat(?:egoria)?|klasa|category|class)\s*[.:]?\s*(?=B\s*\d)')
+_WORD_BREAK = re.compile(r'[\s/():\[\],;]+')
 _DIGIT_RUN = re.compile(r'\d+')
 _CATEGORY = re.compile(
     r'(?i)(?<![A-Z0-9])B\s*\d{1,2}(?:\s*/\s*\d)?(?:\s*[KMFW])?(?![A-Z0-9])'
@@ -63,9 +65,10 @@ def strip_import_noise(line: str) -> str:
     """Remove contacts, dates, birth years with labels, and a leading ordinal."""
     text = str(line or '')
     text = _ORDINAL.sub('', text)
+    text = _CATEGORY_LABEL.sub(' ', text)
+    text = _LABELLED_NOISE.sub(' ', text)  # before the bare forms, or the label stays behind
     text = _URL.sub(' ', text)
     text = _EMAIL.sub(' ', text)
-    text = _LABELLED_NOISE.sub(' ', text)
     text = _BIRTH_YEAR.sub(' ', text)
     text = _DATE.sub(' ', text)
     text = _PHONE.sub(' ', text)
@@ -135,6 +138,6 @@ def name_words_occur_in_line(first_name: str, last_name: str, cleaned_line: str)
     last_name = str(last_name or '').strip()
     if not first_name or not last_name:
         return False
-    line_words = Counter(word.casefold() for word in str(cleaned_line or '').split() if word)
-    name_words = Counter(word.casefold() for word in (first_name + ' ' + last_name).split() if word)
+    line_words = Counter(word.casefold() for word in _WORD_BREAK.split(str(cleaned_line or '')) if word)
+    name_words = Counter(word.casefold() for word in _WORD_BREAK.split(first_name + ' ' + last_name) if word)
     return all(count <= line_words[word] for word, count in name_words.items())
