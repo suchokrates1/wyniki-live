@@ -20,6 +20,7 @@ import tabLogHtml from './organizer/partials/tabLog.html?raw';
 import logoBoxesHtml from './organizer/partials/logoBoxes.html?raw';
 import tabResultsHtml from './organizer/partials/tabResults.html?raw';
 import { createPlacingsView } from './organizer/placingsView.js';
+import { createOrganizerSeriesExport } from './organizer/seriesExport.js';
 import { mountPartials } from './shared/partials.js';
 import { storageGet } from './shared/signInForm.js';
 
@@ -42,6 +43,7 @@ Alpine.data('organizerApp', () => ({
   ...createPlayersView(),
   ...createSeriesLogoView(),
   ...createPlacingsView(),
+  ...createOrganizerSeriesExport(),
   lang: pickLanguage({ search: window.location.search, stored: storedLanguage(), navigatorLanguages: navigator.languages || [] }),
   loading: true,
   error: null,

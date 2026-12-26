@@ -17,6 +17,18 @@
       </template>
     </div>
 
+    <section class="adm-card" aria-labelledby="org-export-title" x-show="seriesWide()">
+      <div class="adm-card__head">
+        <h2 id="org-export-title" class="adm-card__title" x-text="ot('exportTitle')"></h2>
+        <div class="adm-card__actions">
+          <button type="button" class="adm-btn" @click="downloadSeriesExport()" x-text="ot('exportButton')"></button>
+        </div>
+      </div>
+      <p class="adm-card__hint" x-text="ot('exportHint')"></p>
+      <p class="adm-card__hint" role="status" aria-live="polite" x-show="exportStatus" x-text="exportStatus"></p>
+      <p class="adm-modal__error" role="alert" x-show="exportError" x-text="exportError"></p>
+    </section>
+
     <ul class="org-facts" role="list">
       <li><span x-text="ot('yourRole')"></span><strong x-text="roleLabel(current().role)"></strong></li>
       <li x-show="current().valid_until"><span x-text="ot('validUntil')"></span><strong x-text="date(current().valid_until)"></strong></li>

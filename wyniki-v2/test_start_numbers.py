@@ -68,3 +68,19 @@ def test_pairs_are_numbered_inside_their_doubles_category(db):
     assert db.delete_tournament_team(b["id"])
     d = db.insert_tournament_team(tournament_id, first["id"], people[6], people[7])
     assert db.fetch_start_numbers(tournament_id)[str(first["id"])]["team"] == {str(a["id"]): 1, str(d["id"]): 3}
+
+
+def test_deleting_an_entry_without_a_start_number_says_it_was_deleted(db):
+    from wyniki.database import db_conn
+    from wyniki.database.players import delete_player
+
+    tid = db.insert_tournament("North Open", "2026-01-01", "2026-01-02")
+    player = db.insert_player(tid, "Ada Nowak", "", "")
+    player_id = player["id"] if isinstance(player, dict) else player
+    with db_conn() as conn:
+        conn.execute("DELETE FROM category_start_numbers")
+        conn.commit()
+
+    assert delete_player(player_id, tid + 1) is False, "not in that tournament"
+    assert delete_player(player_id, tid) is True
+    assert delete_player(player_id, tid) is False, "already gone"

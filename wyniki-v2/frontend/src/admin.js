@@ -51,6 +51,7 @@ import { createSystemView } from './admin/systemView.js';
 import { createAdminsView } from './admin/adminsView.js';
 import { createChangeLogView } from './admin/changeLogView.js';
 import { createSeriesView } from './admin/seriesView.js';
+import { createSeriesExport } from './admin/seriesExport.js';
 import seriesHtml from './admin/sections/series.html?raw';
 import { createPlayerReviewsView } from './admin/playerReviewsView.js';
 import playerReviewsHtml from './admin/sections/playerReviews.html?raw';
@@ -156,6 +157,7 @@ Alpine.data('adminApp', () => mergeAdminModules(
   createAdminsView(),
   createChangeLogView(),
   createSeriesView(),
+  createSeriesExport(),
   createPlayerReviewsView(),
   createProfileReportsView(),
   createPluralView(),

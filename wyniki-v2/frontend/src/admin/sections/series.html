@@ -33,9 +33,13 @@
         <h2 class="adm-card__title" x-text="item.name"></h2>
         <span class="adm-card__hint adm-mono" x-text="'/' + item.slug"></span>
         <div class="adm-card__actions">
+          <button type="button" class="adm-btn" @click="downloadSeriesExport(item)">Pobierz dane (CSV i JSON)<span class="sr-only" x-text="' ' + item.name"></span></button>
           <button type="button" class="adm-btn adm-btn--danger" @click="deleteSeries(item)">Usuń serię<span class="sr-only" x-text="' ' + item.name"></span></button>
         </div>
       </div>
+      <p class="adm-card__hint">Turnieje, zawodnicy, mecze i miejsca tej serii. Daty urodzenia, kontakty i notatki wewnętrzne zostają poza plikiem.</p>
+      <p class="adm-card__hint" role="status" aria-live="polite" x-show="seriesExportStatus" x-text="seriesExportStatus"></p>
+      <p class="adm-modal__error" role="alert" x-show="seriesExportError" x-text="seriesExportError"></p>
 
       <div class="adm-grid">
         <div class="adm-field">

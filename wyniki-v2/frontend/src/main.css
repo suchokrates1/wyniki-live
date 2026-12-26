@@ -123,8 +123,13 @@ body {
   z-index: 50;
   backdrop-filter: saturate(140%) blur(6px);
   background: var(--header-bg);
-  box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  /* the colour and the bottom line run to both window edges while the content stays in line with
+     the page; an outset image takes no room, so it cannot cause sideways scrolling */
+  border-image: linear-gradient(to top, var(--line) 1px, var(--header-bg) 1px) 0 fill / 0 / 0 100vw;
   color: var(--header-fg);
+}
+@media (forced-colors: active) {
+  .header { border-image: none; }
 }
 .header-bar {
   display: flex;
