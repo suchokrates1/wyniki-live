@@ -1,4 +1,4 @@
-export const PRIVACY_UPDATED_DATE = '2026-12-24';
+export const PRIVACY_UPDATED_DATE = '2026-12-26';
 
 export const PRIVACY_SECTION_IDS = Object.freeze([
   'controller',
@@ -85,7 +85,7 @@ export const PRIVACY_CONTENT = {
         'Nie przekazujemy danych do innych państw poza tym, co wynika z działania Cloudflare albo sklepu Google Play.',
       ]),
       section('retention', 'Jak długo trzymamy dane', [], [
-        'Wyniki, drabinki i profile zawodników — przez czas archiwum turniejowego, zwykle do usunięcia turnieju albo żądania usunięcia.',
+        'Wyniki i drabinki z nazwiskami zawodników — przez czas archiwum turniejowego, zwykle do usunięcia turnieju. Prośby o usunięcie nazwiska rozpatrujemy indywidualnie.',
         'Logi serwera i Cloudflare — zwykle kilka tygodni, potem usuwane albo anonimizowane.',
         'Sesje biura i administratora — do wylogowania albo wygaśnięcia cookie.',
         'Wybór zgody na analitykę — w przeglądarce, do czasu wyczyszczenia danych witryny.',
@@ -159,7 +159,7 @@ export const PRIVACY_CONTENT = {
         'We do not send data to other countries except as required by Cloudflare or Google Play.',
       ]),
       section('retention', 'How long we keep data', [], [
-        'Results, brackets and player profiles — for the tournament archive, usually until the tournament is deleted or you ask us to erase the data.',
+        'Results and brackets with player names — for the tournament archive, usually until the tournament is deleted. We consider requests to remove a name individually.',
         'Server and Cloudflare logs — usually a few weeks, then deleted or anonymised.',
         'Office and admin sessions — until you sign out or the cookie expires.',
         'Analytics consent — in your browser until you clear site data.',
@@ -233,7 +233,7 @@ export const PRIVACY_CONTENT = {
         'Wir übermitteln Daten nicht in andere Staaten, außer soweit Cloudflare oder Google Play das erfordern.',
       ]),
       section('retention', 'Speicherdauer', [], [
-        'Ergebnisse, Tableaus und Spielerprofile — für das Turnierarchiv, in der Regel bis zur Löschung des Turniers oder auf Antrag.',
+        'Ergebnisse und Tableaus mit Spielernamen — für das Turnierarchiv, in der Regel bis zur Löschung des Turniers. Anfragen zur Entfernung eines Namens prüfen wir einzeln.',
         'Server- und Cloudflare-Protokolle — meist einige Wochen, dann gelöscht oder anonymisiert.',
         'Büro- und Admin-Sitzungen — bis zur Abmeldung oder zum Ablauf des Cookies.',
         'Statistik-Einwilligung — im Browser, bis Sie die Website-Daten löschen.',
@@ -307,7 +307,7 @@ export const PRIVACY_CONTENT = {
         'Non trasferiamo dati in altri Paesi salvo quanto richiesto da Cloudflare o Google Play.',
       ]),
       section('retention', 'Tempi di conservazione', [], [
-        'Risultati, tabelloni e profili — per l’archivio del torneo, di solito fino alla cancellazione o a una richiesta di cancellazione.',
+        'Risultati e tabelloni con i nomi dei giocatori — per l’archivio del torneo, di solito fino alla cancellazione del torneo. Le richieste di rimozione del nome vengono valutate singolarmente.',
         'Log del server e Cloudflare — di solito alcune settimane, poi cancellati o anonimizzati.',
         'Sessioni ufficio e admin — fino al logout o alla scadenza del cookie.',
         'Consenso alle statistiche — nel browser, finché non cancelli i dati del sito.',
@@ -381,7 +381,7 @@ export const PRIVACY_CONTENT = {
         'No enviamos datos a otros países salvo lo que exijan Cloudflare o Google Play.',
       ]),
       section('retention', 'Plazo de conservación', [], [
-        'Resultados, cuadros y perfiles — en el archivo del torneo, normalmente hasta que se borre o lo pidas.',
+        'Resultados y cuadros con los nombres de los jugadores — en el archivo del torneo, normalmente hasta que se borre el torneo. Las solicitudes para eliminar un nombre se estudian de forma individual.',
         'Registros del servidor y Cloudflare — unas semanas, luego se borran o se anonimizan.',
         'Sesiones de oficina y admin — hasta cerrar sesión o caducar la cookie.',
         'Consentimiento de analítica — en el navegador hasta que borres los datos del sitio.',
@@ -455,7 +455,7 @@ export const PRIVACY_CONTENT = {
         'Nous n’envoyons pas de données vers d’autres pays sauf si Cloudflare ou Google Play l’exigent.',
       ]),
       section('retention', 'Durée de conservation', [], [
-        'Résultats, tableaux et profils — pour les archives du tournoi, en général jusqu’à suppression ou demande d’effacement.',
+        'Résultats et tableaux avec les noms des joueurs — pour les archives du tournoi, en général jusqu’à la suppression du tournoi. Les demandes de suppression d’un nom sont examinées individuellement.',
         'Journaux serveur et Cloudflare — quelques semaines, puis suppression ou anonymisation.',
         'Sessions bureau et admin — jusqu’à déconnexion ou expiration du cookie.',
         'Consentement analytics — dans le navigateur jusqu’à effacement des données du site.',
@@ -529,7 +529,7 @@ export const PRIVACY_CONTENT = {
         'Į kitas valstybes duomenų nesiunčiame, išskyrus Cloudflare ar Google Play poreikį.',
       ]),
       section('retention', 'Saugojimo trukmė', [], [
-        'Rezultatai, lentelės ir profiliai — turnyro archyve, paprastai iki turnyro ištrynimo arba prašymo ištrinti.',
+        'Rezultatai ir lentelės su žaidėjų pavardėmis — turnyro archyve, paprastai iki turnyro ištrynimo. Prašymus pašalinti pavardę nagrinėjame individualiai.',
         'Serverio ir Cloudflare žurnalai — keliolika savaičių, tada ištrinami arba nuasmeninami.',
         'Biuro ir administratoriaus sesijos — iki atsijungimo arba slapuko pabaigos.',
         'Statistikos sutikimas — naršyklėje, kol išvalote svetainės duomenis.',
