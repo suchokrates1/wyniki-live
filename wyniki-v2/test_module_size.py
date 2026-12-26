@@ -37,7 +37,6 @@ RECORDED_LINES = {
     "frontend/src/admin/courts.js": 315,
     "frontend/src/modules/office/drawsView.js": 467,
     "wyniki/database/categories.py": 467,
-    "wyniki/api/player_import.py": 325,
     "wyniki/database/tournaments.py": 430,
     "frontend/src/modules/office/scheduleView.js": 406,
     "wyniki/db_models.py": 465,

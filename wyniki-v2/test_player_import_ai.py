@@ -594,3 +594,20 @@ def test_ai_may_split_words_joined_by_a_slash_but_not_add_any():
 
     assert name_words_occur_in_line("Mira", "Ostrowska", "Ostrowska/Mira")
     assert not name_words_occur_in_line("Ewa", "Ostrowska", "Ostrowska/Mira")
+
+
+@pytest.mark.parametrize(("line", "first_name", "last_name", "gender", "country"), [
+    ("Mira Li B2 K PL", "Mira", "Li", "K", "PL"),
+    ("Mira Li B2 K", "Mira", "Li", "K", ""),
+    ("Piotr de Lis B2 M DE", "Piotr de", "Lis", "M", "DE"),
+    ("Mira Kobusz B2 K PL", "Mira", "Kobusz", "K", "PL"),
+    ("Mira Ostrowska kob. B2 lt", "Mira", "Ostrowska", "K", "LT"),
+])
+def test_short_name_parts_are_not_taken_for_country_or_gender(line, first_name, last_name, gender, country):
+    from wyniki.api.player_import import _parse_import_players_text
+
+    players, _ = _parse_import_players_text(line)
+    row = players[0]
+    assert (row["first_name"], row["last_name"], row["gender"], row["country"]) == (
+        first_name, last_name, gender, country,
+    )

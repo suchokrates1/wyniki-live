@@ -6,45 +6,11 @@ from ..services.categories import is_mixed_category, start_group_key
 from .player_import_clean import (
     UNCLEAR_NAME_WARNING,
     clean_import_line_text as _clean_import_line_text,
+    country_token_index,
     line_has_category_token,
     name_looks_unclear,
+    normalize_import_gender as _normalize_import_gender,
 )
-
-def _normalize_import_gender(value: Any) -> str:
-    raw = str(value or '').strip().lower()
-    if not raw:
-        return ''
-    mapping = {
-        'k': 'K',
-        'kobieta': 'K',
-        'kobiety': 'K',
-        'kobiet': 'K',
-        'dziewczyna': 'K',
-        'dziewczyny': 'K',
-        'f': 'K',
-        'female': 'K',
-        'woman': 'K',
-        'women': 'K',
-        'm': 'M',
-        'mezczyzna': 'M',
-        'mężczyzna': 'M',
-        'mezczyzn': 'M',
-        'mężczyzn': 'M',
-        'mezczyzni': 'M',
-        'mężczyźni': 'M',
-        'chlopiec': 'M',
-        'chłopiec': 'M',
-        'chlopcy': 'M',
-        'chłopcy': 'M',
-        'male': 'M',
-        'man': 'M',
-        'men': 'M',
-    }
-    return mapping.get(
-        raw,
-        'K' if raw.startswith('kob') else 'M' if raw.startswith(('męż', 'mez')) else '',
-    )
-
 
 def _should_skip_import_line(text: str) -> bool:
     raw = (text or '').strip().lower()
@@ -214,10 +180,12 @@ def _parse_import_player_line(
     category_gender_pattern = re.compile(r'^(B\d{1,2})([KMFW])$')
     category_pattern = re.compile(r'^(B\d{1,2})$')
 
-    for token in tokens:
-        normalized_country = _normalize_import_country(token)
-        if normalized_country and not country:
-            country = normalized_country
+    country_index = country_token_index(tokens)
+    if country_index is not None:
+        country = tokens[country_index].upper()
+
+    for index, token in enumerate(tokens):
+        if index == country_index:
             continue
 
         normalized_gender = _normalize_import_gender(token)

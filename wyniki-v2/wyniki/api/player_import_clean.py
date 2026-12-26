@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from typing import Any
 
 _EMAIL = re.compile(r'\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b')
 _URL = re.compile(r'(?i)\b(?:https?://|www\.)\S+')
@@ -141,3 +142,50 @@ def name_words_occur_in_line(first_name: str, last_name: str, cleaned_line: str)
     line_words = Counter(word.casefold() for word in _WORD_BREAK.split(str(cleaned_line or '')) if word)
     name_words = Counter(word.casefold() for word in _WORD_BREAK.split(first_name + ' ' + last_name) if word)
     return all(count <= line_words[word] for word, count in name_words.items())
+
+
+def normalize_import_gender(value: Any) -> str:
+    raw = str(value or '').strip().lower()
+    if not raw:
+        return ''
+    mapping = {
+        'k': 'K',
+        'kobieta': 'K',
+        'kobiety': 'K',
+        'kobiet': 'K',
+        'dziewczyna': 'K',
+        'dziewczyny': 'K',
+        'f': 'K',
+        'female': 'K',
+        'woman': 'K',
+        'women': 'K',
+        'm': 'M',
+        'mezczyzna': 'M',
+        'mężczyzna': 'M',
+        'mezczyzn': 'M',
+        'mężczyzn': 'M',
+        'mezczyzni': 'M',
+        'mężczyźni': 'M',
+        'chlopiec': 'M',
+        'chłopiec': 'M',
+        'chlopcy': 'M',
+        'chłopcy': 'M',
+        'male': 'M',
+        'man': 'M',
+        'men': 'M',
+    }
+    return mapping.get(
+        raw,
+        # Whole word stems: a surname may start with the same three letters.
+        'K' if raw.startswith('kobiet') or raw.rstrip('.') == 'kob'
+        else 'M' if raw.startswith(('mężcz', 'mezcz', 'meżcz', 'męzcz')) or raw.rstrip('.') in {'męż', 'mez'}
+        else '',
+    )
+
+
+def country_token_index(tokens: list[str]) -> int | None:
+    """The last two-letter code, capitals first: "Li" and "de" can be parts of a name."""
+    codes = [index for index, token in enumerate(tokens) if len(token) == 2 and token.isalpha()]
+    capitals = [index for index in codes if tokens[index].isupper()]
+    found = capitals or [index for index in codes if tokens[index].islower()]
+    return found[-1] if found else None
