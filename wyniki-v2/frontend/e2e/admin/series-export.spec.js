@@ -46,7 +46,7 @@ for (const theme of ['light', 'dark']) {
     await button.click();
     const download = await pending;
     expect(download.suggestedFilename()).toBe('north-tour-export-2026-12-24.zip');
-    await expect(page.getByRole('status')).toContainText('Pobrano plik z danymi serii.');
+    await expect(page.getByRole('status').filter({ hasText: 'Pobrano plik' })).toContainText('Pobrano plik z danymi serii.');
     const results = await new AxeBuilder({ page }).include('#admin-series')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
