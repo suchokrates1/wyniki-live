@@ -15,7 +15,6 @@ function plApp(extra = {}) {
   return {
     lang: 'pl',
     darkMode: false,
-    lastUpdate: null,
     tr() { return TRANSLATIONS.pl; },
     locale() { return 'pl-PL'; },
     uiText() { return TRANSLATIONS.pl.ui || {}; },
