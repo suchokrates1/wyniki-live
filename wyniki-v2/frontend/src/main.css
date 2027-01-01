@@ -858,12 +858,6 @@ body.has-consent-banner {
    ANIMATIONS
    ============================================================ */
 
-/* Score change highlight */
-.changed {
-  box-shadow: inset 0 0 0 9999px rgba(154,209,255,0.18);
-  transition: box-shadow 1.2s linear;
-}
-
 @keyframes card-in {
   from { opacity: 0; transform: translateY(14px) scale(.98); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -877,7 +871,6 @@ body.has-consent-banner {
    ============================================================ */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .changed { transition: none; }
   .card { animation: none; opacity: 1; transform: none; }
 }
 

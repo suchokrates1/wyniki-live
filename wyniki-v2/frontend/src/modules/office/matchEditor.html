@@ -1,4 +1,4 @@
-  <div class="office-modal-backdrop" x-show="addMatchOpen" x-transition.opacity x-cloak>
+  <div class="office-modal-backdrop" x-show="addMatchOpen" x-transition.opacity x-cloak @keydown.escape.window="if (addMatchOpen) closeAddMatchModal()">
     <section class="office-modal office-panel" @click.away="closeAddMatchModal()">
       <div class="flex items-start justify-between gap-4">
         <div>
@@ -150,7 +150,7 @@
     </section>
   </div>
 
-  <div class="office-modal-backdrop" x-show="editMatchOpen" x-transition.opacity x-cloak>
+  <div class="office-modal-backdrop" x-show="editMatchOpen" x-transition.opacity x-cloak @keydown.escape.window="if (editMatchOpen) closeEditModal()">
     <section class="office-modal office-panel" @click.away="closeEditModal()">
       <div class="flex items-start justify-between gap-4">
         <div>

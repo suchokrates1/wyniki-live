@@ -12,49 +12,11 @@ function safeLocalStorage() {
   }
 }
 
-function flash(el) {
-  if (!el) return;
-  el.classList.add('changed');
-  setTimeout(() => el.classList.remove('changed'), 1200);
-}
-
-function animatePointsChange(cell, prevText, nextText) {
-  try {
-    const old = String(prevText ?? '');
-    const neu = String(nextText ?? '');
-    const max = Math.max(old.length, neu.length);
-    const container = document.createElement('span');
-    container.className = 'digits';
-    for (let i = 0; i < max; i++) {
-      const digit = document.createElement('span');
-      digit.className = 'digit';
-      const spanOld = document.createElement('span');
-      spanOld.className = 'd-old';
-      spanOld.textContent = old[i] ?? '';
-      const spanNew = document.createElement('span');
-      spanNew.className = 'd-new';
-      spanNew.textContent = neu[i] ?? '';
-      digit.append(spanOld, spanNew);
-      container.appendChild(digit);
-    }
-    cell.innerHTML = '';
-    cell.appendChild(container);
-    cell.classList.add('rolling');
-    setTimeout(() => {
-      cell.classList.remove('rolling');
-      cell.textContent = nextText;
-    }, 350);
-  } catch {
-    cell.textContent = nextText;
-  }
-}
-
 export function createLiveRuntimeView() {
   return {
     ...createPublicAttrView(),
     courts: {},
     publicCourtIds: {},
-    prevCourts: {},
     loading: true,
     error: null,
     lastUpdate: null,
@@ -165,11 +127,6 @@ export function createLiveRuntimeView() {
           // Live data is flowing again, so what is on screen is no longer stale.
           this.staleSince = null;
 
-          this.$nextTick(() => {
-            this.animateChanges(courtId, prev, data);
-          });
-
-          this.prevCourts[courtId] = prev ? { ...prev } : {};
           if (prev?.watch_url && !data.watch_url) {
             data = { ...data, watch_url: prev.watch_url };
           }
@@ -219,48 +176,6 @@ export function createLiveRuntimeView() {
       } catch {
         this.tournamentQuickInfo = null;
       }
-    },
-
-    animateChanges(courtId, prev, next) {
-      if (!prev) return;
-      const sides = ['A', 'B'];
-
-      sides.forEach(side => {
-        const prevPts = this.resolveDisplayPoints(prev, side);
-        const nextPts = this.resolveDisplayPoints(next, side);
-        if (prevPts !== nextPts) {
-          const el = document.getElementById(`k${courtId}-pts-${side}`);
-          if (el) {
-            animatePointsChange(el, prevPts, nextPts);
-            flash(el);
-            if (nextPts === 'ADV' || nextPts === '40') {
-              el.classList.add('flip-strong');
-              setTimeout(() => el.classList.remove('flip-strong'), 450);
-            }
-          }
-        }
-      });
-
-      for (let setIndex = 1; setIndex <= 3; setIndex++) {
-        sides.forEach(side => {
-          const key = `set${setIndex}`;
-          const prevVal = prev[side]?.[key];
-          const nextVal = next[side]?.[key];
-          if (nextVal !== undefined && nextVal !== prevVal) {
-            const el = document.getElementById(`k${courtId}-s${setIndex}-${side}`);
-            if (el) flash(el);
-          }
-        });
-      }
-
-      sides.forEach(side => {
-        const prevName = prev[side]?.full_name || prev[side]?.surname;
-        const nextName = next[side]?.full_name || next[side]?.surname;
-        if (nextName && prevName !== nextName) {
-          const el = document.getElementById(`k${courtId}-name-${side}`);
-          if (el) flash(el);
-        }
-      });
     },
   };
 }
