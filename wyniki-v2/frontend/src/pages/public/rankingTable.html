@@ -1,0 +1,17 @@
+<table>
+    <caption x-text="rankingTableCaption"></caption>
+    <thead>
+        <tr>
+            <th scope="col" class="rk-num" x-text="rankingText().place"></th>
+            <th scope="col" x-text="rankingText().player"></th>
+            <th scope="col" class="rk-wide" x-text="rankingText().change"></th>
+            <th scope="col" class="rk-num" x-text="rankingText().points"></th>
+            <template x-for="year in (rankingFull ? ranking?.seasons || [] : [])" :key="forKey('rth', rankingTableKey, year)">
+                <th scope="col" class="rk-num rk-wide"><span class="sr-only" x-text="(rankingText().season || '{year}').replace('{year}', '')"></span><span x-text="year"></span></th>
+            </template>
+            <th scope="col" class="rk-num rk-wide" x-show="rankingFull" x-text="rankingText().counted"></th>
+            <th scope="col" class="rk-details" x-show="rankingFull"><span class="sr-only" x-text="rankingText().detailsCol"></span></th>
+        </tr>
+    </thead>
+<!-- include: src/pages/public/rankingRows.html -->
+</table>

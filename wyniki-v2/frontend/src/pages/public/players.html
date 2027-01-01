@@ -1,78 +1,51 @@
             <!-- ======= TAB: PLAYERS ======= -->
             <div x-show="activeTab === 'players'" id="panel-main-players" role="tabpanel" aria-labelledby="tab-main-players">
-                <h2 x-show="!selectedPlayerId" class="section-heading" x-text="tr().playerSection?.title || 'Baza zawodników'"></h2>
+                <!-- hidden while a profile is open; the same look as the ranking -->
+                <div class="rk pl" x-show="!selectedPlayerId">
+                    <div class="rk-head"><h2 x-text="tr().playerSection?.title || 'Baza zawodników'"></h2></div>
 
-                <!-- Search + filters (hidden when profile is open) -->
-                <div x-show="!selectedPlayerId" class="player-filters">
-                    <div class="search-field search-field--players">
-                        <input type="search" id="player-search-input" class="player-search"
-                               :aria-label="tr().playerSection?.searchPlaceholder || 'Szukaj zawodnika...'"
-                               placeholder=" "
-                               x-model="playerSearch"
-                               @input="filterPlayers()">
-                        <span class="search-field__hint" aria-hidden="true" x-text="tr().playerSection?.searchPlaceholder || 'Szukaj zawodnika...'"></span>
-                    </div>
-                    <div class="player-filter-btns" role="group" :aria-label="tr().playerSection?.genderFilter || 'Filtr płci'">
-                        <button class="filter-btn" :class="{ 'filter-btn--active': playerGender === '' }" :aria-pressed="playerGender === ''" @click="choosePlayerGender('')"
-                                x-text="tr().playerSection?.all || 'Wszyscy'"></button>
-                        <button class="filter-btn" :class="{ 'filter-btn--active': playerGender === 'M' }" :aria-pressed="playerGender === 'M'" @click="choosePlayerGender('M')"
-                                x-text="tr().playerSection?.men || 'Mężczyźni'"></button>
-                        <button class="filter-btn" :class="{ 'filter-btn--active': playerGender === 'F' }" :aria-pressed="playerGender === 'F'" @click="choosePlayerGender('F')"
-                                x-text="tr().playerSection?.women || 'Kobiety'"></button>
-                    </div>
-                </div>
-                <!-- built only on this tab: a hidden filter <select> leaves VoiceOver (WebKit) stuck in a
-                     phantom "menu" for the rest of the page, as on the live results -->
-                <template x-if="activeTab === 'players'">
-                    <div x-show="!selectedPlayerId" class="player-filters player-filters--row2">
-                        <!-- the lists are named by hidden text (aria-labelledby), with no stop of its own -->
-                        <span class="sr-only" id="player-country-label" aria-hidden="true" x-text="tr().playerProfile?.country || 'Kraj'"></span>
-                        <select id="player-country-select" class="player-dropdown" aria-labelledby="player-country-label" x-model="playerCountry" @change="filterPlayers()">
-                            <option value="" x-text="playerCountryAllLabel()"></option>
-                            <template x-for="opt in playerCountryOptions()" :key="forKey('pc', opt.code)">
-                                <option :value="opt.code" x-text="playerCountryOptionLabel(opt)"></option>
-                            </template>
-                        </select>
-                        <span class="sr-only" id="player-category-label" aria-hidden="true" x-text="tr().playerProfile?.category || 'Kategoria'"></span>
-                        <select id="player-category-select" class="player-dropdown" aria-labelledby="player-category-label" x-model="playerCategory" @change="filterPlayers()">
-                            <option value="" x-text="playerCategoryAllLabel()"></option>
-                            <template x-for="opt in playerCategoryOptions()" :key="forKey('pcat', opt.name)">
-                                <option :value="opt.name" x-text="playerCategoryOptionLabel(opt)"></option>
-                            </template>
-                        </select>
-                    </div>
-                </template>
-
-                <!-- Players list -->
-                <div class="player-list" x-show="!selectedPlayerId">
-                    <template x-for="p in filteredPlayers" :key="forKey('pl', p.global_player_id, p.id)">
-                        <div class="player-card" :class="{ 'player-card--clickable': !p.profile_hidden }" @click="!p.profile_hidden && openPlayerProfile(p.global_player_id || p.id, !!p.global_player_id)" :role="p.profile_hidden ? null : 'button'" :tabindex="p.profile_hidden ? null : 0" @keydown.enter="!p.profile_hidden && openPlayerProfile(p.global_player_id || p.id, !!p.global_player_id)" :aria-label="p.profile_hidden ? null : playerCardAria(p)">
-                            <div class="player-card__main">
-                                <img class="player-card__flag" x-show="p.country" :src="codeToFlag(p.country)" :alt="p.country" width="20" height="15">
-                                <span class="player-card__name" x-text="playerListName(p)"></span>
-                                <span class="player-card__cat" x-show="formatPlayerClassification(p.category)" x-text="formatPlayerClassification(p.category)"></span>
-                                <span class="player-card__gender" x-show="p.gender" x-text="playerGenderShort(p)"></span>
+                    <div class="rk-tools">
+                        <div class="rk-pick" role="group" :aria-label="tr().playerProfile?.category || 'Kategoria'">
+                            <div class="rk-pick__top">
+                                <button type="button" class="rk-btn" :aria-pressed="playerCategoryChosen('') ? 'true' : 'false'"
+                                        @click="choosePlayerCategory('')" x-text="tr().playerSection?.all || 'Wszyscy'"></button>
                             </div>
-                            <div class="player-card__stats">
-                                <span class="player-card__stat">
-                                    <span class="player-card__stat-val" x-text="p.matches_played"></span>
-                                    <span class="player-card__stat-label" x-text="matchesCountWord(p.matches_played)"></span>
-                                </span>
-                                <span class="player-card__stat player-card__stat--wins">
-                                    <span class="player-card__stat-val" x-text="p.wins"></span>
-                                    <span class="player-card__stat-label" x-text="tr().playerSection?.winsLabel || 'W'"></span>
-                                </span>
-                                <span class="player-card__stat player-card__stat--losses">
-                                    <span class="player-card__stat-val" x-text="p.losses"></span>
-                                    <span class="player-card__stat-label" x-text="tr().playerSection?.lossesLabel || 'L'"></span>
-                                </span>
-                            </div>
+                            <template x-for="group in playerCategoryButtons()" :key="forKey('pgr', group.key)">
+                                <div class="rk-pick__line">
+                                    <span class="rk-pick__name" aria-hidden="true" x-text="group.name"></span>
+                                    <div class="rk-pick__set">
+                                        <template x-for="category in group.categories" :key="forKey('pcat', category.code)">
+                                            <button type="button" class="rk-btn" :aria-pressed="playerCategoryChosen(category.code) ? 'true' : 'false'"
+                                                    :aria-label="rankingCategoryLabel(category)" @click="choosePlayerCategory(category.code)" x-text="category.sight_class"></button>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
                         </div>
-                    </template>
-                    <div x-show="filteredPlayers.length === 0 && !playersLoading" class="empty-state">
+                        <div class="rk-find" x-data="{ countryListOf: 'players' }">
+                            <div class="rk-search search-field">
+                                <input type="search" id="player-search-input" :aria-label="tr().playerSection?.searchPlaceholder || 'Szukaj zawodnika...'" placeholder=" "
+                                       x-model="playerSearch" @input="onPlayerFilterChange()">
+                                <span class="search-field__hint" aria-hidden="true" x-text="tr().playerSection?.searchPlaceholder || 'Szukaj zawodnika...'"></span>
+                            </div>
+<!-- include: src/pages/public/countryFilter.html -->
+                        </div>
+                    </div>
+                    <p class="sr-only" aria-live="polite" x-text="playerHits"></p>
+                    <p class="rk-hits" x-show="playerSearchActive() && !playersLoading" x-text="formatCountedHits(filteredPlayers.length)"></p>
+
+                    <div :class="playerGroups.length > 1 ? 'rk-tops' : 'rk-full'">
+                        <template x-for="group in playerGroups" :key="forKey('plg', playerCategory, group.key)">
+                            <section class="rk-top">
+                                <h3 x-text="playerGroupLabel(group.key)"></h3>
+<!-- include: src/pages/public/playersTable.html -->
+                            </section>
+                        </template>
+                    </div>
+                    <div x-show="!allPlayers.length && !playersLoading" class="empty-state">
                         <p x-text="tr().playerSection?.noResults || 'Brak wyników'"></p>
                     </div>
-                    <div x-show="playersLoading" class="loading-state"><span class="spinner spinner--large"></span></div>
+                    <div x-show="playersLoading && !allPlayers.length" class="loading-state"><span class="spinner spinner--large"></span></div>
                 </div>
 
                 <!-- Player Profile View -->

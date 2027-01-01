@@ -206,7 +206,7 @@
             <div class="adm-row__actions">
               <label class="sr-only" :for="'adm-tier-' + item.id + '-' + row.id" x-text="'Ranga: ' + row.name"></label>
               <select class="adm-input" :id="'adm-tier-' + item.id + '-' + row.id" @change="setSeriesTier(item, row, $event.target.value)">
-                <template x-for="tier in seriesTiers()" :key="tier.value">
+                <template x-for="tier in seriesTiers(row.tier)" :key="tier.value">
                   <option :value="tier.value" x-text="tier.label" :selected="tier.value === row.tier"></option>
                 </template>
               </select>

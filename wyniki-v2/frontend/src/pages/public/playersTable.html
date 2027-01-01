@@ -1,0 +1,27 @@
+<table>
+    <caption x-text="playerGroupLabel(group.key)"></caption>
+    <thead>
+        <tr>
+            <th scope="col" x-text="rankingText().player"></th>
+            <th scope="col" class="rk-num" x-text="tr().playerProfile?.matches || 'Mecze'"></th>
+            <th scope="col" class="rk-num"><span class="pl-long" x-text="tr().playerProfile?.wins || 'Wygrane'"></span><span class="pl-short" aria-hidden="true" x-text="tr().playerProfile?.won || 'W'"></span></th>
+            <th scope="col" class="rk-num"><span class="pl-long" x-text="tr().playerProfile?.losses || 'Przegrane'"></span><span class="pl-short" aria-hidden="true" x-text="tr().playerProfile?.lost || 'P'"></span></th>
+        </tr>
+    </thead>
+    <tbody>
+        <template x-for="p in group.players" :key="forKey('pl', p.global_player_id, p.id)">
+            <tr>
+                <th scope="row"><span class="rk-player">
+                    <span class="rk-name">
+                        <a x-show="!p.profile_hidden" :id="playerLinkId(p)" :href="playerHref(p)" @click="playerReturn = playerLinkId(p)" x-text="playerListName(p)"></a>
+                        <span class="rk-plain" x-show="p.profile_hidden" x-text="playerListName(p)"></span>
+                    </span>
+                    <img x-show="p.country" :src="codeToFlag(p.country)" :alt="countryName(p.country)" width="28" height="21">
+                </span></th>
+                <td class="rk-num" x-text="p.matches_played"></td>
+                <td class="rk-num" x-text="p.wins"></td>
+                <td class="rk-num" x-text="p.losses"></td>
+            </tr>
+        </template>
+    </tbody>
+</table>

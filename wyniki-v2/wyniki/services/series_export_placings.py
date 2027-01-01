@@ -5,6 +5,7 @@ from typing import Any
 
 from ..database.bracket_standings import _compute_standings
 from ..database.table_order import DEFAULT_TABLE_ORDER
+from .phase_codes import phase_fields
 from .profile_place import finish_of
 from .profile_subject import ProfileSubject
 from .series_export_score import set_details
@@ -25,6 +26,12 @@ def _subject(entry: dict[str, Any], entrant_ids: set[int], category: str) -> Pro
     )
 
 
+def _is_group_match(match: dict[str, Any]) -> bool:
+    """Two members of a group may meet again in the knockout; that match is not in the table."""
+    code = phase_fields(match.get("phase"), match)
+    return code["stage"] == "group" and code["draw"] == "main"
+
+
 def bracket_for(tournament: dict[str, Any], loaded: dict[str, Any]) -> dict[str, Any]:
     """The public bracket shape, built from the batch already loaded."""
     tid = int(tournament["id"])
@@ -41,7 +48,7 @@ def bracket_for(tournament: dict[str, Any], loaded: dict[str, Any]) -> dict[str,
         group_matches = [
             match for match in matches
             if match.get("entrant1_id") in ids and match.get("entrant2_id") in ids
-            and match.get("entrant1_id") != match.get("entrant2_id")
+            and match.get("entrant1_id") != match.get("entrant2_id") and _is_group_match(match)
         ]
         standings, match_results = _compute_standings(members, group_matches, tournament.get("table_order") or DEFAULT_TABLE_ORDER)
         groups.append({
@@ -51,6 +58,7 @@ def bracket_for(tournament: dict[str, Any], loaded: dict[str, Any]) -> dict[str,
             "players": [{"name": name, "entrant_id": entrant} for name, entrant in members],
             "standings": standings,
             "matches": match_results,
+            "decided": group_matches,
         })
     knockout: dict[str, list[dict[str, Any]]] = {}
     finished = {

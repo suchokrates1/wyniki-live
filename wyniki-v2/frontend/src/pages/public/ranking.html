@@ -1,0 +1,78 @@
+            <!-- ======= TAB: RANKING ======= -->
+            <div class="rk" x-show="activeTab === 'ranking'" id="panel-main-ranking" role="tabpanel" aria-labelledby="tab-main-ranking">
+                <p class="rk-sample" x-show="ranking?.is_sample" role="status" x-text="rankingText().sample"></p>
+                <div class="rk-head">
+                    <h2 x-text="rankingText().title || 'Ranking'"></h2>
+                    <p x-show="ranking" x-text="rankingAsOfText()"></p>
+                </div>
+                <p x-show="rankingStaleSince" role="status" x-text="rankingStaleText()"></p>
+
+                <div x-show="rankingLoading && !ranking" class="loading-state" role="status">
+                    <span x-text="rankingText().loading"></span>
+                </div>
+                <div x-show="rankingError && !ranking && !rankingLoading" class="error-bar" role="alert">
+                    <span x-text="rankingText().error"></span>
+                </div>
+                <div x-show="!rankingLoading && !rankingError && !ranking" class="empty-state" role="status">
+                    <p x-text="rankingText().empty"></p>
+                </div>
+
+                <div x-show="ranking">
+                    <div class="rk-tools">
+                    <div class="rk-pick" role="group" :aria-label="rankingText().chooseCategory">
+                        <div class="rk-pick__top">
+                            <button type="button" class="rk-btn" :aria-pressed="rankingChosen('') ? 'true' : 'false'"
+                                    @click="chooseRankingCategory('')" x-text="rankingText().top10"></button>
+                        </div>
+                        <template x-for="group in rankingGroups()" :key="forKey('rgr', group.key)">
+                            <div class="rk-pick__line">
+                                <span class="rk-pick__name" aria-hidden="true" x-text="group.name"></span>
+                                <div class="rk-pick__set">
+                                    <template x-for="category in group.categories" :key="forKey('rcat', category.code)">
+                                        <button type="button" class="rk-btn" :aria-pressed="rankingChosen(category.code) ? 'true' : 'false'"
+                                                :aria-label="rankingCategoryLabel(category)" @click="chooseRankingCategory(category.code)"
+                                                x-text="group.name ? category.sight_class : rankingCategoryLabel(category)"></button>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="rk-find" x-data="{ countryListOf: 'ranking' }">
+                        <div class="rk-search search-field">
+                            <input type="search" id="ranking-search-input" :aria-label="rankingText().search" placeholder=" "
+                                   x-model="rankingSearch" @input="onRankingSearchInput()">
+                            <span class="search-field__hint" aria-hidden="true" x-text="rankingText().searchPlaceholder"></span>
+                        </div>
+<!-- include: src/pages/public/countryFilter.html -->
+                    </div>
+                    </div>
+                    <p class="sr-only" aria-live="polite" x-text="rankingSearchHits"></p>
+
+                    <p class="rk-hits" x-show="rankingSearchActive()" x-text="formatCountedHits(rankingSearchRows().length)"></p>
+
+                    <template x-if="ranking && (rankingSearchActive() || !rankingFullCategory())">
+                    <div class="rk-tops">
+                        <template x-for="category in rankingOverviewCategories()" :key="forKey('rov', category.code)">
+                            <section class="rk-top" x-data="{ rankingFull: false, rankingTableRows: category.top, rankingTableKey: category.code, rankingTableCaption: '' }"
+                                     x-effect="rankingTableRows = category.top; rankingTableCaption = rankingCategoryLabel(category) + ', ' + rankingAsOfText()">
+                                <h3 x-text="rankingCategoryLabel(category)"></h3>
+<!-- include: src/pages/public/rankingTable.html -->
+                                <a class="rk-more" x-show="!rankingSearchActive()" :href="'#ranking/' + category.code" @click.prevent="openRankingList(category.code)"
+                                   x-text="(rankingText().fullList || 'Full list: {category}').replace('{category}', rankingCategoryLabel(category))"></a>
+                            </section>
+                        </template>
+                    </div>
+                    </template>
+
+                    <template x-if="!rankingSearchActive() && rankingFullCategory()">
+                    <section class="rk-full" x-data="{ rankingFull: true, rankingTableRows: [], rankingTableKey: '', rankingTableCaption: '' }"
+                             x-effect="rankingTableRows = rankingFullCategory()?.rows || []; rankingTableKey = rankingCategory; rankingTableCaption = rankingCategoryLabel(rankingFullCategory()) + ', ' + rankingAsOfText()">
+                        <h3 id="ranking-list-heading" tabindex="-1" x-text="rankingCategoryLabel(rankingFullCategory())"></h3>
+                        <!-- a new table for each category, so that its entrance plays again -->
+                        <template x-for="code in [rankingCategory]" :key="forKey('rfull', code)">
+<!-- include: src/pages/public/rankingTable.html -->
+                        </template>
+                    </section>
+                    </template>
+                </div>
+            </div>

@@ -22,6 +22,7 @@ const API_MAP = {
   '/api/tournament/schedule': 'tournament-schedule.json',
   '/api/tournament/info': 'tournament-info.json',
   '/api/players/all': 'players-all.json',
+  '/api/ranking': 'ranking.json',
 };
 
 async function serveFixture(res, file) {

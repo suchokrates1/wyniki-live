@@ -91,60 +91,6 @@ test('a tournament card aria-label keeps every optional piece', () => {
   assert.throws(() => view.tournamentCardAria(null));
 });
 
-test('player filter labels and the card aria-label keep empty values', () => {
-  const view = plApp({ allPlayers: [{}, {}] });
-  const player = { first_name: 'Alex', last_name: 'Nowak', name: 'Alex Nowak', category: 'B1', matches_played: 3 };
-  const empty = {};
-  const currentAria = (p) => [view.playerListName(p), p.category, view.matchesCountText(p.matches_played)].filter(Boolean).join(' – ');
-  assert.equal(view.playerCardAria(player), currentAria(player));
-  assert.equal(view.playerCardAria(empty), currentAria(empty));
-  assert.throws(() => view.playerCardAria(null));
-
-  const allCountries = (tr, n) => (tr.playerSection?.allCountries || 'Wszystkie kraje') + ' (' + n + ')';
-  const allCategories = (tr, n) => (tr.playerSection?.allCategories || 'Wszystkie kategorie') + ' (' + n + ')';
-  assert.equal(view.playerCountryAllLabel(), allCountries(TRANSLATIONS.pl, 2));
-  assert.equal(view.playerCategoryAllLabel(), allCategories(TRANSLATIONS.pl, 2));
-  view.allPlayers = [];
-  view.tr = () => ({});
-  assert.equal(view.playerCountryAllLabel(), allCountries({}, 0));
-  assert.equal(view.playerCategoryAllLabel(), allCategories({}, 0));
-
-  assert.equal(view.playerCountryOptionLabel({ code: 'PL', count: 4 }), 'PL' + ' (' + 4 + ')');
-  assert.equal(view.playerCountryOptionLabel({}), undefined + ' (' + undefined + ')');
-  assert.throws(() => view.playerCountryOptionLabel(null));
-  view.tr = () => TRANSLATIONS.pl;
-  view.categoryFilterOptionLabel = (name) => name || '';
-  assert.equal(view.playerCategoryOptionLabel({ name: 'B1', count: 2 }), view.categoryFilterOptionLabel('B1') + ' (' + 2 + ')');
-  assert.equal(view.playerCategoryOptionLabel({}), view.categoryFilterOptionLabel(undefined) + ' (' + undefined + ')');
-
-  const gender = (p, tr) => p.gender === 'M' ? (tr.playerSection?.genderShortM || 'M') : (tr.playerSection?.genderShortF || 'K');
-  assert.equal(view.playerGenderShort({ gender: 'M' }), gender({ gender: 'M' }, TRANSLATIONS.pl));
-  assert.equal(view.playerGenderShort({ gender: 'F' }), gender({ gender: 'F' }, TRANSLATIONS.pl));
-  assert.equal(view.playerGenderShort({}), gender({}, TRANSLATIONS.pl));
-  assert.throws(() => view.playerGenderShort(null));
-  view.tr = () => ({});
-  assert.equal(view.playerGenderShort({ gender: 'M' }), gender({ gender: 'M' }, {}));
-  assert.equal(view.playerGenderShort({ gender: 'X' }), gender({ gender: 'X' }, {}));
-});
-
-test('choosing a gender filter writes the value and refilters', () => {
-  const view = plApp({
-    allPlayers: [
-      { id: 1, name: 'A', gender: 'M' },
-      { id: 2, name: 'B', gender: 'F' },
-    ],
-  });
-  view.filterPlayers();
-  view.choosePlayerGender('M');
-  assert.equal(view.playerGender, 'M');
-  assert.deepEqual(view.filteredPlayers.map((p) => p.id), [1]);
-  view.choosePlayerGender('');
-  assert.equal(view.playerGender, '');
-  assert.equal(view.filteredPlayers.length, 2);
-  view.choosePlayerGender('F');
-  assert.deepEqual(view.filteredPlayers.map((p) => p.id), [2]);
-});
-
 test('court summary ids and the next-match estimate keep missing pieces', () => {
   const view = plApp({
     courtNext() { return this._next; },

@@ -924,9 +924,6 @@ body.has-consent-banner {
 .player-dropdown {
   min-height: 44px;
 }
-.player-card {
-  min-height: 44px;
-}
 .th-subtab {
   min-height: 44px;
 }
@@ -1740,24 +1737,6 @@ button.hm-cat-badge:focus-visible {
   margin: 0 0 14px;
 }
 
-/* ============================================================
-   PLAYERS TAB
-   ============================================================ */
-.section-heading {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--text);
-  margin: 0 0 16px;
-}
-
-.player-filters {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
-
 .player-search {
   flex: 1;
   min-width: 200px;
@@ -1794,21 +1773,10 @@ button.hm-cat-badge:focus-visible {
 .search-field :is(input, textarea):not(:placeholder-shown) ~ .search-field__hint { display: none; }
 /* a text area: the hint sits on its first line (padding 12px + border) */
 .search-field__hint--top { align-items: flex-start; padding: 13px; }
-.search-field--players { flex: 1; min-width: 200px; max-width: 360px; font-size: 14px; }
-.search-field--players .player-search { width: 100%; max-width: none; }
 
 .player-search::placeholder {
   color: var(--text-dim);
   opacity: 0.7;
-}
-
-.player-filter-btns {
-  display: flex;
-  gap: 6px;
-}
-
-.player-filters--row2 {
-  margin-top: -8px;
 }
 
 .player-dropdown {
@@ -1848,82 +1816,6 @@ button.hm-cat-badge:focus-visible {
   border-color: var(--accent-strong);
 }
 
-.player-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.player-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 16px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  transition: box-shadow .2s;
-}
-.player-card:hover {
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
-}
-
-.player-card__main {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.player-card__flag {
-  border-radius: 2px;
-  object-fit: cover;
-}
-.player-card__name {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text);
-}
-.player-card__cat {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--line) 55%, var(--bg));
-  color: var(--text);
-}
-.player-card__gender {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--line) 55%, var(--bg));
-  color: var(--text);
-}
-
-.player-card__stats {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-}
-.player-card__stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-}
-.player-card__stat-val {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text);
-}
-.player-card__stat-label {
-  font-size: 10px;
-  color: var(--text-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-}
-.player-card__stat--wins .player-card__stat-val { color: var(--accent); }
-.player-card__stat--losses .player-card__stat-val { color: var(--loss); }
-
 /* Empty & loading states */
 .empty-state {
   text-align: center;
@@ -1946,11 +1838,6 @@ button.hm-cat-badge:focus-visible {
   color: var(--text-dim);
 }
 
-/* Player card clickable */
-.player-card--clickable { cursor: pointer; transition: transform 0.1s, box-shadow 0.15s; }
-.player-card--clickable:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
-.player-card--clickable:active { transform: translateY(0); }
-
 /* ============ Player Profile (pp-*) ============ */
 .pp-back {
   background: none; border: none; color: var(--accent); cursor: pointer;
@@ -1963,12 +1850,8 @@ button.hm-cat-badge:focus-visible {
   .tournament-grid { grid-template-columns: 1fr; }
   .live-subnav { gap: 6px; }
   .live-subnav__card { padding: 8px 12px; font-size: 12px; }
-  .player-filters { flex-direction: column; align-items: stretch; }
-  .player-filters--row2 { flex-direction: column; margin-top: 0; }
   .player-dropdown { min-width: 100%; }
-  .player-search, .search-field--players { max-width: 100%; }
-  .player-card { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .player-card__stats { width: 100%; justify-content: space-around; }
+  .player-search { max-width: 100%; }
 }
 
 /* === Privacy page === */
