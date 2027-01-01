@@ -7,7 +7,6 @@
 
 .lang-select-wrap { position: relative; display: inline-flex; }
 .lang-select__code,
-.header-updated,
 .tab-btn__icon { display: none; }
 
 /* court switch in the schedule: the light pill background left light text unreadable in the dark theme */
@@ -34,11 +33,6 @@
   .header-bar { padding-inline: 12px; gap: 8px; }
   .header-logo { height: 34px; }
   .header-actions { gap: 8px; }
-  .header-updated {
-    display: inline-flex; align-items: center; gap: 6px;
-    font: 400 13px/1 var(--font-mono); color: var(--header-fg); opacity: .85;
-  }
-  .header-updated__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; }
   .lang-select-wrap { width: 48px; height: 44px; min-width: 44px; min-height: 44px; }
   .lang-select {
     width: 48px; height: 44px; min-width: 44px; min-height: 44px;
@@ -180,5 +174,4 @@
   }
 }
 
-/* no room for the clock next to a logo and three buttons */
-@media (max-width: 350px) { .header-updated { display: none; } .vm-footer { flex-wrap: wrap; } }
+@media (max-width: 350px) { .vm-footer { flex-wrap: wrap; } }

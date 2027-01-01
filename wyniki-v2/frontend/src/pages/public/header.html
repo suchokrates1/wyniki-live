@@ -5,7 +5,6 @@
                     <img class="header-logo" src="/brand/blindtennis-logo-horizontal-on-dark.svg" width="360" height="96" alt="blindtennis.app - live scores">
                 </h1>
                 <div class="header-actions">
-                    <span class="header-updated" x-show="lastUpdate" aria-hidden="true"><i class="header-updated__dot"></i><span x-text="lastUpdate ? lastUpdate.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : ''"></span></span>
                     <!-- names the list (aria-labelledby reads hidden text too) without being a stop of its own -->
                     <span class="sr-only" id="langSelectLabel" aria-hidden="true" x-text="uiText().languageSelect || 'Wybierz język'">Wybierz język</span>
                     <span class="lang-select-wrap">

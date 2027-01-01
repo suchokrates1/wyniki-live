@@ -19,7 +19,6 @@ export function createLiveRuntimeView() {
     publicCourtIds: {},
     loading: true,
     error: null,
-    lastUpdate: null,
     // When set, the scores on screen came from storage, not from the server.
     staleSince: null,
     tournamentName: null,
@@ -35,7 +34,6 @@ export function createLiveRuntimeView() {
         const data = await publicApi.getSnapshot();
         this.applySnapshot(data);
         this.staleSince = null;
-        this.lastUpdate = new Date();
         this.error = null;
         this.snapshotUnreachable = false;
         saveSnapshot(safeLocalStorage(), data);
@@ -131,7 +129,6 @@ export function createLiveRuntimeView() {
             data = { ...data, watch_url: prev.watch_url };
           }
           this.courts[courtId] = data;
-          this.lastUpdate = new Date();
           if (prev?.match_status?.active && !data?.match_status?.active) {
             this.fetchHistory();
             if (this.liveSubTab === 'schedule') this.fetchSchedule();

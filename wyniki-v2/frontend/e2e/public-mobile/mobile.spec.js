@@ -349,7 +349,6 @@ test('the full site on a desktop keeps its layout: tabs on top, no phone-only pa
     barTop: document.querySelector('.tab-bar').getBoundingClientRect().top,
     icons: [...document.querySelectorAll('.tab-btn__icon')].filter((el) => el.getBoundingClientRect().width > 0).length,
     code: document.querySelector('.lang-select__code').getBoundingClientRect().width,
-    updated: document.querySelector('.header-updated').getBoundingClientRect().width,
     footer: getComputedStyle(document.querySelector('.vm-footer')).position,
   }));
   await context.close();
@@ -357,17 +356,13 @@ test('the full site on a desktop keeps its layout: tabs on top, no phone-only pa
   expect(desktop.barTop).toBeLessThan(300);
   expect(desktop.icons).toBe(0);
   expect(desktop.code).toBe(0);
-  expect(desktop.updated).toBe(0);
   expect(desktop.footer).toBe('fixed');
 });
 
-test.describe('live stack only', () => {
-  test.skip(!LIVE, 'runs against PUBLIC_MOBILE_BASE_URL');
-  test('the live SSE/polling keeps the header time current', async ({ page }) => {
-    await open(page, 'live/scores');
-    await expect(page.locator('.header-updated')).toBeVisible();
-    await expect(page.locator('.header-updated')).toHaveText(/\d{1,2}:\d{2}/);
-  });
+test('the header shows no clock', async ({ page }) => {
+  await open(page, 'live/scores');
+  await expect(page.locator('.header')).toBeVisible();
+  expect(await page.locator('.header').innerText()).not.toMatch(/\d{1,2}:\d{2}/);
 });
 
 test('footer: on a short page it stands right above the bottom bar, on a long one after the content', async ({ page }) => {
