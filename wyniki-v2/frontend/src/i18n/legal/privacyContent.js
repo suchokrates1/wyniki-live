@@ -1,4 +1,4 @@
-export const PRIVACY_UPDATED_DATE = '2026-12-26';
+export const PRIVACY_UPDATED_DATE = '2027-01-02';
 
 export const PRIVACY_SECTION_IDS = Object.freeze([
   'controller',
@@ -72,17 +72,22 @@ export const PRIVACY_CONTENT = {
         'Profil zawodnika i wiek — art. 6 ust. 1 lit. f RODO (prawnie uzasadniony interes: historia startów zawodnika w jednym miejscu). Możesz się temu sprzeciwić — patrz „Twoje prawa”.',
       ]),
       section('recipients', 'Odbiorcy danych', [
-        'Dane mogą trafić wyłącznie do podmiotów, bez których serwis nie zadziała.',
+        'Dane trafiają tylko do podmiotów wymienionych poniżej.',
       ], [
         'Cloudflare — ochrona i dostarczenie strony.',
         'Własny hosting Vest Media — baza wyników i pliki.',
         'Analityka odwiedzin na stats.dawidsuchodolski.pl — tylko gdy zaakceptujesz.',
         'Google Play — jeśli korzystasz z aplikacji Android (wymogi sklepu, nie marketing).',
         'Organizator danego turnieju — wprowadza i widzi dane zawodników we własnym biurze.',
+        'ElevenLabs — głos lektora, który czyta wynik. Wysyłamy tekst do przeczytania: nazwiska zawodników, nazwę kortu i wynik. Gotowe nagranie zapisujemy u siebie.',
+        'Google (Gemini) — pomoc przy imporcie listy zawodników, tylko gdy organizator sam ją włączy. Wysyłamy jedynie niejasne wiersze: imię, nazwisko, płeć i kraj. Kategorię, datę urodzenia, telefon i e-mail usuwamy przed wysłaniem.',
+        'Google Drive, Oracle Cloud i Mikrus — zaszyfrowane kopie zapasowe. Te firmy nie mają klucza do ich odczytania.',
+        'Google, Apple, Mozilla lub Microsoft — dostarczenie powiadomień o meczach, tylko gdy włączysz je w przeglądarce.',
       ]),
       section('transfers', 'Przekazanie poza Europejski Obszar Gospodarczy', [
         'Cloudflare może przetwarzać dane na serwerach poza EOG. Stosuje standardowe klauzule umowne i inne zabezpieczenia przewidziane w RODO.',
-        'Nie przekazujemy danych do innych państw poza tym, co wynika z działania Cloudflare albo sklepu Google Play.',
+        'ElevenLabs przechowuje dane w USA, a Google może je przetwarzać poza EOG. Obie firmy opierają się na ramach ochrony danych UE–USA (Data Privacy Framework) albo na standardowych klauzulach umownych.',
+        'Poza tym dane trafiają do innych państw tylko wtedy, gdy wynika to z działania sklepu Google Play, kopii zapasowych albo powiadomień w Twojej przeglądarce.',
       ]),
       section('retention', 'Jak długo trzymamy dane', [], [
         'Wyniki i drabinki z nazwiskami zawodników — przez czas archiwum turniejowego, zwykle do usunięcia turnieju. Prośby o usunięcie nazwiska rozpatrujemy indywidualnie.',
@@ -91,6 +96,7 @@ export const PRIVACY_CONTENT = {
         'Wybór zgody na analitykę — w przeglądarce, do czasu wyczyszczenia danych witryny.',
         'Zdjęcia zawodników — do usunięcia z bazy przez administratora.',
         'Data urodzenia i profil zawodnika — tak długo jak wyniki zawodnika w archiwum albo do sprzeciwu lub żądania usunięcia.',
+        'Kopie zapasowe bazy — codzienne do 30 dni, a jedna z każdego miesiąca do 12 miesięcy. Dane usunięte z serwisu znikają z kopii po tym czasie.',
       ]),
       section('rights', 'Twoje prawa', [
         'Masz prawo dostępu, sprostowania, usunięcia, ograniczenia przetwarzania, przenoszenia danych i sprzeciwu. Zgodę na analitykę możesz wycofać w każdej chwili, odrzucając ją ponownie po wyczyszczeniu danych witryny.',
@@ -146,17 +152,22 @@ export const PRIVACY_CONTENT = {
         'Player profile and age — Art. 6(1)(f) GDPR (legitimate interest: a player\'s competition history in one place). You can object — see “Your rights”.',
       ]),
       section('recipients', 'Recipients', [
-        'Data goes only to parties the service needs.',
+        'Data goes only to the parties listed below.',
       ], [
         'Cloudflare — to deliver and protect the site.',
         'Vest Media hosting — the results database and files.',
         'Visit analytics at stats.dawidsuchodolski.pl — only if you accept.',
         'Google Play — if you use the Android app (store requirements, not marketing).',
         'The tournament organiser — they enter and see player data in their office.',
+        'ElevenLabs — the voice that reads the score. We send the text to be read: player names, the court name and the score. We store the finished recording ourselves.',
+        'Google (Gemini) — help with importing a player list, only when the organiser turns it on. We send only the unclear lines: first name, last name, gender and country. We remove the category, date of birth, phone number and email before sending.',
+        'Google Drive, Oracle Cloud and Mikrus — encrypted backups. These companies do not have the key to read them.',
+        'Google, Apple, Mozilla or Microsoft — delivery of match notifications, only if you turn them on in your browser.',
       ]),
       section('transfers', 'Transfers outside the EEA', [
         'Cloudflare may process data on servers outside the EEA. It uses standard contractual clauses and other GDPR safeguards.',
-        'We do not send data to other countries except as required by Cloudflare or Google Play.',
+        'ElevenLabs stores data in the USA, and Google may process it outside the EEA. Both rely on the EU–US Data Privacy Framework or on standard contractual clauses.',
+        'Apart from that, data goes to other countries only where Google Play, our backups or the notifications in your browser require it.',
       ]),
       section('retention', 'How long we keep data', [], [
         'Results and brackets with player names — for the tournament archive, usually until the tournament is deleted. We consider requests to remove a name individually.',
@@ -165,6 +176,7 @@ export const PRIVACY_CONTENT = {
         'Analytics consent — in your browser until you clear site data.',
         'Player photos — until an administrator removes them.',
         'Date of birth and the player profile — as long as the player\'s results stay in the archive, or until an objection or a request for erasure.',
+        'Database backups — daily ones for up to 30 days and one from each month for up to 12 months. Data deleted from the service disappears from the backups after that time.',
       ]),
       section('rights', 'Your rights', [
         'You can ask for access, correction, erasure, restriction, portability, or object to processing. You can withdraw analytics consent at any time by clearing site data and choosing Reject.',
@@ -220,17 +232,22 @@ export const PRIVACY_CONTENT = {
         'Spielerprofil und Alter — Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse: die Wettkampfgeschichte eines Spielers an einem Ort). Du kannst widersprechen — siehe „Deine Rechte“.',
       ]),
       section('recipients', 'Empfänger', [
-        'Daten gehen nur an Stellen, die der Dienst braucht.',
+        'Daten gehen nur an die unten genannten Stellen.',
       ], [
         'Cloudflare — Auslieferung und Schutz der Seite.',
         'Hosting von Vest Media — Ergebnisdatenbank und Dateien.',
         'Besuchsstatistik auf stats.dawidsuchodolski.pl — nur nach Zustimmung.',
         'Google Play — bei Nutzung der Android-App (Store-Pflicht, kein Marketing).',
         'Der Turnierveranstalter — trägt Spielerdaten im Büro ein und sieht sie.',
+        'ElevenLabs — die Stimme, die den Spielstand vorliest. Wir senden den vorzulesenden Text: Spielernamen, Platzname und Spielstand. Die fertige Aufnahme speichern wir selbst.',
+        'Google (Gemini) — Hilfe beim Import einer Spielerliste, nur wenn der Veranstalter sie selbst einschaltet. Wir senden nur unklare Zeilen: Vorname, Nachname, Geschlecht und Land. Kategorie, Geburtsdatum, Telefonnummer und E-Mail-Adresse entfernen wir vor dem Senden.',
+        'Google Drive, Oracle Cloud und Mikrus — verschlüsselte Sicherungskopien. Diese Unternehmen haben keinen Schlüssel, um sie zu lesen.',
+        'Google, Apple, Mozilla oder Microsoft — Zustellung von Spielbenachrichtigungen, nur wenn Sie diese im Browser einschalten.',
       ]),
       section('transfers', 'Übermittlung außerhalb des EWR', [
         'Cloudflare kann Daten auf Servern außerhalb des EWR verarbeiten und nutzt Standardvertragsklauseln sowie weitere DSGVO-Garantien.',
-        'Wir übermitteln Daten nicht in andere Staaten, außer soweit Cloudflare oder Google Play das erfordern.',
+        'ElevenLabs speichert Daten in den USA, und Google kann sie außerhalb des EWR verarbeiten. Beide stützen sich auf das EU-US Data Privacy Framework oder auf Standardvertragsklauseln.',
+        'Darüber hinaus gelangen Daten nur dann in andere Staaten, wenn Google Play, unsere Sicherungskopien oder die Benachrichtigungen in Ihrem Browser das erfordern.',
       ]),
       section('retention', 'Speicherdauer', [], [
         'Ergebnisse und Tableaus mit Spielernamen — für das Turnierarchiv, in der Regel bis zur Löschung des Turniers. Anfragen zur Entfernung eines Namens prüfen wir einzeln.',
@@ -239,6 +256,7 @@ export const PRIVACY_CONTENT = {
         'Statistik-Einwilligung — im Browser, bis Sie die Website-Daten löschen.',
         'Spielerfotos — bis ein Administrator sie entfernt.',
         'Geburtsdatum und Spielerprofil — so lange die Ergebnisse des Spielers im Archiv bleiben oder bis zu einem Widerspruch oder Löschantrag.',
+        'Sicherungskopien der Datenbank — tägliche bis zu 30 Tage, eine pro Monat bis zu 12 Monate. Im Dienst gelöschte Daten verschwinden nach dieser Zeit auch aus den Kopien.',
       ]),
       section('rights', 'Ihre Rechte', [
         'Sie haben Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch. Die Statistik-Einwilligung können Sie jederzeit widerrufen.',
@@ -294,17 +312,22 @@ export const PRIVACY_CONTENT = {
         'Profilo del giocatore ed età — art. 6, par. 1, lett. f GDPR (legittimo interesse: la storia sportiva del giocatore in un unico posto). Puoi opporti — vedi «I tuoi diritti».',
       ]),
       section('recipients', 'Destinatari', [
-        'I dati vanno solo a chi serve per far funzionare il servizio.',
+        'I dati vanno solo ai soggetti elencati qui sotto.',
       ], [
         'Cloudflare — consegna e protezione del sito.',
         'Hosting Vest Media — database e file.',
         'Statistiche delle visite su stats.dawidsuchodolski.pl — solo se accetti.',
         'Google Play — se usi l’app Android (requisiti dello store, non marketing).',
         'L’organizzatore del torneo — inserisce e vede i dati dei giocatori.',
+        'ElevenLabs — la voce che legge il punteggio. Inviamo il testo da leggere: nomi dei giocatori, nome del campo e punteggio. La registrazione finita la conserviamo noi.',
+        'Google (Gemini) — aiuto per importare un elenco di giocatori, solo se l’organizzatore lo attiva. Inviamo solo le righe poco chiare: nome, cognome, sesso e Paese. Prima dell’invio togliamo categoria, data di nascita, telefono ed e-mail.',
+        'Google Drive, Oracle Cloud e Mikrus — copie di sicurezza cifrate. Queste aziende non hanno la chiave per leggerle.',
+        'Google, Apple, Mozilla o Microsoft — consegna delle notifiche sulle partite, solo se le attivi nel browser.',
       ]),
       section('transfers', 'Trasferimenti fuori dal SEE', [
         'Cloudflare può trattare dati su server fuori dal SEE, con clausole contrattuali standard e altre garanzie GDPR.',
-        'Non trasferiamo dati in altri Paesi salvo quanto richiesto da Cloudflare o Google Play.',
+        'ElevenLabs conserva i dati negli Stati Uniti e Google può trattarli fuori dal SEE. Entrambe si basano sul Data Privacy Framework UE-USA o su clausole contrattuali standard.',
+        'Per il resto, i dati arrivano in altri Paesi solo se lo richiedono Google Play, le nostre copie di sicurezza o le notifiche del tuo browser.',
       ]),
       section('retention', 'Tempi di conservazione', [], [
         'Risultati e tabelloni con i nomi dei giocatori — per l’archivio del torneo, di solito fino alla cancellazione del torneo. Le richieste di rimozione del nome vengono valutate singolarmente.',
@@ -313,6 +336,7 @@ export const PRIVACY_CONTENT = {
         'Consenso alle statistiche — nel browser, finché non cancelli i dati del sito.',
         'Foto dei giocatori — fino alla rimozione da parte di un amministratore.',
         'Data di nascita e profilo del giocatore — finché i risultati del giocatore restano nell\'archivio, o fino a un\'opposizione o a una richiesta di cancellazione.',
+        'Copie di sicurezza del database — quelle giornaliere fino a 30 giorni, una per ogni mese fino a 12 mesi. I dati cancellati dal servizio spariscono dalle copie dopo questo periodo.',
       ]),
       section('rights', 'I tuoi diritti', [
         'Puoi chiedere accesso, rettifica, cancellazione, limitazione, portabilità e opporti al trattamento. Puoi revocare il consenso alle statistiche in qualsiasi momento.',
@@ -368,17 +392,22 @@ export const PRIVACY_CONTENT = {
         'Perfil del jugador y edad — art. 6.1.f RGPD (interés legítimo: el historial deportivo del jugador en un solo lugar). Puedes oponerte — ver «Tus derechos».',
       ]),
       section('recipients', 'Destinatarios', [
-        'Los datos solo llegan a quien necesita el servicio.',
+        'Los datos solo llegan a las entidades que figuran a continuación.',
       ], [
         'Cloudflare — entrega y protección del sitio.',
         'Alojamiento de Vest Media — base de datos y archivos.',
         'Analítica de visitas en stats.dawidsuchodolski.pl — solo si aceptas.',
         'Google Play — si usas la app de Android (requisito de la tienda, no marketing).',
         'El organizador del torneo — introduce y ve los datos de los jugadores.',
+        'ElevenLabs — la voz que lee el marcador. Enviamos el texto que se va a leer: nombres de los jugadores, nombre de la pista y marcador. La grabación final la guardamos nosotros.',
+        'Google (Gemini) — ayuda para importar una lista de jugadores, solo si el organizador la activa. Enviamos únicamente las líneas poco claras: nombre, apellidos, sexo y país. Antes de enviarlas quitamos la categoría, la fecha de nacimiento, el teléfono y el correo electrónico.',
+        'Google Drive, Oracle Cloud y Mikrus — copias de seguridad cifradas. Estas empresas no tienen la clave para leerlas.',
+        'Google, Apple, Mozilla o Microsoft — entrega de los avisos de partidos, solo si los activas en el navegador.',
       ]),
       section('transfers', 'Transferencias fuera del EEE', [
         'Cloudflare puede tratar datos en servidores fuera del EEE, con cláusulas contractuales tipo y otras garantías del RGPD.',
-        'No enviamos datos a otros países salvo lo que exijan Cloudflare o Google Play.',
+        'ElevenLabs guarda los datos en Estados Unidos y Google puede tratarlos fuera del EEE. Ambas se basan en el Marco de Privacidad de Datos UE-EE. UU. o en cláusulas contractuales tipo.',
+        'Por lo demás, los datos solo llegan a otros países cuando lo requieren Google Play, nuestras copias de seguridad o los avisos de tu navegador.',
       ]),
       section('retention', 'Plazo de conservación', [], [
         'Resultados y cuadros con los nombres de los jugadores — en el archivo del torneo, normalmente hasta que se borre el torneo. Las solicitudes para eliminar un nombre se estudian de forma individual.',
@@ -387,6 +416,7 @@ export const PRIVACY_CONTENT = {
         'Consentimiento de analítica — en el navegador hasta que borres los datos del sitio.',
         'Fotos de jugadores — hasta que un administrador las quite.',
         'Fecha de nacimiento y perfil del jugador — mientras los resultados del jugador sigan en el archivo, o hasta una oposición o una solicitud de supresión.',
+        'Copias de seguridad de la base de datos — las diarias hasta 30 días y una de cada mes hasta 12 meses. Los datos borrados del servicio desaparecen de las copias pasado ese plazo.',
       ]),
       section('rights', 'Tus derechos', [
         'Puedes pedir acceso, rectificación, supresión, limitación, portabilidad u oponerte al tratamiento. Puedes retirar el consentimiento de analítica en cualquier momento.',
@@ -442,17 +472,22 @@ export const PRIVACY_CONTENT = {
         'Profil du joueur et âge — art. 6, par. 1, point f du RGPD (intérêt légitime : l\'historique sportif du joueur au même endroit). Vous pouvez vous y opposer — voir « Vos droits ».',
       ]),
       section('recipients', 'Destinataires', [
-        'Les données ne vont qu’aux acteurs nécessaires au service.',
+        'Les données ne vont qu’aux acteurs cités ci-dessous.',
       ], [
         'Cloudflare — diffusion et protection du site.',
         'Hébergement Vest Media — base et fichiers.',
         'Statistiques de visite sur stats.dawidsuchodolski.pl — seulement si vous acceptez.',
         'Google Play — si vous utilisez l’application Android (exigence du store, pas du marketing).',
         'L’organisateur du tournoi — saisit et voit les données des joueurs.',
+        'ElevenLabs — la voix qui lit le score. Nous envoyons le texte à lire : noms des joueurs, nom du court et score. Nous conservons nous-mêmes l’enregistrement final.',
+        'Google (Gemini) — aide à l’importation d’une liste de joueurs, seulement si l’organisateur l’active. Nous n’envoyons que les lignes peu claires : prénom, nom, sexe et pays. Avant l’envoi, nous retirons la catégorie, la date de naissance, le téléphone et l’adresse e-mail.',
+        'Google Drive, Oracle Cloud et Mikrus — sauvegardes chiffrées. Ces entreprises n’ont pas la clé pour les lire.',
+        'Google, Apple, Mozilla ou Microsoft — envoi des notifications de match, seulement si vous les activez dans votre navigateur.',
       ]),
       section('transfers', 'Transferts hors EEE', [
         'Cloudflare peut traiter des données sur des serveurs hors EEE, avec des clauses types et d’autres garanties RGPD.',
-        'Nous n’envoyons pas de données vers d’autres pays sauf si Cloudflare ou Google Play l’exigent.',
+        'ElevenLabs conserve les données aux États-Unis et Google peut les traiter hors de l’EEE. Les deux s’appuient sur le cadre de protection des données UE–États-Unis (Data Privacy Framework) ou sur des clauses contractuelles types.',
+        'Pour le reste, les données ne vont vers d’autres pays que si Google Play, nos sauvegardes ou les notifications de votre navigateur l’exigent.',
       ]),
       section('retention', 'Durée de conservation', [], [
         'Résultats et tableaux avec les noms des joueurs — pour les archives du tournoi, en général jusqu’à la suppression du tournoi. Les demandes de suppression d’un nom sont examinées individuellement.',
@@ -461,6 +496,7 @@ export const PRIVACY_CONTENT = {
         'Consentement analytics — dans le navigateur jusqu’à effacement des données du site.',
         'Photos des joueurs — jusqu’à suppression par un administrateur.',
         'Date de naissance et profil du joueur — tant que les résultats du joueur restent dans l\'archive, ou jusqu\'à une opposition ou une demande d\'effacement.',
+        'Sauvegardes de la base — les quotidiennes jusqu’à 30 jours, une par mois jusqu’à 12 mois. Les données supprimées du service disparaissent des sauvegardes après ce délai.',
       ]),
       section('rights', 'Vos droits', [
         'Vous pouvez demander l’accès, la rectification, l’effacement, la limitation, la portabilité ou vous opposer. Vous pouvez retirer le consentement analytics à tout moment.',
@@ -516,25 +552,31 @@ export const PRIVACY_CONTENT = {
         'Žaidėjo profilis ir amžius — BDAR 6 str. 1 d. f punktas (teisėtas interesas: žaidėjo varžybų istorija vienoje vietoje). Galite nesutikti — žr. „Jūsų teisės“.',
       ]),
       section('recipients', 'Gavėjai', [
-        'Duomenys perduodami tik tiems, kurių reikia paslaugai.',
+        'Duomenys perduodami tik toliau nurodytiems gavėjams.',
       ], [
         'Cloudflare — svetainės pristatymas ir apsauga.',
         'Vest Media talpinimas — duomenų bazė ir failai.',
         'Apsilankymų statistika adresu stats.dawidsuchodolski.pl — tik jei sutinkate.',
         'Google Play — jei naudojate Android programėlę (parduotuvės reikalavimas, ne rinkodara).',
         'Turnyro organizatorius — įveda ir mato žaidėjų duomenis.',
+        '„ElevenLabs“ — balsas, skaitantis rezultatą. Siunčiame skaitomą tekstą: žaidėjų vardus ir pavardes, aikštelės pavadinimą ir rezultatą. Gatavą įrašą saugome patys.',
+        '„Google“ (Gemini) — pagalba importuojant žaidėjų sąrašą, tik jei organizatorius ją įjungia. Siunčiame tik neaiškias eilutes: vardą, pavardę, lytį ir šalį. Prieš siųsdami pašaliname kategoriją, gimimo datą, telefoną ir el. paštą.',
+        '„Google Drive“, „Oracle Cloud“ ir „Mikrus“ — šifruotos atsarginės kopijos. Šios įmonės neturi rakto joms perskaityti.',
+        '„Google“, „Apple“, „Mozilla“ arba „Microsoft“ — pranešimų apie mačus pristatymas, tik jei juos įjungiate naršyklėje.',
       ]),
       section('transfers', 'Perdavimas už EEE ribų', [
         'Cloudflare gali tvarkyti duomenis serveriuose už EEE, taikydama standartines sutarčių sąlygas ir kitas BDAR garantijas.',
-        'Į kitas valstybes duomenų nesiunčiame, išskyrus Cloudflare ar Google Play poreikį.',
+        '„ElevenLabs“ saugo duomenis JAV, o „Google“ gali juos tvarkyti už EEE ribų. Abi įmonės remiasi ES ir JAV duomenų privatumo sistema (Data Privacy Framework) arba standartinėmis sutarčių sąlygomis.',
+        'Be to, į kitas valstybes duomenys patenka tik tada, kai to reikia „Google Play“, mūsų atsarginėms kopijoms arba jūsų naršyklės pranešimams.',
       ]),
       section('retention', 'Saugojimo trukmė', [], [
         'Rezultatai ir lentelės su žaidėjų pavardėmis — turnyro archyve, paprastai iki turnyro ištrynimo. Prašymus pašalinti pavardę nagrinėjame individualiai.',
-        'Serverio ir Cloudflare žurnalai — keliolika savaičių, tada ištrinami arba nuasmeninami.',
+        'Serverio ir Cloudflare žurnalai — paprastai kelias savaites, tada ištrinami arba nuasmeninami.',
         'Biuro ir administratoriaus sesijos — iki atsijungimo arba slapuko pabaigos.',
         'Statistikos sutikimas — naršyklėje, kol išvalote svetainės duomenis.',
         'Žaidėjų nuotraukos — kol administratorius jas pašalina.',
         'Gimimo data ir žaidėjo profilis — kol žaidėjo rezultatai lieka archyve arba kol pareiškiamas nesutikimas ar prašymas ištrinti.',
+        'Duomenų bazės atsarginės kopijos — kasdienės iki 30 dienų, viena kiekvieno mėnesio iki 12 mėnesių. Iš paslaugos ištrinti duomenys po šio laiko dingsta ir iš kopijų.',
       ]),
       section('rights', 'Jūsų teisės', [
         'Galite prašyti susipažinti, ištaisyti, ištrinti, apriboti tvarkymą, perkelti duomenis arba nesutikti. Statistikos sutikimą galite atšaukti bet kada.',
