@@ -30,3 +30,19 @@ if [ "$(sqlite3 "$OUT.tmp" 'PRAGMA integrity_check;')" != "ok" ]; then
 fi
 mv "$OUT.tmp" "$OUT"
 echo "$(date -Is) ok $(du -h "$OUT" | cut -f1) tournaments=$(sqlite3 "$OUT" 'SELECT COUNT(*) FROM tournaments;')"
+
+# Files that live next to the database in the same volume: logos, player name recordings,
+# lector audio. backup.sh packs them (BACKUP_DIRS: wyniki-media, wyniki-lector-chunks).
+# Runs after the database copy, so a problem here never costs the database backup.
+MEDIA="$OUT_DIR/wyniki-media"
+CHUNKS="$OUT_DIR/wyniki-lector-chunks"
+rm -rf "$MEDIA.tmp" "$CHUNKS.tmp"
+mkdir -p "$MEDIA.tmp" "$CHUNKS.tmp"
+for dir in tournament-logos series-logos series-icons name-audio lector; do
+  docker cp -q "$CONTAINER:/data/$dir" "$MEDIA.tmp/"
+done
+docker cp -q "$CONTAINER:/data/lector-chunks" "$CHUNKS.tmp/"
+rm -rf "$MEDIA" "$CHUNKS"
+mv "$MEDIA.tmp" "$MEDIA"
+mv "$CHUNKS.tmp" "$CHUNKS"
+echo "$(date -Is) media ok files=$(find "$MEDIA" "$CHUNKS" -type f | wc -l)"
