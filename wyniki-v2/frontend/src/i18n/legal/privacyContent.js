@@ -79,7 +79,7 @@ export const PRIVACY_CONTENT = {
         'Analityka odwiedzin na stats.dawidsuchodolski.pl — tylko gdy zaakceptujesz.',
         'Google Play — jeśli korzystasz z aplikacji Android (wymogi sklepu, nie marketing).',
         'Organizator danego turnieju — wprowadza i widzi dane zawodników we własnym biurze.',
-        'ElevenLabs — głos lektora, który czyta wynik. Wysyłamy tekst do przeczytania: nazwiska zawodników, nazwę kortu i wynik. Gotowe nagranie zapisujemy u siebie.',
+        'ElevenLabs — głos lektora, który czyta wynik. Wysyłamy tekst do przeczytania: imiona i nazwiska zawodników, nazwę kortu i wynik. Gotowe nagranie zapisujemy u siebie.',
         'Google (Gemini) — pomoc przy imporcie listy zawodników, tylko gdy organizator sam ją włączy. Wysyłamy jedynie niejasne wiersze: imię, nazwisko, płeć i kraj. Kategorię, datę urodzenia, telefon i e-mail usuwamy przed wysłaniem.',
         'Google Drive, Oracle Cloud i Mikrus — zaszyfrowane kopie zapasowe. Te firmy nie mają klucza do ich odczytania.',
         'Google, Apple, Mozilla lub Microsoft — dostarczenie powiadomień o meczach, tylko gdy włączysz je w przeglądarce.',
