@@ -33,7 +33,7 @@ ssh minipc "docker logs wyniki-tenis-v2 --tail 50"
 
 ## Production Backup
 
-Create a portable archive of the live Docker volume:
+Save the live database (logos and recordings have their own copy, see Nightly Database Copy):
 
 ```powershell
 Set-Location "c:\Users\sucho\Wyniki\wyniki-live\wyniki-v2"
@@ -44,7 +44,8 @@ Defaults:
 
 - remote host: `minipc`
 - backup root: `/mnt/dysk1tb/wyniki-backups` (the 1TB backup disk), with automatic fallback to `$HOME/wyniki-backups` when the mounted disk is not writable from the current account
-- volume: `count_wyniki_data`
+- archive: `wyniki-db-<timestamp>.tar.gz`, the database only, checked with `PRAGMA integrity_check`
+- archives older than 30 days are deleted (`--keep-days`); older full archives (`wyniki-data-*`) are left alone
 
 ## Production Smoke Test
 
@@ -82,7 +83,9 @@ The nightly minipc backup (`~/backup/backup.sh`, 03:00) runs as the backup user,
 - `~/backup.conf` is a link to `~/backup/backup.conf` for the daily ops check.
 - The daily ops check fails when the copy is older than 26 hours (`MAX_DB_SNAPSHOT_AGE_HOURS`).
 
-Before any production deploy, still take a full volume archive with `scripts/prod_backup.py`.
+Logos, name recordings and lector audio hardly ever change, so they are kept once, not every night. The snapshot script also copies them out of the volume, and `~/backup/wyniki-media-sync.sh` (in the repo: `scripts/wyniki_media_sync.sh`, called by `backup.sh`) adds only new or changed files to `/mnt/dysk1tb/backups/wyniki-media` and the NAS. One encrypted archive without `lector-chunks` goes to Google Drive, only after a change.
+
+Before any production deploy, still save the database with `scripts/prod_backup.py`.
 
 ## Daily Ops Check
 
@@ -111,16 +114,16 @@ ssh minipc "/home/suchokrates1/count/wyniki-v2/scripts/prod_ops_check.sh"
 Rollback has two moving parts:
 
 1. restore the application code to a known git revision,
-2. restore `/data` from a known backup archive.
+2. restore the database from a known backup archive.
 
 Command:
 
 ```powershell
 Set-Location "c:\Users\sucho\Wyniki\wyniki-live\wyniki-v2"
-c:/Users/sucho/Wyniki/wyniki-live/.venv/Scripts/python.exe .\scripts\prod_restore.py --backup-file "/mnt/dysk1tb/wyniki-backups/wyniki/wyniki-data-YYYYMMDDTHHMMSSZ.tar.gz" --git-revision <commit> --yes
+c:/Users/sucho/Wyniki/wyniki-live/.venv/Scripts/python.exe .\scripts\prod_restore.py --backup-file "/mnt/dysk1tb/wyniki-backups/wyniki/wyniki-db-YYYYMMDDTHHMMSSZ.tar.gz" --git-revision <commit> --yes
 ```
 
-The restore script creates a pre-restore safety backup before replacing the volume contents.
+The restore script creates a pre-restore safety backup of the whole volume first. A `wyniki-db-*` archive then replaces the database only; an older `wyniki-data-*` archive replaces the whole volume.
 If the configured safety directory is not writable, it falls back to `$HOME/wyniki-backups/pre-restore`.
 
 ## Emergency Procedure
